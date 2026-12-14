@@ -341,6 +341,57 @@
     "change_hash": "eb0f00bdff5d4f47cf68b98dbfdac143"
   },
   {
+    "bill_id": "HB1024",
+    "title": "To Amend The Law Concerning Property Taxes; To Exempt Certain Property From Taxation; And To Exempt The Homestead Of Persons Aged Sixty-five Or Older From Property Tax In Certain Circumstances.",
+    "category": "Taxes & Economy",
+    "status": "Introduced",
+    "sponsors": [
+      "Trey Steimel"
+    ],
+    "last_action_date": "2026-12-14",
+    "what_it_does": "This bill amends the law concerning property taxes by exempting certain property from taxation. Additionally, it exempts the homestead of persons aged sixty-five or older from property tax under specific circumstances.",
+    "supporters_argue": "Proponents may argue that this exemption provides necessary financial relief for fixed-income seniors, helping them retain their homes as property values and tax rates fluctuate. Such measures are often viewed as a way to protect vulnerable populations from rising housing costs.",
+    "critics_argue": "Opponents might contend that reducing property tax revenues could constrain local government budgets, potentially leading to reduced funding for essential public services like schools and infrastructure. Critics may also suggest that broader tax relief across all demographics might be a more equitable approach than age-based exemptions.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1024&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "92694fb3c4b5dca1f30af5cf596dad23"
+  },
+  {
+    "bill_id": "HB1025",
+    "title": "To Transfer The Practice And Regulation Of Veterinary Medicine To The Arkansas Veterinary Medical Examining Committee; To Make Changes To The Arkansas Veterinary Medical Practice Act; And To Declare An Emergency.",
+    "category": "Business & Law",
+    "status": "Introduced",
+    "sponsors": [
+      "Deann Vaught"
+    ],
+    "last_action_date": "2026-12-14",
+    "what_it_does": "This bill transfers the practice and regulation of veterinary medicine to the Arkansas Veterinary Medical Examining Committee. It also makes changes to the Arkansas Veterinary Medical Practice Act and declares an emergency.",
+    "supporters_argue": "Proponents may argue that transferring regulatory authority to a specialized committee improves oversight efficiency and better addresses the specific needs of the veterinary profession.",
+    "critics_argue": "Opponents might raise concerns regarding potential changes to regulatory standards or the administrative costs associated with restructuring the oversight body.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1025&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "c8b2b300e6003f289d71a45b5c22f302"
+  },
+  {
+    "bill_id": "HB1026",
+    "title": "To Increase The Production Capacities Of Small Breweries And Microbrewery-restaurants.",
+    "category": "Business & Law",
+    "status": "Introduced",
+    "sponsors": [
+      "David Ray"
+    ],
+    "last_action_date": "2026-12-14",
+    "what_it_does": "This bill proposes to increase the legal production capacities of small breweries and microbrewery-restaurants in Arkansas. It adjusts the statutory limits on the volume of malt beverages that these entities are permitted to produce annually.",
+    "supporters_argue": "Proponents generally argue that raising production limits helps small businesses scale their operations, meet growing consumer demand, and contribute to local economic growth within the craft beverage industry.",
+    "critics_argue": "Opponents or cautious observers may raise concerns regarding regulatory oversight, potential market disruption for traditional distributors, or the broader public health and safety impacts associated with increased alcohol production.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1026&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "68252ea45d472c965bfe2dd46e25162b"
+  },
+  {
     "bill_id": "SB10",
     "title": "To Direct The Sale Of The Franklin County Property Purchased By The State For The Future Site Of A Correctional Facility.",
     "category": "Business & Law",
