@@ -392,6 +392,40 @@
     "change_hash": "68252ea45d472c965bfe2dd46e25162b"
   },
   {
+    "bill_id": "HB1027",
+    "title": "To Amend The Law Concerning State-mandated Minimum Motor Vehicle Liability Insurance Coverage Requirements.",
+    "category": "Business & Law",
+    "status": "Introduced",
+    "sponsors": [
+      "Bruce Cozart"
+    ],
+    "last_action_date": "2026-12-14",
+    "what_it_does": "This bill proposes amendments to the law concerning state-mandated minimum motor vehicle liability insurance coverage requirements. It alters the existing legal standards that govern the minimum financial responsibility motorists must maintain in the state.",
+    "supporters_argue": "Proponents of adjusting minimum liability coverage limits generally argue that higher requirements help ensure that accident victims are adequately compensated for damages and medical expenses. Such adjustments are often presented as a way to keep pace with rising vehicle repair costs and healthcare inflation.",
+    "critics_argue": "Opponents or cautious observers typically point out that increasing mandatory coverage limits can lead to higher monthly insurance premiums for all drivers. This potential cost increase may disproportionately affect low-income motorists who are required by law to maintain coverage.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1027&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "4983a1163c66bca88e7cb99c5e1b9046"
+  },
+  {
+    "bill_id": "HB1028",
+    "title": "To Prohibit Collection Of Retirement Benefits By Judges Who Have Been Convicted Of A Public Trust Crime.",
+    "category": "Business & Law",
+    "status": "Introduced",
+    "sponsors": [
+      "Carol Dalby"
+    ],
+    "last_action_date": "2026-12-15",
+    "what_it_does": "The bill prohibits the collection of state retirement benefits by judges who have been convicted of a public trust crime. It establishes new restrictions on pension eligibility for judicial officials found guilty of certain offenses.",
+    "supporters_argue": "Proponents argue that individuals who violate the public trust while serving in a judicial office should not be rewarded with taxpayer-funded retirement benefits. Such measures help maintain public confidence in the integrity of the judicial system.",
+    "critics_argue": "Opponents or legal analysts might raise questions about whether pension forfeitures infringe upon previously earned contractual rights or if existing criminal sentencing guidelines are already sufficient to address judicial misconduct.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1028&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "70946a3c5880c57926c9e41b5c2419e5"
+  },
+  {
     "bill_id": "SB10",
     "title": "To Direct The Sale Of The Franklin County Property Purchased By The State For The Future Site Of A Correctional Facility.",
     "category": "Business & Law",
@@ -424,6 +458,21 @@
     "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb11&chamber=Senate&ddBienniumSession=2027%2F2027R",
     "calculator_id": null,
     "change_hash": "090ffab4f328345186afcef6f0843637"
+  },
+  {
+    "bill_id": "SB12",
+    "title": "To Amend The Law Concerning Medicare Supplement Policies; To Amend The Medicare Supplement Insurance Minimum Standards Act; And To Create An Annual Guaranteed-issue \"birthday Rule\" Enrollment Right.",
+    "category": "Healthcare",
+    "status": "Introduced",
+    "sponsors": [],
+    "last_action_date": "2026-12-14",
+    "what_it_does": "This bill amends the law concerning Medicare supplement policies and the Medicare Supplement Insurance Minimum Standards Act. Additionally, it creates an annual guaranteed-issue 'birthday rule' enrollment right for policyholders.",
+    "supporters_argue": "Proponents suggest that a birthday rule enrollment right provides policyholders with more flexibility to change their Medicare supplement coverage without medical underwriting. This can foster fairer competition among insurers and help consumers manage rising premium costs.",
+    "critics_argue": "Opponents may argue that mandated annual open enrollment periods without health status considerations could lead to adverse selection. Consequently, this might drive up overall premium costs for all policyholders within the insurance pool.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb12&chamber=Senate&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "71a35d673f297d68dcc184aecd36b210"
   },
   {
     "bill_id": "SB2",
