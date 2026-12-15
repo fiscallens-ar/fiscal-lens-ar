@@ -44,24 +44,60 @@
     <div class="control-inner">
       <label class="search-wrap" for="search">
         <span class="search-label">Search</span>
-        <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off">
+        <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off" enterkeyhint="search">
         <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">×</button>
         <kbd>/</kbd>
       </label>
-      <div id="category-filters" class="pills" aria-label="Topic filters"></div>
-      <div class="select-cluster">
-        <select id="status-filter" aria-label="Filter by status"><option value="All">Status: All</option></select>
-        <select id="sort-filter" aria-label="Sort bills">
-          <option value="newest">Newest action</option>
-          <option value="bill">Bill number</option>
-        </select>
-        <select id="calculator-filter" aria-label="Filter by calculator">
-          <option value="All">All bills</option>
-          <option value="Calculator">Has calculator</option>
-        </select>
+
+      <!-- Mobile only (<= 768px): opens the filter drawer. Hidden on desktop. -->
+      <button id="filter-toggle" class="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">
+        <svg class="filter-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+          <path d="M3 5h14M6 10h8M8.5 15h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span>Filters</span>
+        <span id="filter-count" class="filter-count" hidden></span>
+      </button>
+
+      <!--
+        Desktop: this wrapper uses `display: contents`, so the chips and selects sit
+        directly in the control grid exactly as before.
+        Mobile: it becomes a collapsible drawer under the sticky search bar.
+      -->
+      <div id="filter-panel" class="filter-panel" tabindex="-1">
+        <div class="filter-panel-head">
+          <span class="filter-panel-title">Filters</span>
+          <button id="filter-reset" class="filter-reset" type="button">Reset</button>
+        </div>
+        <p class="filter-group-label" aria-hidden="true">Topic</p>
+        <div id="category-filters" class="pills" role="group" aria-label="Topic filters"></div>
+        <div class="select-cluster">
+          <div class="select-field">
+            <span class="select-label" aria-hidden="true">Status</span>
+            <select id="status-filter" aria-label="Filter by status"><option value="All">Status: All</option></select>
+          </div>
+          <div class="select-field">
+            <span class="select-label" aria-hidden="true">Sort</span>
+            <select id="sort-filter" aria-label="Sort bills">
+              <option value="newest">Newest action</option>
+              <option value="bill">Bill number</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <span class="select-label" aria-hidden="true">Tools</span>
+            <select id="calculator-filter" aria-label="Filter by calculator">
+              <option value="All">All bills</option>
+              <option value="Calculator">Has calculator</option>
+            </select>
+          </div>
+        </div>
+        <div class="filter-panel-foot">
+          <button id="filter-done" class="filter-done" type="button">Show results</button>
+        </div>
       </div>
     </div>
   </section>
+  <!-- Tap-outside target for the mobile filter drawer. -->
+  <div id="filter-scrim" class="filter-scrim" aria-hidden="true"></div>
 
   <main id="main-content">
     <section class="ledger-heading" aria-label="Bill index">

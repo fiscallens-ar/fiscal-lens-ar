@@ -14,6 +14,7 @@
   --line-strong: #D1C6BF;
   --success-tint: #EEEAE4;
   --shadow: 0 18px 48px rgba(24, 21, 22, .14);
+  --card-hover-shadow: 0 10px 28px rgba(24, 21, 22, .08);
   --content-width: 1200px;
   --ease-flow: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -56,6 +57,7 @@ body[data-theme="dark"] {
   --line-strong: #55473E;
   --success-tint: #2B2D25;
   --shadow: 0 22px 56px rgba(0, 0, 0, .46);
+  --card-hover-shadow: 0 12px 30px rgba(0, 0, 0, .32);
 }
 
 button,
@@ -414,6 +416,29 @@ a {
   color: var(--ink);
 }
 
+/* ---- Filter drawer: desktop defaults --------------------------------------
+ * On desktop the panel wrapper is "invisible" to layout (display: contents) so
+ * the chips and selects remain direct grid items of .control-inner, exactly as
+ * before. Drawer-only chrome is hidden. The mobile drawer lives in the
+ * (max-width: 768px) block below.
+ * ------------------------------------------------------------------------- */
+.filter-panel {
+  display: contents;
+}
+
+.select-field {
+  display: contents;
+}
+
+.filter-toggle,
+.filter-panel-head,
+.filter-panel-foot,
+.filter-group-label,
+.select-label,
+.filter-scrim {
+  display: none;
+}
+
 main {
   width: min(var(--content-width), calc(100% - 48px));
   margin: 0 auto 72px;
@@ -462,45 +487,82 @@ main {
   padding-top: 20px;
 }
 
+/* Bill card: the whole card is the tap target (role="button" + tabindex="0"). */
 .bill-card {
+  display: flex;
   min-width: 0;
+  min-height: 236px;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 20px;
+  padding: 20px;
   background: var(--surface);
-  transition: border-color .22s var(--ease-flow), transform .22s var(--ease-flow), background-color .22s var(--ease-flow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color .22s var(--ease-flow),
+    transform .22s var(--ease-flow),
+    box-shadow .22s var(--ease-flow),
+    background-color .22s var(--ease-flow);
 }
 
 .bill-card:hover {
   transform: translateY(-2px);
   border-color: var(--line-strong);
+  box-shadow: var(--card-hover-shadow);
 }
 
-.card-button {
-  display: flex;
-  width: 100%;
-  min-height: 258px;
-  flex-direction: column;
-  align-items: stretch;
-  border: 0;
-  border-radius: inherit;
-  padding: 20px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
+.bill-card:active {
+  transform: scale(.985);
+  transition-duration: .08s;
+}
+
+.bill-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 3px;
+}
+
+/* Touch screens: no "stuck" hover lift after a tap. */
+@media (hover: none) {
+  .bill-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .bill-card:active {
+    transform: scale(.985);
+    border-color: var(--line-strong);
+  }
 }
 
 .card-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .bill-id {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 26px;
+  border-radius: 8px;
+  padding: 2px 8px;
+  background: var(--surface-tint);
   color: var(--accent);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: .79rem;
+  font-size: .76rem;
   font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+.card-date {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .66rem;
+  white-space: nowrap;
 }
 
 .status-badge {
@@ -531,56 +593,93 @@ main {
   line-height: 1.35;
 }
 
-.bill-card h2 {
-  margin: 12px 0 7px;
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: 1.5rem;
-  font-weight: 400;
-  letter-spacing: -.01em;
-  line-height: 1.14;
+/* Primary line: what the bill does, in plain English. */
+.card-headline {
+  display: -webkit-box;
+  margin: 14px 0 8px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 1.07rem;
+  font-weight: 650;
+  letter-spacing: -.011em;
+  line-height: 1.38;
+  text-wrap: pretty;
+  line-clamp: 4;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
 }
 
-.preview {
+/* Secondary line: the official statutory title, muted and clamped. */
+.legal-title {
   display: -webkit-box;
-  max-width: 66ch;
-  margin: 0 0 12px;
+  margin: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: .83rem;
-  line-height: 1.55;
-  line-clamp: 3;
-  -webkit-line-clamp: 3;
+  font-size: .76rem;
+  line-height: 1.5;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+.card-fiscal {
+  margin: 8px 0 0;
+  color: var(--ink);
+  font-size: .74rem;
+  font-weight: 550;
 }
 
 .card-footer {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin-top: auto;
-  padding-top: 14px;
-  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
   font-size: .7rem;
-  line-height: 1.45;
 }
 
-.card-footer::before {
-  width: 52px;
-  height: 1px;
-  align-self: center;
-  margin-bottom: 5px;
-  background: var(--line-strong);
-  content: "";
+/* Minimum gap above the footer; `margin-top: auto` on the footer absorbs the rest. */
+.legal-title,
+.card-fiscal {
+  margin-bottom: 16px;
 }
 
-.card-footer span {
-  overflow-wrap: anywhere;
+.legal-title:has(+ .card-fiscal) {
+  margin-bottom: 0;
 }
 
-.card-footer span:last-child {
-  margin-top: 3px;
+.card-footer .category-pill {
+  margin-top: 0;
+}
+
+.calc-chip {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.card-cta {
+  margin-left: auto;
   color: var(--accent);
   font-weight: 650;
+  white-space: nowrap;
+}
+
+.card-arrow {
+  display: inline-block;
+  transition: transform .22s var(--ease-flow);
+}
+
+.bill-card:hover .card-arrow,
+.bill-card:focus-visible .card-arrow {
+  transform: translateX(3px);
 }
 
 .empty-state {
@@ -662,20 +761,34 @@ main {
   padding-right: 36px;
 }
 
-.modal-header > .bill-id {
-  display: inline-block;
-  margin-bottom: 8px;
+.modal-header h2 {
+  max-width: 30ch;
+  margin: 14px 0 12px;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(1.75rem, 4.4vw, 2.35rem);
+  font-weight: 400;
+  letter-spacing: -.015em;
+  line-height: 1.12;
+  overflow-wrap: break-word;
 }
 
-.modal-header h2 {
-  max-width: 24ch;
-  margin: 0 0 14px;
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: clamp(2rem, 5vw, 2.8rem);
-  font-weight: 400;
-  letter-spacing: -.02em;
-  line-height: 1.06;
-  overflow-wrap: anywhere;
+/* Full official title (never clamped in the detail view). */
+.modal-legal-title {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: .84rem;
+  line-height: 1.55;
+}
+
+.modal-legal-title span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .64rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .modal-meta {
@@ -822,8 +935,66 @@ main {
 
 .calc-field input[type="range"] {
   height: 32px;
+  border: 0;
+  background: transparent;
   accent-color: var(--accent-strong);
   padding: 0;
+}
+
+/* Label | [typed value][slider] */
+.calc-field--pair {
+  grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr);
+}
+
+.calc-control {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Text input with a "$" prefix that never becomes part of the value. */
+.calc-affix {
+  position: relative;
+  min-width: 0;
+}
+
+.calc-affix > span {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .9rem;
+  pointer-events: none;
+}
+
+.calc-field .calc-affix input {
+  padding-left: 25px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 1rem; /* >= 16px so iOS does not zoom on focus */
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-field .calc-affix--plain input {
+  padding-left: 11px;
+}
+
+.calc-note {
+  margin: 10px 0 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+.calc-note[hidden] {
+  display: none;
 }
 
 .calc-output {
@@ -958,6 +1129,260 @@ main {
   }
 }
 
+/* ---- Mobile: sticky search + collapsible filter drawer (<= 768px) --------- */
+@media (max-width: 768px) {
+  /* The brand bar scrolls away; the search row becomes the one sticky element,
+     which keeps more of the screen for bill cards. */
+  .topbar {
+    position: relative;
+  }
+
+  .control-bar {
+    top: 0;
+    z-index: 25;
+    background: color-mix(in srgb, var(--page) 86%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    backdrop-filter: saturate(1.4) blur(14px);
+  }
+
+  /* Browsers without color-mix/backdrop-filter get a solid bar so cards never bleed through. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .control-bar {
+      background: var(--page);
+    }
+  }
+
+  .control-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    min-height: 0;
+    padding: 10px 0;
+  }
+
+  .search-wrap {
+    height: 44px;
+  }
+
+  .search-wrap input {
+    font-size: 1rem; /* >= 16px prevents iOS zoom-on-focus */
+  }
+
+  .search-wrap kbd {
+    display: none;
+  }
+
+  .filter-toggle {
+    position: relative;
+    display: inline-flex;
+    height: 44px;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0 13px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: .84rem;
+    font-weight: 600;
+    transition: border-color .2s var(--ease-flow), background-color .2s var(--ease-flow);
+  }
+
+  .filter-toggle.has-active,
+  .filter-toggle[aria-expanded="true"] {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    background: var(--surface-tint);
+    color: var(--accent);
+  }
+
+  .filter-count {
+    display: inline-grid;
+    min-width: 20px;
+    height: 20px;
+    place-items: center;
+    border-radius: 999px;
+    padding: 0 6px;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .filter-count[hidden] {
+    display: none;
+  }
+
+  /* Drawer: drops down from under the sticky bar. Closed = invisible and not
+     focusable (visibility: hidden), so keyboard users can't tab into it. */
+  .filter-panel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: flex;
+    max-height: calc(100dvh - 88px);
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0 0 20px 20px;
+    padding: 16px 16px 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    pointer-events: none;
+    transition:
+      opacity .22s var(--ease-flow),
+      transform .26s var(--ease-flow),
+      visibility 0s linear .26s;
+  }
+
+  .filter-panel:focus {
+    outline: none;
+  }
+
+  .control-bar.filters-open .filter-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .filter-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .filter-panel-title {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
+  .filter-reset {
+    min-height: 36px;
+    border: 0;
+    border-radius: 10px;
+    padding: 0 10px;
+    background: transparent;
+    color: var(--accent);
+    font-size: .82rem;
+    font-weight: 650;
+  }
+
+  .filter-reset:disabled {
+    color: var(--muted);
+    cursor: default;
+    opacity: .55;
+  }
+
+  .filter-group-label,
+  .select-label {
+    display: block;
+    margin: 0;
+    color: var(--muted);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: .64rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .filter-group-label {
+    margin-bottom: -4px;
+  }
+
+  /* Chips wrap inside the drawer instead of scrolling sideways. */
+  .pills {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+
+  .pill {
+    min-height: 40px;
+    border-color: var(--line);
+    padding: 0 14px;
+    font-size: .8rem;
+  }
+
+  .select-cluster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: auto;
+    gap: 8px;
+  }
+
+  .select-field {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+
+  .select-cluster select {
+    width: 100%;
+    max-width: none;
+    height: 44px;
+    padding: 0 10px;
+    font-size: 1rem;
+  }
+
+  .filter-panel-foot {
+    display: block;
+    padding-top: 4px;
+  }
+
+  .filter-done {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-size: .9rem;
+    font-weight: 650;
+    transition: background-color .2s var(--ease-flow);
+  }
+
+  .filter-done:hover {
+    background: var(--accent-hover);
+  }
+
+  .filter-scrim {
+    position: fixed;
+    z-index: 24; /* just under the sticky control bar */
+    inset: 0;
+    display: block;
+    background: rgba(15, 23, 27, .32);
+    opacity: 0;
+    visibility: hidden;
+    touch-action: none;
+    transition: opacity .22s var(--ease-flow), visibility 0s linear .22s;
+  }
+
+  .filter-scrim.visible {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  /* Tighter index heading so cards start higher on the screen. */
+  .ledger-heading {
+    min-height: 0;
+    padding: 22px 0 14px;
+  }
+
+  .bill-card {
+    min-height: 0;
+  }
+}
+
 @media (max-width: 700px) {
   .topbar {
     height: 60px;
@@ -987,57 +1412,15 @@ main {
     display: none;
   }
 
-  .control-bar {
-    top: 60px;
-  }
-
-  .control-inner {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    padding: 12px 0;
-  }
-
-  .search-wrap {
-    height: 42px;
-  }
-
-  .pills {
-    margin: 0 -2px;
-  }
-
-  .select-cluster {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-column: auto;
-    gap: 7px;
-  }
-
-  .select-cluster select {
-    width: 100%;
-    max-width: none;
-    height: 38px;
-    padding-right: 6px;
-    padding-left: 9px;
-    font-size: .71rem;
-  }
-
-  .ledger-heading {
-    min-height: 130px;
-    padding: 27px 0 18px;
-  }
+  /* Control bar + drawer layout for this width is in the (max-width: 768px) block. */
 
   .bill-grid {
     gap: 12px;
     padding-top: 14px;
   }
 
-  .card-button {
-    min-height: 248px;
+  .bill-card {
     padding: 17px;
-  }
-
-  .bill-card h2 {
-    font-size: 1.38rem;
   }
 
   .newsletter.open {
@@ -1076,12 +1459,16 @@ main {
   }
 
   .ledger-heading {
-    min-height: 116px;
     align-items: flex-end;
+    padding: 18px 0 12px;
   }
 
   .ledger-heading h1 {
-    font-size: clamp(2.35rem, 11vw, 3.2rem);
+    font-size: clamp(2.1rem, 10vw, 2.8rem);
+  }
+
+  .section-kicker {
+    margin-bottom: 6px;
   }
 
   #results-count {
@@ -1093,22 +1480,22 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .card-button {
-    min-height: 0;
-    padding: 18px;
+  .bill-card {
+    padding: 16px 16px 14px;
   }
 
-  .bill-card h2 {
-    font-size: 1.48rem;
+  .card-headline {
+    margin: 12px 0 6px;
+    font-size: 1.04rem;
   }
 
-  .preview {
-    line-clamp: 4;
-    -webkit-line-clamp: 4;
+  .legal-title,
+  .card-fiscal {
+    margin-bottom: 14px;
   }
 
   .card-footer {
-    margin-top: 16px;
+    padding-top: 10px;
   }
 
   .modal {
