@@ -1183,6 +1183,100 @@ main {
   clip-path: inset(50%);
 }
 
+/* ---------------------------------------------------------------------------
+   Interaction polish: interface chrome behaves like an app, not a document.
+   Controls, labels, badges and headings can't be drag-highlighted; reading
+   content (headlines, summaries, modal body, footer) stays selectable.
+   --------------------------------------------------------------------------- */
+button,
+select,
+label,
+kbd,
+.topbar,
+.control-bar,
+.filter-toggle,
+.filter-panel-head,
+.filter-group-label,
+.select-label,
+.pills,
+.ledger-heading,
+.empty-state,
+.card-top,
+.card-footer,
+.card-fiscal,
+.modal-meta,
+.modal-legal-title span,
+.modal-close,
+.detail-section h3,
+.detail-grid > h3,
+.calculator h3,
+.calc-field label,
+.calc-affix > span,
+.output-box,
+.bill-nav {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Non-interactive chrome shows the arrow, not a text I-beam. */
+.topbar,
+.ledger-heading,
+.empty-state,
+.filter-panel-head,
+.filter-group-label,
+.select-label,
+.output-box,
+.calc-field label,
+.detail-section h3,
+.calculator h3 {
+  cursor: default;
+}
+
+/* Typed values and computed results must stay selectable/copyable. */
+input,
+textarea,
+.output-box strong {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.output-box strong {
+  cursor: text;
+}
+
+/* Cards are buttons: no selection on double-click or long-press, but a
+   deliberate drag over the reading text still works for copying titles. */
+.bill-card {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bill-card .card-headline,
+.bill-card .legal-title {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Kill the grey/blue flash mobile browsers paint on tap; we have our own
+   :active states. `manipulation` removes the double-tap-zoom delay. */
+a,
+button,
+select,
+label,
+.bill-card,
+.pill {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Links and the brand mark shouldn't ghost-drag as images/URLs. */
+.brand,
+.topbar a,
+svg {
+  -webkit-user-drag: none;
+}
+
 @keyframes modal-arrive {
   from {
     opacity: 0;
