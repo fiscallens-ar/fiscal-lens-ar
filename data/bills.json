@@ -426,6 +426,40 @@
     "change_hash": "70946a3c5880c57926c9e41b5c2419e5"
   },
   {
+    "bill_id": "HB1029",
+    "title": "To Include Genetic Counseling In The Definition Of \"genetic Testing For An Inherited Gene Mutation\" As The Definition Applies To Required Insurance Coverage For Testing For That Condition.",
+    "category": "Healthcare",
+    "status": "Introduced",
+    "sponsors": [
+      "Jay Richardson"
+    ],
+    "last_action_date": "2026-12-15",
+    "what_it_does": "This bill updates the definition of 'genetic testing for an inherited gene mutation' to explicitly include genetic counseling. It applies this updated definition to existing requirements for insurance coverage of such testing.",
+    "supporters_argue": "Proponents may argue that including genetic counseling in insurance coverage mandates ensures patients receive necessary professional guidance before and after undergoing hereditary mutation tests. This can help individuals better understand their risks and make informed medical decisions.",
+    "critics_argue": "Potential critics might express concern that expanding insurance coverage definitions could lead to increased premium costs for health plans or employers. Others might debate whether specific counseling services should be mandated by law versus determined by individual policy designs.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1029&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "a5c00df16382aaee924a585224c19e4c"
+  },
+  {
+    "bill_id": "HJR1001",
+    "title": "An Amendment To The Arkansas Constitution To Create The Arkansas Taxpayer Bill Of Rights.",
+    "category": "Taxes & Economy",
+    "status": "Introduced",
+    "sponsors": [
+      "Wayne Long"
+    ],
+    "last_action_date": "2026-12-15",
+    "what_it_does": "This resolution proposes an amendment to the Arkansas Constitution to create the Arkansas Taxpayer Bill of Rights. The specific procedural mechanics and limitations regarding taxation and spending are not detailed in the available text excerpt.",
+    "supporters_argue": "Proponents generally argue that taxpayer bills of rights increase government transparency and limit the growth of government spending. Such measures are often framed as a way to protect citizens from excessive tax burdens.",
+    "critics_argue": "Opponents frequently contend that rigid constitutional spending or revenue caps can severely restrict funding for essential public services like education and infrastructure. They also argue that these measures reduce the flexibility of lawmakers to respond to economic downturns.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hjr1001&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "636873dcb1828d24513270230bd5fb46"
+  },
+  {
     "bill_id": "SB10",
     "title": "To Direct The Sale Of The Franklin County Property Purchased By The State For The Future Site Of A Correctional Facility.",
     "category": "Business & Law",
@@ -473,6 +507,21 @@
     "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb12&chamber=Senate&ddBienniumSession=2027%2F2027R",
     "calculator_id": null,
     "change_hash": "71a35d673f297d68dcc184aecd36b210"
+  },
+  {
+    "bill_id": "SB13",
+    "title": "To Establish Enhanced Public Notification Requirements For Data Centers; And To Provide Opportunities For Public Input.",
+    "category": "Tech & Energy",
+    "status": "Introduced",
+    "sponsors": [],
+    "last_action_date": "2026-12-15",
+    "what_it_does": "The bill establishes enhanced public notification requirements for data centers operating within the state. Additionally, it provides specific opportunities for public input regarding these facilities.",
+    "supporters_argue": "Proponents may argue that increased notification and public input foster transparency and allow local communities to address potential concerns about infrastructure projects.",
+    "critics_argue": "Opponents might contend that additional regulatory requirements and notification mandates could introduce delays or discourage data center development in the region.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb13&chamber=Senate&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "9b23a47f1bfc05d39a954ce80bd5db3f"
   },
   {
     "bill_id": "SB2",
