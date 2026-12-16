@@ -2,11 +2,18 @@ name: Update Arkansas legislative bills
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    # Minute 17, not :00. GitHub delays and drops scheduled runs at the top of the
+    # hour when it's busy (Dec 7-14, 2026: only 13 of 32 runs happened, many hours late).
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Never run two syncs at once: both would try to push, and one would fail.
+concurrency:
+  group: update-bills
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -30,9 +37,37 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: python scripts/fetch_bills.py
 
+      # A sync that produced broken data, or lost bills that were already published,
+      # fails here. Nothing gets committed, the site keeps the last good data, and
+      # GitHub emails a failure notice.
+      - name: Validate bill data before publishing
+        run: |
+          if git cat-file -e HEAD:data/bills.json 2>/dev/null; then
+            git show HEAD:data/bills.json > "$RUNNER_TEMP/previous_bills.json"
+            python scripts/validate_bills.py data/bills.json --previous "$RUNNER_TEMP/previous_bills.json"
+          else
+            python scripts/validate_bills.py data/bills.json
+          fi
+
       - name: Commit and push bill updates
         run: |
+          if git diff --quiet -- data/bills.json; then
+            echo "No bill changes to commit."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git diff --quiet -- data/bills.json || git add data/bills.json
-          git diff --cached --quiet || (git commit -m "chore: sync AR legislative bills" && git push)
+          git add data/bills.json
+          git commit -m "chore: sync AR legislative bills"
+          # If someone pushed while this ran, rebase onto their commit and retry,
+          # instead of failing and throwing away this run's summaries.
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "Push attempt $attempt failed; retrying in 15 seconds..."
+            sleep 15
+          done
+          echo "::error::Could not push bill updates after 3 attempts."
+          exit 1

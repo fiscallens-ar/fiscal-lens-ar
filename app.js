@@ -18,8 +18,7 @@ let currentModalBillId = null;
  * the user typed so we never rewrite their text while they are editing.
  */
 const calculatorState = {
-  min_wage_calc: { wage: "11.00", hours: "40" },
-  income_tax_calc: { income: "75,000", filing: "Single" },
+  min_wage: { wage: "11.00", hours: "40" },
 };
 
 /* ------------------------------------------------------------------ *
@@ -57,10 +56,13 @@ async function loadBills() {
     const data = await response.json();
 
     // Pre-compute display fields once instead of on every render.
+    // `calculator` comes only from VERIFIED_CALCULATORS (never from the data file's
+    // calculator_id); see the Calculators section for why.
     bills = data.map((bill) => ({
       ...bill,
       displayId: formatBillId(bill.bill_id),
       headline: getPlainHeadline(bill),
+      calculator: VERIFIED_CALCULATORS[bill.bill_id] ?? null,
     }));
 
     buildFilters();
@@ -217,7 +219,7 @@ function renderBills() {
   visibleBills = bills.filter((bill) => {
     const matchesCategory = activeCategory === "All" || bill.category === activeCategory;
     const matchesStatus = status === "All" || bill.status === status;
-    const matchesCalculator = calculator === "All" || Boolean(bill.calculator_id);
+    const matchesCalculator = calculator === "All" || Boolean(bill.calculator);
     const sponsorsText = Array.isArray(bill.sponsors) ? bill.sponsors.join(" ") : "";
     // displayId lets "HB 1004" (with a space) match as well as "HB1004".
     const haystack = `${bill.bill_id} ${bill.displayId} ${bill.title} ${bill.what_it_does} ${sponsorsText}`.toLowerCase();
@@ -262,8 +264,8 @@ function createBillCard(bill) {
   card.setAttribute("role", "button");
   card.setAttribute("aria-label", `${bill.displayId}, ${bill.status}: ${bill.headline}. Open bill details.`);
 
-  const hasFiscalNote = bill.fiscal_note && bill.fiscal_note !== NO_FISCAL_NOTE;
-
+  // No fiscal line on cards: `fiscal_note` is AI-written without any fiscal data, so
+  // it is only shown (with a caveat) in the detail view. See fiscalSection().
   card.innerHTML = `
     <div class="card-top">
       <span class="bill-id">${escapeHtml(bill.displayId)}</span>
@@ -272,10 +274,9 @@ function createBillCard(bill) {
     </div>
     <h3 class="card-headline">${escapeHtml(bill.headline)}</h3>
     <p class="legal-title">${escapeHtml(bill.title)}</p>
-    ${hasFiscalNote ? `<p class="card-fiscal">Fiscal note: ${escapeHtml(bill.fiscal_note)}</p>` : ""}
     <div class="card-footer">
       <span class="category-pill">${escapeHtml(bill.category)}</span>
-      ${bill.calculator_id ? '<span class="calc-chip">Calculator</span>' : ""}
+      ${bill.calculator ? '<span class="calc-chip">Calculator</span>' : ""}
       <span class="card-cta" aria-hidden="true">Details <span class="card-arrow">→</span></span>
     </div>`;
 
@@ -329,18 +330,19 @@ function openBill(bill, { fromNav = null } = {}) {
       <p class="modal-legal-title"><span>Official title</span>${escapeHtml(bill.title)}</p>
     </header>
     <div class="detail-grid">
-      ${detailSection("What It Does", bill.what_it_does)}
-      ${detailSection("Fiscal Note", bill.fiscal_note || NO_FISCAL_NOTE)}
+      ${detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill))}
+      ${fiscalSection(bill)}
       <div class="support-critics">
-        ${detailSection("Supporters Argue", bill.supporters_argue)}
-        ${detailSection("Critics Argue", bill.critics_argue)}
+        ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.")}
+        ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
+        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups.</p>
       </div>
     </div>
     <div class="detail-footer">
       <p><strong>Sponsors:</strong> ${sponsorsList}</p>
-      <a href="${escapeAttribute(bill.official_url)}" target="_blank" rel="noopener noreferrer">Official legislature text ↗</a>
+      <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer">Official bill page ↗</a>
     </div>
-    ${bill.calculator_id ? '<section class="detail-grid"><h3>Interactive Calculator</h3><div id="calculator-mount"></div></section>' : ""}
+    ${bill.calculator ? '<section class="detail-grid"><h3>Interactive Calculator</h3><div id="calculator-mount"></div></section>' : ""}
     <nav class="bill-nav" aria-label="Browse bills">
       <button id="previous-bill" type="button">← Previous bill</button>
       <button id="next-bill" type="button">Next bill →</button>
@@ -360,8 +362,8 @@ function openBill(bill, { fromNav = null } = {}) {
   url.searchParams.set("bill", bill.bill_id);
   window.history.replaceState({}, "", url);
 
-  if (bill.calculator_id) {
-    renderCalculator(bill.calculator_id, modalContent.querySelector("#calculator-mount"));
+  if (bill.calculator) {
+    renderCalculator(bill, modalContent.querySelector("#calculator-mount"));
   }
 
   const navList = visibleBills.length > 0 ? visibleBills : bills;
@@ -385,8 +387,58 @@ function openBill(bill, { fromNav = null } = {}) {
   }
 }
 
-function detailSection(title, text) {
-  return `<section class="detail-section"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></section>`;
+function detailSection(title, text, note = "") {
+  return `<section class="detail-section"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p>${
+    note ? `<p class="provenance">${escapeHtml(note)}</p>` : ""
+  }</section>`;
+}
+
+/**
+ * Says honestly what the AI was given when it wrote the summary.
+ * Every summary published so far was written from the bill's title and short
+ * description only: the workflow never enabled FETCH_BILL_TEXT, and that code path
+ * decoded PDFs as plain text anyway. So "title only" is the default until the
+ * pipeline records a `summary_basis` for each bill.
+ */
+function summaryProvenance(bill) {
+  if (bill.summary_basis === "bill_text") {
+    return "Written by AI from the bill's full text and not reviewed by a person. Check the official bill page before relying on it.";
+  }
+  return "Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details. Check the official bill page before relying on it.";
+}
+
+/**
+ * The AI produced `fiscal_note` without ever being given fiscal data, so the
+ * default "No fiscal note filed" is not a checked fact. Say what we actually know.
+ */
+function fiscalSection(bill) {
+  const note = String(bill.fiscal_note || "").trim();
+  if (!note || note === NO_FISCAL_NOTE) {
+    return detailSection(
+      "Fiscal impact",
+      "Not checked yet. FiscalLens does not yet look up official fiscal impact statements. If one has been filed, it is listed on the official bill page."
+    );
+  }
+  return detailSection("Fiscal impact", note, "Extracted by AI. Confirm it on the official bill page.");
+}
+
+/**
+ * Only https links to the legislature (or LegiScan) are ever rendered. Anything else
+ * in the data (a `javascript:` URL, a typo, another site) is replaced with the bill's
+ * arkleg.state.ar.us page, built from its number.
+ */
+const OFFICIAL_LINK_HOSTS = new Set(["arkleg.state.ar.us", "www.arkleg.state.ar.us", "legiscan.com"]);
+
+function safeOfficialUrl(bill) {
+  try {
+    const url = new URL(String(bill.official_url ?? ""));
+    if (url.protocol === "https:" && OFFICIAL_LINK_HOSTS.has(url.hostname)) return url.href;
+  } catch {
+    // Not a parseable URL; fall through to the constructed link.
+  }
+  const id = String(bill.bill_id ?? "").toLowerCase();
+  const chamber = id.startsWith("s") ? "Senate" : "House";
+  return `https://arkleg.state.ar.us/Bills/Detail?id=${encodeURIComponent(id)}&chamber=${chamber}&ddBienniumSession=2027%2F2027R`;
 }
 
 function closeModal() {
@@ -469,6 +521,10 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     if (modal.open) closeModal();
     else if (isFilterDrawerOpen()) setFilterDrawer(false);
+    else if (isNewsletterOpen()) {
+      setNewsletterOpen(false);
+      newsletterTrigger.focus();
+    }
   }
 });
 
@@ -494,30 +550,87 @@ themeToggle.addEventListener("click", () => {
 
 /* ------------------------------------------------------------------ *
  * Newsletter
+ *
+ * The Sunday Brief has not launched. The panel says so up front and does not
+ * collect email addresses (it used to show a form that only revealed "Coming soon"
+ * after someone typed their address in). When a real signup exists, it goes here.
  * ------------------------------------------------------------------ */
 const newsletterTrigger = document.querySelector("#newsletter-trigger");
 const newsletter = document.querySelector("#newsletter");
-if (newsletterTrigger && newsletter) {
-  newsletterTrigger.addEventListener("click", () => {
-    newsletter.hidden = false;
-    newsletter.classList.toggle("open");
-    if (newsletter.classList.contains("open")) newsletter.querySelector("input").focus();
-  });
 
-  document.querySelector("#newsletter-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector("button");
-    button.textContent = "Coming soon";
-    button.disabled = true;
-    form.querySelector("input").disabled = true;
-  });
+function setNewsletterOpen(open) {
+  newsletter.hidden = !open;
+  newsletter.classList.toggle("open", open);
+  newsletterTrigger.setAttribute("aria-expanded", String(open));
 }
+
+function isNewsletterOpen() {
+  return newsletter.classList.contains("open");
+}
+
+newsletterTrigger.addEventListener("click", () => setNewsletterOpen(!isNewsletterOpen()));
 
 /* ------------------------------------------------------------------ *
  * Calculators
  *
- * Rules that prevent the old "zeroing out" bug:
+ * ACCURACY RULE: a calculator appears on a bill only if that bill is listed in
+ * VERIFIED_CALCULATORS, with the exact provision it models. The `calculator_id`
+ * field in data/bills.json is ignored on purpose. That file is rewritten by the
+ * sync bot, and an unchecked calculator is worse than none: in Dec 2026 it attached
+ * a "3.9% -> 3.4% income tax cut" calculator to HB1014, a bill that changes how tax
+ * brackets are adjusted for inflation and does not change any tax rate.
+ *
+ * To add a calculator for a bill:
+ *  1. Read the bill text (PDF on arkleg.state.ar.us). Note the section, the
+ *     numbers, the effective date and the version (the date printed on the PDF).
+ *  2. Add an entry below, and pure math functions with a comment showing the formula.
+ *  3. Add hand-checked cases to tests/ui-tests.html.
+ *  4. If the bill is amended, re-check it against the new text before keeping it.
+ * ------------------------------------------------------------------ */
+const VERIFIED_CALCULATORS = {
+  HB1008: {
+    type: "min_wage",
+    newMinimum: 15.0,
+    currentMinimum: 11.0, // Ark. Code § 11-4-210(a)(3): $11.00 since January 1, 2021
+    effectiveDate: "January 1, 2028",
+    textVersion: "the bill as filed on November 20, 2026",
+    provision:
+      "Section 2 would raise Arkansas's minimum wage from $11.00 to $15.00 per hour, starting January 1, 2028 (amending Ark. Code § 11-4-210(a)).",
+    sourceUrl: "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1008.pdf",
+    // Review record. Not shown to visitors. Never claim a human checked something
+    // unless one did. Update this line when a person confirms the figures.
+    review: "2026-12-15: figures and dates checked against the official PDF by an AI assistant; awaiting human confirmation.",
+  },
+};
+
+/** Employer share of payroll tax on wages: 6.2% Social Security + 1.45% Medicare. */
+const EMPLOYER_PAYROLL_TAX_RATE = 0.0765;
+const WEEKS_PER_YEAR = 52;
+
+/**
+ * Change in gross pay (before taxes) if the hourly minimum rises to `newMinimum`.
+ *   weekly  = max(0, newMinimum - wage) x hours    (no change if you already earn more)
+ *   annual  = weekly x 52
+ *   monthly = annual / 12                          (an average month, not 4 weeks)
+ *   employerPayrollTax = annual x 7.65%            (the employer's added cost on the raise)
+ * Inputs are clamped (wage 0-1000, hours 0-80) so a typo can't produce absurd numbers.
+ * Pure function: no DOM, so tests can call it directly.
+ */
+function minimumWageImpact(wage, hours, newMinimum) {
+  const safeWage = clamp(wage, 0, 1000);
+  const safeHours = clamp(hours, 0, 80);
+  const weekly = Math.max(0, newMinimum - safeWage) * safeHours;
+  const annual = weekly * WEEKS_PER_YEAR;
+  return {
+    weekly,
+    monthly: annual / 12,
+    annual,
+    employerPayrollTax: annual * EMPLOYER_PAYROLL_TAX_RATE,
+  };
+}
+
+/*
+ * Input rules that prevent the old "zeroing out" bug:
  *  1. Inputs are type="text" + inputmode, not type="number". A number input reports
  *     value "" for any incomplete/invalid entry ("75,000", "1.", a paste with "$"),
  *     and Number("") === 0, so results collapsed to $0.00 mid-typing.
@@ -526,7 +639,7 @@ if (newsletterTrigger && newsletter) {
  *  3. Empty/incomplete input shows "—" in the results instead of a fake $0.00
  *     (for the wage calculator, treating a blank wage as $0 would claim a $600/week raise).
  *  4. Values are kept in `calculatorState`, so they survive bill switching.
- * ------------------------------------------------------------------ */
+ */
 const EMPTY_RESULT = "—";
 
 /** Parses user-typed money/number text ("$75,000.50", " 40 "). Returns null if incomplete. */
@@ -541,24 +654,26 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-const groupedNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-
-function renderCalculator(calculatorId, mountElement) {
+function renderCalculator(bill, mountElement) {
   if (!mountElement) return;
-  if (calculatorId === "min_wage_calc") renderMinWageCalculator(mountElement);
-  if (calculatorId === "income_tax_calc") renderIncomeTaxCalculator(mountElement);
+  if (bill.calculator.type === "min_wage") renderMinWageCalculator(bill, mountElement);
 }
 
-function renderMinWageCalculator(mountElement) {
-  const state = calculatorState.min_wage_calc;
-  const FLOOR = 15;
-  const WAGE_RANGE = { min: 11, max: 20 };
+function renderMinWageCalculator(bill, mountElement) {
+  const calc = bill.calculator;
+  const state = calculatorState.min_wage;
+  const FLOOR = calc.newMinimum;
+  const WAGE_RANGE = { min: calc.currentMinimum, max: 20 };
   const HOURS_RANGE = { min: 10, max: 40 };
   const sliderValue = (raw, range, fallback) => clamp(parseAmount(raw) ?? fallback, range.min, range.max);
 
   mountElement.innerHTML = `
     <section class="calculator">
       <h3>Minimum Wage Impact Estimator</h3>
+      <p class="calc-basis">
+        <strong>What ${escapeHtml(bill.displayId)} would change:</strong> ${escapeHtml(calc.provision)}
+        <a href="${escapeAttribute(calc.sourceUrl)}" target="_blank" rel="noopener noreferrer">Read the bill text ↗</a>
+      </p>
       <div class="calc-field calc-field--pair">
         <label for="current-wage">Current hourly wage</label>
         <div class="calc-control">
@@ -587,9 +702,9 @@ function renderMinWageCalculator(mountElement) {
         <div class="output-box">Monthly change<strong id="monthly-change">${EMPTY_RESULT}</strong></div>
         <div class="output-box">Annual change<strong id="annual-change">${EMPTY_RESULT}</strong></div>
       </div>
-      <div class="output-box">Estimated employer payroll tax impact (7.65%)<strong id="payroll-impact">${EMPTY_RESULT}</strong></div>
+      <div class="output-box">Employer's added payroll tax per year (Social Security + Medicare, 7.65%)<strong id="payroll-impact">${EMPTY_RESULT}</strong></div>
       <p class="calc-note" id="wage-note" hidden></p>
-      <p class="disclaimer">Educational estimate only: compares your current wage against a $15.00/hr floor across 52 weeks. Excludes taxes, tips, overtime, and exemptions.</p>
+      <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours, starting ${escapeHtml(calc.effectiveDate)}, if ${escapeHtml(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment.</p>
     </section>`;
 
   const wageText = mountElement.querySelector("#current-wage");
@@ -610,26 +725,24 @@ function renderMinWageCalculator(mountElement) {
       return;
     }
 
-    const safeWage = clamp(wage, 0, 1000);
-    const safeHours = clamp(hours, 0, 80);
-    const weekly = Math.max(0, FLOOR - safeWage) * safeHours;
-    const annual = weekly * 52;
-    out("weekly-change", money(weekly));
-    out("monthly-change", money(annual / 12));
-    out("annual-change", money(annual));
-    out("payroll-impact", money(annual * 0.0765));
+    const result = minimumWageImpact(wage, hours, FLOOR);
+    out("weekly-change", money(result.weekly));
+    out("monthly-change", money(result.monthly));
+    out("annual-change", money(result.annual));
+    out("payroll-impact", money(result.employerPayrollTax));
 
-    // A $0 result is correct for anyone already at/above the floor; say so, so it
-    // doesn't read as a broken calculator.
-    if (safeWage >= FLOOR) {
-      note.hidden = false;
-      note.textContent = `At ${money(safeWage)}/hr you already earn at least the proposed $15.00 floor, so this bill would not change your base pay.`;
-    } else if (hours > 80) {
-      note.hidden = false;
-      note.textContent = "Hours are capped at 80 per week for this estimate.";
-    } else {
-      note.hidden = true;
+    // Explain results that could otherwise look like a broken calculator or a
+    // promise the bill doesn't make.
+    const messages = [];
+    if (wage >= FLOOR) {
+      // A $0 result is correct for anyone already at or above the new minimum.
+      messages.push(`At ${money(wage)}/hr you already earn at least ${money(FLOOR)}, so this bill would not change your base pay.`);
+    } else if (wage < calc.currentMinimum) {
+      messages.push(`Arkansas's minimum wage is already ${money(calc.currentMinimum)} for covered jobs. If you are paid less, your job may be exempt or tipped, and this estimate may not apply to you.`);
     }
+    if (hours > 80) messages.push("Hours are capped at 80 per week for this estimate.");
+    note.hidden = messages.length === 0;
+    note.textContent = messages.join(" ");
   };
 
   // Text field -> slider (never the reverse while typing, so the cursor isn't hijacked).
@@ -657,77 +770,6 @@ function renderMinWageCalculator(mountElement) {
 
   bindPair(wageText, wageRange, "wage", (value) => value.toFixed(2));
   bindPair(hoursText, hoursRange, "hours", (value) => String(Math.round(value * 100) / 100));
-  update();
-}
-
-function renderIncomeTaxCalculator(mountElement) {
-  const state = calculatorState.income_tax_calc;
-  const filingOptions = ["Single", "Married Filing Jointly"];
-
-  mountElement.innerHTML = `
-    <section class="calculator">
-      <h3>State Income Tax Change Estimator</h3>
-      <div class="calc-field">
-        <label for="taxable-income">Annual taxable income</label>
-        <div class="calc-affix">
-          <span aria-hidden="true">$</span>
-          <input id="taxable-income" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
-            placeholder="75,000" value="${escapeAttribute(state.income)}">
-        </div>
-      </div>
-      <div class="calc-field">
-        <label for="filing-status">Filing status</label>
-        <select id="filing-status">
-          ${filingOptions.map((option) => `<option${option === state.filing ? " selected" : ""}>${option}</option>`).join("")}
-        </select>
-      </div>
-      <div class="calc-output" aria-live="polite">
-        <div class="output-box">Current top-rate tax (3.9%)<strong id="current-tax">${EMPTY_RESULT}</strong></div>
-        <div class="output-box">Proposed tax (3.4%)<strong id="proposed-tax">${EMPTY_RESULT}</strong></div>
-        <div class="output-box">Estimated annual savings<strong id="tax-savings">${EMPTY_RESULT}</strong></div>
-      </div>
-      <p class="calc-note" id="income-note" hidden></p>
-      <p class="disclaimer">Educational model only: compares Arkansas's current 3.9% top rate against an illustrative 3.4% proposal, factoring in a $2,340 single / $4,680 joint standard deduction.</p>
-    </section>`;
-
-  const incomeInput = mountElement.querySelector("#taxable-income");
-  const statusInput = mountElement.querySelector("#filing-status");
-  const note = mountElement.querySelector("#income-note");
-  const out = (id, text) => { mountElement.querySelector(`#${id}`).textContent = text; };
-
-  const update = () => {
-    const income = parseAmount(incomeInput.value);
-    if (income === null) {
-      ["current-tax", "proposed-tax", "tax-savings"].forEach((id) => out(id, EMPTY_RESULT));
-      note.hidden = false;
-      note.textContent = "Enter your annual taxable income to see an estimate.";
-      return;
-    }
-    note.hidden = true;
-
-    const deduction = statusInput.value === "Single" ? 2340 : 4680;
-    const taxable = Math.max(0, income - deduction);
-    const currentTax = taxable * 0.039;
-    const proposedTax = taxable * 0.034;
-    out("current-tax", money(currentTax));
-    out("proposed-tax", money(proposedTax));
-    out("tax-savings", money(currentTax - proposedTax));
-  };
-
-  incomeInput.addEventListener("input", () => {
-    state.income = incomeInput.value; // raw text, never rewritten while typing
-    update();
-  });
-  incomeInput.addEventListener("blur", () => {
-    const income = parseAmount(incomeInput.value);
-    if (income === null) return; // an empty field stays empty (no more forced "0")
-    incomeInput.value = groupedNumber.format(income);
-    state.income = incomeInput.value;
-  });
-  statusInput.addEventListener("change", () => {
-    state.filing = statusInput.value;
-    update();
-  });
   update();
 }
 

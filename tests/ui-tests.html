@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>FiscalLens UI tests</title>
+  <style>
+    body { margin: 16px; font: 14px/1.5 system-ui, sans-serif; }
+    #summary[data-status="pass"] { color: #176b2c; font-weight: 700; }
+    #summary[data-status="fail"] { color: #b5102f; font-weight: 700; }
+    pre { white-space: pre-wrap; }
+    iframe { width: 390px; height: 844px; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h1>FiscalLens UI tests</h1>
+  <p>
+    Loads the real site in a phone-sized frame and drives it like a visitor would.
+    Serve the repository over HTTP first (<code>python -m http.server 8000</code>), or run
+    <code>python tests/run_browser_tests.py</code> to do everything headlessly.
+  </p>
+  <p id="summary" data-status="running">Running…</p>
+  <pre id="log"></pre>
+  <iframe id="site" title="Site under test"></iframe>
+
+<script>
+/* ------------------------------------------------------------------ *
+ * Tiny test helpers (no framework, so there is nothing to install).
+ * ------------------------------------------------------------------ */
+const results = [];
+let passed = 0;
+let failed = 0;
+const pageErrors = [];
+
+function ok(name, condition, detail = "") {
+  if (condition) passed++; else failed++;
+  results.push(`${condition ? "PASS" : "FAIL"} ${name}${!condition && detail !== "" ? `  [got: ${detail}]` : ""}`);
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(check, tries = 200) {
+  for (let i = 0; i < tries; i++) {
+    if (check()) return true;
+    await wait(25);
+  }
+  return false;
+}
+const near = (a, b) => Math.abs(a - b) < 0.005;
+const frame = document.getElementById("site");
+
+/** Loads a page into the frame and prepares it for testing. */
+function loadSite(src) {
+  return new Promise((resolve) => {
+    frame.addEventListener("load", () => {
+      const w = frame.contentWindow;
+      w.addEventListener("error", (event) => pageErrors.push(event.message));
+      // Headless "virtual time" does not run CSS transitions or smooth scrolling.
+      const style = w.document.createElement("style");
+      style.textContent = "html{scroll-behavior:auto!important} #filter-panel{transition:none!important}";
+      w.document.head.appendChild(style);
+      resolve(w);
+    }, { once: true });
+    frame.src = src;
+  });
+}
+
+/** Sets an input's value and fires "input", like typing. */
+function type(w, element, value) {
+  element.value = value;
+  element.dispatchEvent(new w.Event("input", { bubbles: true }));
+}
+
+/* ------------------------------------------------------------------ *
+ * The tests
+ * ------------------------------------------------------------------ */
+async function run() {
+  const data = await (await fetch("../data/bills.json", { cache: "no-store" })).json();
+  const byId = Object.fromEntries(data.map((bill) => [bill.bill_id, bill]));
+
+  let w = await loadSite("../index.html");
+  let d = w.document;
+  await until(() => d.querySelectorAll(".bill-card").length > 0);
+
+  /* --- Calculator math (pure functions, checked by hand) ---------- */
+  let r = w.minimumWageImpact(11, 40, 15);
+  // ($15 - $11) x 40 = $160/week; x 52 = $8,320/year; / 12 = $693.33; x 7.65% = $636.48
+  ok("math: $11/hr, 40 h/week -> $160/wk, $8,320/yr, $636.48 employer tax",
+    near(r.weekly, 160) && near(r.annual, 8320) && near(r.monthly, 693.3333) && near(r.employerPayrollTax, 636.48),
+    JSON.stringify(r));
+  r = w.minimumWageImpact(12.5, 30, 15);
+  // ($15 - $12.50) x 30 = $75/week; x 52 = $3,900; / 12 = $325; x 7.65% = $298.35
+  ok("math: $12.50/hr, 30 h/week -> $75/wk, $3,900/yr", near(r.weekly, 75) && near(r.annual, 3900)
+    && near(r.monthly, 325) && near(r.employerPayrollTax, 298.35), JSON.stringify(r));
+  ok("math: already at $15 -> no change", w.minimumWageImpact(15, 40, 15).annual === 0);
+  ok("math: above $15 -> no change, never negative", w.minimumWageImpact(16.5, 40, 15).weekly === 0);
+  ok("math: hours are capped at 80", near(w.minimumWageImpact(14, 100, 15).weekly, 80));
+  ok("math: zero hours -> no change", w.minimumWageImpact(14, 0, 15).weekly === 0);
+
+  const parse = w.parseAmount;
+  ok("parse: '$1,234.50' -> 1234.5", parse("$1,234.50") === 1234.5);
+  ok("parse: '12.' (mid-typing) -> 12", parse("12.") === 12);
+  ok("parse: empty, '.', letters, '1.2.3' -> incomplete (null), never 0",
+    [parse(""), parse("."), parse("abc"), parse("1.2.3")].every((value) => value === null));
+
+  /* --- Official links can only point at the legislature ------------ */
+  const link = w.safeOfficialUrl;
+  const houseFallback = "https://arkleg.state.ar.us/Bills/Detail?id=hb1008&chamber=House&ddBienniumSession=2027%2F2027R";
+  ok("link: javascript: URL is replaced", link({ bill_id: "HB1008", official_url: "javascript:alert(1)" }) === houseFallback);
+  ok("link: plain http is replaced", link({ bill_id: "HB1008", official_url: "http://arkleg.state.ar.us/x" }) === houseFallback);
+  ok("link: look-alike host is replaced",
+    link({ bill_id: "HB1008", official_url: "https://arkleg.state.ar.us.evil.example/" }) === houseFallback);
+  ok("link: Senate bills fall back to chamber=Senate", link({ bill_id: "SB10", official_url: "" }).includes("id=sb10&chamber=Senate"));
+  ok("link: real arkleg URL is kept", link(byId.HB1008) === new URL(byId.HB1008.official_url).href);
+
+  /* --- Calculators only where the bill text supports them ----------- */
+  const calculatorBills = w.eval("Object.keys(VERIFIED_CALCULATORS)");
+  ok("only HB1008 has a calculator", JSON.stringify(calculatorBills) === '["HB1008"]', calculatorBills);
+
+  /* --- Cards --------------------------------------------------------- */
+  let cards = [...d.querySelectorAll(".bill-card")];
+  ok("every bill in data/bills.json renders", cards.length === data.length, `${cards.length}/${data.length}`);
+  ok("card is a keyboard-reachable button", cards[0].getAttribute("role") === "button" && cards[0].tabIndex === 0);
+  ok("card leads with a plain-English headline", (cards[0].querySelector("h3.card-headline")?.textContent || "").length > 10);
+  ok("bill number reads 'HB 1234'", /^[A-Z]+ \d+$/.test(cards[0].querySelector(".bill-id").textContent));
+  const chipIds = cards.filter((card) => card.querySelector(".calc-chip")).map((card) => card.dataset.billId);
+  ok("'Calculator' chip only on HB1008", JSON.stringify(chipIds) === '["HB1008"]', chipIds.join(","));
+  ok("cards show no AI-written fiscal line", !d.querySelector(".card-fiscal"));
+
+  /* --- Mobile filter drawer + search -------------------------------- */
+  const toggle = d.querySelector("#filter-toggle");
+  const bar = d.querySelector(".control-bar");
+  const search = d.querySelector("#search");
+  ok("Filters button shows at phone width", w.getComputedStyle(toggle).display !== "none");
+  toggle.click();
+  await wait(60);
+  ok("drawer opens", bar.classList.contains("filters-open")
+    && w.getComputedStyle(d.querySelector("#filter-panel")).visibility === "visible");
+  ok("search bar sticks to the top", w.getComputedStyle(bar).position === "sticky" && w.getComputedStyle(bar).top === "0px");
+  [...d.querySelectorAll(".pill")].find((pill) => pill.dataset.category === byId.HB1008.category).click();
+  const calculatorFilter = d.querySelector("#calculator-filter");
+  calculatorFilter.value = "Calculator";
+  calculatorFilter.dispatchEvent(new w.Event("change"));
+  ok("badge counts 2 active filters", d.querySelector("#filter-count").textContent === "2" && !d.querySelector("#filter-count").hidden);
+  ok("Done button shows the result count", d.querySelector("#filter-done").textContent === "Show 1 bill",
+    d.querySelector("#filter-done").textContent);
+  d.querySelector("#filter-scrim").click();
+  await wait(40);
+  ok("tapping outside closes the drawer", !bar.classList.contains("filters-open"));
+  let visible = [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+  ok("'Has calculator' + topic shows only HB1008", JSON.stringify(visible) === '["HB1008"]', visible.join(","));
+  type(w, search, "minimum wage");
+  visible = [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+  ok("search combines with filters", JSON.stringify(visible) === '["HB1008"]', visible.join(","));
+  d.querySelector("#filter-reset").click();
+  type(w, search, "");
+  ok("Reset clears filters", d.querySelector("#filter-count").hidden && d.querySelectorAll(".bill-card").length === data.length);
+  type(w, search, "HB 1014");
+  visible = [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+  ok("search matches 'HB 1014' with a space", visible.includes("HB1014") && visible.length <= 2, visible.join(","));
+
+  /* --- Detail view: HB1014 (no calculator, honest labels) ----------- */
+  type(w, search, "inflation");
+  w.scrollTo(0, 120);
+  const scrollBefore = w.scrollY;
+  const modal = d.querySelector("#bill-modal");
+  const content = d.querySelector("#modal-content");
+  d.querySelector('.bill-card[data-bill-id="HB1014"]').querySelector(".legal-title").click();
+  await wait(40);
+  ok("clicking the card body opens the bill", modal.open);
+  ok("HB1014 has no calculator (it changes inflation indexing, not tax rates)",
+    !content.querySelector("#calculator-mount") && !content.querySelector(".calculator"));
+  const headings = [...content.querySelectorAll(".detail-section h3")].map((h) => h.textContent);
+  ok("arguments are labelled as possible, not as real positions",
+    headings.includes("Possible arguments for") && headings.includes("Possible concerns")
+    && !/Supporters Argue|Critics Argue/.test(content.textContent), headings.join(" | "));
+  ok("AI-written arguments are disclosed",
+    /not statements made by identified people/.test(content.querySelector(".ai-note")?.textContent || ""));
+  ok("summary says the AI only saw the title and description",
+    /title and short official description only/.test(content.querySelector(".provenance")?.textContent || ""));
+  ok("fiscal impact is not claimed as a fact", /Not checked yet/.test(content.textContent) && !/No fiscal note filed/.test(content.textContent));
+  const officialLink = content.querySelector(".detail-footer a");
+  ok("official link is https to arkleg, opens in a new tab",
+    officialLink.href.startsWith("https://arkleg.state.ar.us/") && officialLink.target === "_blank");
+  ok("URL carries ?bill=HB1014 while open", w.location.search.includes("bill=HB1014"));
+
+  content.querySelector(".detail-section").dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
+  modal.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  ok("a drag released on the backdrop does not close the bill", modal.open);
+
+  d.querySelector("#modal-close").click();
+  await wait(60);
+  ok("close button closes", !modal.open);
+  ok("search text kept after closing", search.value === "inflation");
+  ok("scroll position restored", Math.abs(w.scrollY - scrollBefore) < 2, `${scrollBefore} -> ${w.scrollY}`);
+  ok("?bill= removed from the URL after closing", !w.location.search.includes("bill="));
+  d.querySelector('.bill-card[data-bill-id="HB1014"]').dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await wait(30);
+  ok("Enter on a focused card opens it", modal.open);
+  d.querySelector("#modal-close").click();
+  await wait(60);
+  type(w, search, "");
+
+  /* --- Detail view: HB1008 minimum wage calculator ------------------ */
+  d.querySelector('.bill-card[data-bill-id="HB1008"]').click();
+  await wait(40);
+  ok("HB1008 shows the minimum wage calculator", !!content.querySelector(".calculator"));
+  const basis = content.querySelector(".calc-basis")?.textContent || "";
+  ok("calculator states the provision it models ($15.00, Jan 1 2028, § 11-4-210)",
+    basis.includes("$15.00") && basis.includes("January 1, 2028") && basis.includes("§ 11-4-210"), basis);
+  const sourceLink = content.querySelector(".calc-basis a");
+  ok("calculator links to the official bill PDF",
+    !!sourceLink && sourceLink.href.startsWith("https://arkleg.state.ar.us/") && sourceLink.href.includes("HB1008.pdf"));
+  ok("calculator says it is not an official projection",
+    /not an official fiscal projection/.test(content.querySelector(".calculator .disclaimer")?.textContent || ""));
+
+  const wage = content.querySelector("#current-wage");
+  const hours = content.querySelector("#hours-worked");
+  const out = (id) => content.querySelector(`#${id}`).textContent;
+  ok("wage box opens a decimal keypad", wage.getAttribute("inputmode") === "decimal" && wage.type === "text");
+  type(w, hours, "40");
+  type(w, wage, "11");
+  ok("$11 x 40 h shows $8,320.00 a year", out("annual-change") === "$8,320.00", out("annual-change"));
+  ok("$11 x 40 h shows $636.48 employer payroll tax", out("payroll-impact") === "$636.48", out("payroll-impact"));
+  type(w, wage, "12.");
+  ok("trailing decimal point is kept while typing", wage.value === "12." && out("weekly-change") === "$120.00", out("weekly-change"));
+  ok("slider follows the typed value", content.querySelector("#current-wage-range").value === "12");
+  type(w, wage, "");
+  ok("empty wage shows a dash, not a fake $600 raise", out("weekly-change") === "—", out("weekly-change"));
+  const note = content.querySelector("#wage-note");
+  type(w, wage, "16");
+  ok("above $15 explains the $0 result",
+    !note.hidden && /already earn at least \$15\.00/.test(note.textContent) && out("weekly-change") === "$0.00", note.textContent);
+  type(w, wage, "8");
+  ok("below $11 warns the job may be exempt or tipped", !note.hidden && /exempt or tipped/.test(note.textContent), note.textContent);
+  const hoursRange = content.querySelector("#hours-worked-range");
+  hoursRange.value = "20";
+  hoursRange.dispatchEvent(new w.Event("input"));
+  ok("moving the hours slider updates the text box", hours.value === "20");
+  d.querySelector("#modal-close").click();
+  await wait(60);
+  d.querySelector('.bill-card[data-bill-id="HB1008"]').click();
+  await wait(40);
+  ok("calculator keeps typed values after reopening", content.querySelector("#hours-worked").value === "20");
+  d.querySelector("#modal-close").click();
+  await wait(60);
+
+  /* --- Sunday Brief: honest, collects nothing ----------------------- */
+  const trigger = d.querySelector("#newsletter-trigger");
+  const panel = d.querySelector("#newsletter");
+  ok("no email field anywhere (nothing is collected)", !d.querySelector('input[type="email"]'));
+  trigger.click();
+  await wait(20);
+  ok("Sunday Brief button opens the panel",
+    w.getComputedStyle(panel).display !== "none" && trigger.getAttribute("aria-expanded") === "true");
+  ok("panel says the newsletter has not launched", /Not launched yet/.test(panel.textContent));
+  d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await wait(20);
+  ok("Escape closes the panel", w.getComputedStyle(panel).display === "none" && trigger.getAttribute("aria-expanded") === "false");
+
+  /* --- Long list: Previous/Next, then back to the same spot --------- */
+  w.scrollTo(0, 1500);
+  await wait(30);
+  const deepScroll = w.scrollY;
+  [...d.querySelectorAll(".bill-card")].find((card) => card.getBoundingClientRect().top > 0).click();
+  await wait(30);
+  d.querySelector("#next-bill").click();
+  await wait(20);
+  d.querySelector("#next-bill").click();
+  await wait(20);
+  ok("Next keeps keyboard focus on Next", d.activeElement?.id === "next-bill", d.activeElement?.id);
+  d.querySelector("#modal-close").click();
+  await wait(80);
+  ok("scroll position restored after Previous/Next", Math.abs(w.scrollY - deepScroll) < 2, `${deepScroll} -> ${w.scrollY}`);
+
+  /* --- Selecting text in a card must not open it -------------------- */
+  const firstCard = d.querySelector(".bill-card");
+  const range = d.createRange();
+  range.selectNodeContents(firstCard.querySelector(".card-headline"));
+  w.getSelection().removeAllRanges();
+  w.getSelection().addRange(range);
+  firstCard.click();
+  await wait(30);
+  ok("selecting card text does not open the bill", !modal.open);
+  w.getSelection().removeAllRanges();
+
+  /* --- Deep links ----------------------------------------------------- */
+  w = await loadSite("../index.html?bill=HB1008");
+  d = w.document;
+  await until(() => d.querySelector("#bill-modal").open);
+  ok("deep link ?bill=HB1008 opens the bill with its calculator",
+    d.querySelector("#bill-modal").open && !!d.querySelector("#modal-content .calculator"));
+  w = await loadSite("../index.html?bill=hb1014");
+  d = w.document;
+  await until(() => d.querySelector("#bill-modal").open);
+  ok("deep links ignore letter case; HB1014 opens with no calculator",
+    d.querySelector("#bill-modal").open && !d.querySelector("#modal-content .calculator"));
+
+  ok("no JavaScript errors on the page", pageErrors.length === 0, pageErrors.join("; "));
+}
+
+run()
+  .catch((error) => ok("test run finished without crashing", false, error.stack))
+  .finally(() => {
+    const summary = document.getElementById("summary");
+    summary.textContent = `${passed} passed, ${failed} failed`;
+    summary.dataset.status = failed === 0 ? "pass" : "fail";
+    document.getElementById("log").textContent = results.join("\n");
+  });
+</script>
+</body>
+</html>

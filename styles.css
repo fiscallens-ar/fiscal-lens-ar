@@ -264,41 +264,21 @@ a {
   line-height: 1.15;
 }
 
-.newsletter-form {
-  display: flex;
-  min-width: 0;
-  gap: 8px;
-}
-
-.newsletter-form input {
-  min-width: 0;
-  min-height: 44px;
-  flex: 1;
-  border: 1px solid var(--line-strong);
+/* Honest "not launched" notice in place of a signup form. */
+.newsletter-status {
+  margin: 0;
+  border: 1px dashed var(--line-strong);
   border-radius: var(--r);
-  padding: 0 12px;
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.newsletter-form input::placeholder {
+  padding: 12px 14px;
   color: var(--muted);
-}
-
-.newsletter-form button {
-  min-height: 44px;
-  border: 0;
-  border-radius: var(--r);
-  padding: 0 16px;
-  background: var(--accent);
-  color: var(--accent-foreground);
   font-size: .84rem;
-  font-weight: 650;
-  transition: background-color .2s var(--ease-flow);
+  line-height: 1.55;
 }
 
-.newsletter-form button:hover {
-  background: var(--accent-hover);
+.newsletter-status strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
 }
 
 .control-bar {
@@ -705,13 +685,6 @@ main {
   -webkit-box-orient: vertical;
 }
 
-.card-fiscal {
-  margin: 8px 0 0;
-  color: var(--ink);
-  font-size: .74rem;
-  font-weight: 550;
-}
-
 .card-footer {
   display: flex;
   flex-wrap: wrap;
@@ -724,13 +697,8 @@ main {
 }
 
 /* Minimum gap above the footer; `margin-top: auto` on the footer absorbs the rest. */
-.legal-title,
-.card-fiscal {
+.legal-title {
   margin-bottom: 16px;
-}
-
-.legal-title:has(+ .card-fiscal) {
-  margin-bottom: 0;
 }
 
 .card-footer .category-pill {
@@ -919,12 +887,31 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* "Written by AI from ..." under a summary: always visible, quieter than the summary. */
+.detail-section .provenance {
+  margin-top: 11px;
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: .76rem;
+  line-height: 1.55;
+}
+
 .support-critics {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   min-width: 0;
+}
+
+/* Spans both argument columns: says the arguments are AI-written, not real statements. */
+.ai-note {
+  grid-column: 1 / -1;
+  margin: -2px 2px 0;
+  color: var(--muted);
+  font-size: .76rem;
+  line-height: 1.5;
 }
 
 .detail-footer {
@@ -981,6 +968,24 @@ main {
   font-size: 1.55rem;
   font-weight: 400;
   line-height: 1.2;
+}
+
+/* The exact bill provision the calculator models, with a link to the bill text. */
+.calc-basis {
+  max-width: 72ch;
+  margin: -6px 0 16px;
+  border-left: 3px solid var(--navy);
+  padding: 2px 0 2px 12px;
+  color: var(--ink);
+  font-size: .84rem;
+  line-height: 1.6;
+}
+
+.calc-basis a {
+  color: var(--accent);
+  font-weight: 650;
+  text-underline-offset: 3px;
+  white-space: nowrap;
 }
 
 .calc-field {
@@ -1203,7 +1208,6 @@ kbd,
 .empty-state,
 .card-top,
 .card-footer,
-.card-fiscal,
 .modal-meta,
 .modal-legal-title span,
 .modal-close,
@@ -1666,8 +1670,7 @@ svg {
     font-size: 1.04rem;
   }
 
-  .legal-title,
-  .card-fiscal {
+  .legal-title {
     margin-bottom: 14px;
   }
 

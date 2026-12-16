@@ -20,7 +20,7 @@
       </a>
       <div class="session-label">AR 96th GA · 2027</div>
       <div class="topbar-actions">
-        <button id="newsletter-trigger" class="newsletter-trigger" type="button">Sunday Brief</button>
+        <button id="newsletter-trigger" class="newsletter-trigger" type="button" aria-expanded="false" aria-controls="newsletter">Sunday Brief</button>
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle theme">
           <span class="theme-sun" aria-hidden="true">☀</span>
         </button>
@@ -28,16 +28,16 @@
     </div>
   </header>
 
-  <section class="newsletter" id="newsletter" aria-label="Newsletter signup" hidden>
+  <!-- Not launched: no signup form until a real, private email service is set up. -->
+  <section class="newsletter" id="newsletter" aria-label="The Sunday Brief newsletter" hidden>
     <div>
       <span class="eyebrow">The Sunday Brief</span>
       <h2>The five bills worth knowing, in one concise read.</h2>
     </div>
-    <form id="newsletter-form" class="newsletter-form">
-      <label class="sr-only" for="email">Email address</label>
-      <input id="email" type="email" placeholder="Email address" required>
-      <button type="submit">Subscribe</button>
-    </form>
+    <p class="newsletter-status">
+      <strong>Not launched yet.</strong>
+      Signup will open here once the first issue is ready. Until then, FiscalLens is not collecting email addresses.
+    </p>
   </section>
 
   <section class="control-bar" aria-label="Bill controls">
@@ -130,7 +130,8 @@
       <a href="https://legiscan.com/" target="_blank" rel="noopener noreferrer">LegiScan</a>
       under
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
-      Summaries and calculators are for informational purposes only.
+      Bill summaries are written by AI and can contain mistakes, so check the official bill page before relying on one.
+      Calculators are educational estimates, not official fiscal projections.
     </p>
   </footer>
 

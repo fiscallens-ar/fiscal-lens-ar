@@ -1,0 +1,34 @@
+name: Checks
+
+# Runs the test suite on every push to main and every pull request.
+# (The sync bot's own commits don't trigger this; its workflow validates its
+# data itself before committing.)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate bill data
+        run: python scripts/validate_bills.py data/bills.json
+
+      - name: Python unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Browser tests (headless Chrome)
+        run: python tests/run_browser_tests.py
