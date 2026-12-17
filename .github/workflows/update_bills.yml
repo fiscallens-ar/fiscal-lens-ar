@@ -31,10 +31,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # Writes data/bills.json when bills changed and data/meta.json after every
+      # successful check. LegiScan is asked only about bills whose change_hash
+      # moved, at most MAX_DETAIL_CALLS per run (see the top of the script).
       - name: Fetch and summarize bills
         env:
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          MAX_DETAIL_CALLS: "150"
         run: python scripts/fetch_bills.py
 
       # A sync that produced broken data, or lost bills that were already published,
@@ -44,21 +48,28 @@ jobs:
         run: |
           if git cat-file -e HEAD:data/bills.json 2>/dev/null; then
             git show HEAD:data/bills.json > "$RUNNER_TEMP/previous_bills.json"
-            python scripts/validate_bills.py data/bills.json --previous "$RUNNER_TEMP/previous_bills.json"
+            python scripts/validate_bills.py data/bills.json --previous "$RUNNER_TEMP/previous_bills.json" --meta data/meta.json
           else
-            python scripts/validate_bills.py data/bills.json
+            python scripts/validate_bills.py data/bills.json --meta data/meta.json
           fi
 
+      # meta.json changes on every successful run (its last_checked time), so the
+      # site can say when the data was last confirmed, not just when it last
+      # changed. That means one small bot commit per run even when no bill moved.
       - name: Commit and push bill updates
         run: |
-          if git diff --quiet -- data/bills.json; then
-            echo "No bill changes to commit."
+          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json)" ]; then
+            echo "Nothing to commit."
             exit 0
+          fi
+          message="chore: record AR bill check (no bill changes)"
+          if [ -n "$(git status --porcelain -- data/bills.json)" ]; then
+            message="chore: sync AR legislative bills"
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bills.json
-          git commit -m "chore: sync AR legislative bills"
+          git add data/bills.json data/meta.json
+          git commit -m "$message"
           # If someone pushed while this ran, rebase onto their commit and retry,
           # instead of failing and throwing away this run's summaries.
           for attempt in 1 2 3; do

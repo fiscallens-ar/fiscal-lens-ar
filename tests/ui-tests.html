@@ -18,6 +18,8 @@
     Loads the real site in a phone-sized frame and drives it like a visitor would.
     Serve the repository over HTTP first (<code>python -m http.server 8000</code>), or run
     <code>python tests/run_browser_tests.py</code> to do everything headlessly.
+    Failed and slow networks, the clipboard and analytics providers are simulated inside the frame;
+    links the tests click are stopped before they open.
   </p>
   <p id="summary" data-status="running">Running…</p>
   <pre id="log"></pre>
@@ -46,6 +48,8 @@ async function until(check, tries = 200) {
 }
 const near = (a, b) => Math.abs(a - b) < 0.005;
 const frame = document.getElementById("site");
+const SNAPSHOT_KEY = "fiscallens-snapshot-v1";
+const THEME_KEY = "fiscalscan-theme";
 
 /** Loads a page into the frame and prepares it for testing. */
 function loadSite(src) {
@@ -53,10 +57,20 @@ function loadSite(src) {
     frame.addEventListener("load", () => {
       const w = frame.contentWindow;
       w.addEventListener("error", (event) => pageErrors.push(event.message));
-      // Headless "virtual time" does not run CSS transitions or smooth scrolling.
+      w.addEventListener("unhandledrejection", (event) => pageErrors.push(`unhandled rejection: ${event.reason}`));
+      // Headless "virtual time" does not run CSS transitions or smooth scrolling, so the
+      // panels the tests measure switch state at once. The motion itself is checked
+      // through its end states and the custom properties that point it.
       const style = w.document.createElement("style");
-      style.textContent = "html{scroll-behavior:auto!important} #filter-panel{transition:none!important}";
+      style.textContent = "html{scroll-behavior:auto!important}"
+        + " #filter-panel,#newsletter,#bill-modal,#bill-modal::backdrop,.search-wrap{transition:none!important}";
       w.document.head.appendChild(style);
+      // Virtual time also runs timers far ahead of real animation frames, so a frame
+      // callback (the focus and scroll put back after closing a bill, say) could land
+      // at a random later moment and disturb another check. Run frame callbacks on the
+      // same clock as timers, one 16ms frame later, as a real browser would.
+      w.requestAnimationFrame = (callback) => w.setTimeout(() => callback(w.performance.now()), 16);
+      w.cancelAnimationFrame = (id) => w.clearTimeout(id);
       resolve(w);
     }, { once: true });
     frame.src = src;
@@ -69,15 +83,62 @@ function type(w, element, value) {
   element.dispatchEvent(new w.Event("input", { bubbles: true }));
 }
 
+/** Replaces the page's fetch. `routes` maps a URL fragment to a function returning a Response or a promise of one. */
+function mockFetch(w, routes) {
+  w.fetch = (input, init) => {
+    const url = String(input?.url ?? input);
+    const fragment = Object.keys(routes).find((key) => url.includes(key));
+    return fragment ? routes[fragment](init) : w.Promise.reject(new w.TypeError(`no mock for ${url}`));
+  };
+}
+const jsonResponse = (w, body, status = 200) =>
+  new w.Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const hoursAgo = (hours) => new Date(Date.now() - hours * 3600000).toISOString().replace(/\.\d+Z$/, "Z");
+/** Events the page recorded. analytics.js keeps the last 50 in memory; with no provider, none leave the page. */
+const eventsOf = (w, name) => w.FiscalLensAnalytics.recent.filter((event) => event.name === name);
+const boxOf = (element) => element.getBoundingClientRect();
+const sameBox = (a, b, tolerance = 1.5) => ["left", "top", "width", "height"].every((key) => Math.abs(a[key] - b[key]) <= tolerance);
+const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
+const cardsShown = (d) => [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+const spaces = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+
 /* ------------------------------------------------------------------ *
  * The tests
  * ------------------------------------------------------------------ */
 async function run() {
-  const data = await (await fetch("../data/bills.json", { cache: "no-store" })).json();
+  const fetchText = async (path) => { const response = await fetch(path, { cache: "no-store" }); return response.ok ? response.text() : ""; };
+  const data = JSON.parse(await fetchText("../data/bills.json"));
+  const meta = JSON.parse(await fetchText("../data/meta.json"));
+  const indexHtml = await fetchText("../index.html");
+  const css = await fetchText("../styles.css");
+  const aboutHtml = await fetchText("../about.html");
   const byId = Object.fromEntries(data.map((bill) => [bill.bill_id, bill]));
+  const freshMeta = { ...meta, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
+  // The test page and the site share an origin, so this clears what earlier runs saved.
+  localStorage.removeItem(SNAPSHOT_KEY);
+  localStorage.removeItem(THEME_KEY);
 
-  let w = await loadSite("../index.html");
-  let d = w.document;
+  let w;
+  let d;
+  const $ = (selector) => d.querySelector(selector);
+
+  /* --- First paint, motion tokens and the privacy notice (static files) --- */
+  ok("index.html ships 6 card placeholders in a busy grid, so the first paint is never a blank page",
+    (indexHtml.match(/class="skeleton-card"/g) || []).length === 6 && /id="bill-grid" class="bill-grid" aria-busy="true"/.test(indexHtml));
+  ok("without JavaScript the placeholders are hidden", /<noscript><style>\.skeleton-card/.test(indexHtml));
+  const token = (name) => Number(css.match(new RegExp(`--motion-${name}:\\s*(\\d+)ms`))?.[1]);
+  ok("motion durations are CSS tokens between 150 and 260 ms",
+    ["fast", "base", "dialog", "exit"].every((name) => token(name) >= 150 && token(name) <= 260),
+    ["fast", "base", "dialog", "exit"].map(token).join(","));
+  ok("reduced motion sets every duration token to 0ms",
+    /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{\s*--motion-fast: 0ms;\s*--motion-base: 0ms;\s*--motion-dialog: 0ms;\s*--motion-exit: 0ms;/.test(css));
+  ok("the footer links to the About and privacy page", /<a href="\.\/about\.html">About and privacy<\/a>/.test(indexHtml));
+  ok("the privacy notice names every storage key and outside host the page uses",
+    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
+      .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
+
+  w = await loadSite("../index.html");
+  d = w.document;
   await until(() => d.querySelectorAll(".bill-card").length > 0);
 
   /* --- Calculator math (pure functions, checked by hand) ---------- */
@@ -105,11 +166,22 @@ async function run() {
     ["12.5o", "1.2.3", "-5"].every((value) => invalid(value) === true)
     && ["", ".", "12.", "$1,200"].every((value) => invalid(value) === false));
 
+  /* --- Bill numbers and Arkansas time (pure functions) ---------------- */
+  const normalize = w.normalizeBillNumber;
+  ok("bill numbers: 'H.B. 1008', 'hb-1008', 'HB 01008', 'house bill 1008' -> HB1008",
+    ["H.B. 1008", "hb-1008", "HB 01008", "house bill 1008"].every((text) => normalize(text) === "HB1008"));
+  ok("bill numbers: 'HJR 1001' -> HJR1001, 'senate bill 2' -> SB2, 'minimum wage' and '1008' -> not a bill number",
+    normalize("HJR 1001") === "HJR1001" && normalize("senate bill 2") === "SB2" && normalize("minimum wage") === null && normalize("1008") === null);
+  ok("times are shown in Arkansas time whatever the visitor's zone (00:03 UTC Dec 17 = Dec 16, 6:03 PM CST)",
+    spaces(w.formatArkansasTime(new Date("2026-12-17T00:03:34Z"))) === "Dec 16, 6:03 PM CST",
+    w.formatArkansasTime(new Date("2026-12-17T00:03:34Z")));
+
   /* --- Status badge colours ------------------------------------------ */
   const tone = w.statusTone;
-  ok("status tones: Introduced neutral, Engrossed moving, Enrolled pending, Passed passed, Vetoed/Failed stopped, unknown neutral",
+  ok("status tones: Introduced neutral, Engrossed moving, Enrolled pending, Passed passed, Vetoed/Failed stopped, Unconfirmed unknown, other neutral",
     tone("Introduced") === "neutral" && tone("Engrossed") === "moving" && tone("Enrolled") === "pending"
-    && tone("Passed") === "passed" && tone("Vetoed") === "stopped" && tone("failed") === "stopped" && tone("Prefiled") === "neutral");
+    && tone("Passed") === "passed" && tone("Vetoed") === "stopped" && tone("failed") === "stopped"
+    && tone("Unconfirmed") === "unknown" && tone("Prefiled") === "neutral");
 
   /* --- Official links can only point at the legislature ------------ */
   const link = w.safeOfficialUrl;
@@ -137,6 +209,11 @@ async function run() {
   ok("status badge carries its colour tone", cards[0].querySelector(".status-badge").dataset.tone
     === w.statusTone(byId[cards[0].dataset.billId].status));
   ok("no loading placeholders left once bills show", !d.querySelector(".skeleton-card") && !d.querySelector("#bill-grid[aria-busy]"));
+  ok("the list says when the data was checked, in Arkansas time, and how often it updates",
+    /^Data checked [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M C[SD]T · usually every 6 hours$/.test(spaces($("#data-freshness").textContent)),
+    $("#data-freshness").textContent);
+  // Room taken by a classic scrollbar (0 where scrollbars float over the page).
+  const gutterFull = w.innerWidth - d.documentElement.clientWidth;
 
   /* --- Mobile filter drawer + search -------------------------------- */
   const toggle = d.querySelector("#filter-toggle");
@@ -158,27 +235,35 @@ async function run() {
   d.querySelector("#filter-scrim").click();
   await wait(40);
   ok("tapping outside closes the drawer", !bar.classList.contains("filters-open"));
-  let visible = [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+  let visible = cardsShown(d);
   ok("'Has calculator' + topic shows only HB1008", JSON.stringify(visible) === '["HB1008"]', visible.join(","));
   type(w, search, "minimum wage");
-  visible = [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+  visible = cardsShown(d);
   ok("search combines with filters", JSON.stringify(visible) === '["HB1008"]', visible.join(","));
   d.querySelector("#filter-reset").click();
   type(w, search, "");
   ok("Reset clears filters", d.querySelector("#filter-count").hidden && d.querySelectorAll(".bill-card").length === data.length);
   type(w, search, "HB 1014");
-  visible = [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
-  ok("search matches 'HB 1014' with a space", visible.includes("HB1014") && visible.length <= 2, visible.join(","));
+  visible = cardsShown(d);
+  ok("search matches 'HB 1014' with a space, and only that bill", JSON.stringify(visible) === '["HB1014"]', visible.join(","));
 
   /* --- Detail view: HB1014 (no calculator, honest labels) ----------- */
-  type(w, search, "inflation");
-  w.scrollTo(0, 120);
+  // A list long enough that 300px down is well inside the page, not at its end
+  // (a page barely taller than the window can lose its scrollbar on its own).
+  type(w, search, "arkansas");
+  w.scrollTo(0, 300);
   const scrollBefore = w.scrollY;
   const modal = d.querySelector("#bill-modal");
   const content = d.querySelector("#modal-content");
-  d.querySelector('.bill-card[data-bill-id="HB1014"]').querySelector(".legal-title").click();
+  const cardBehind = d.querySelector('.bill-card[data-bill-id="HB1014"]');
+  const cardBoxBefore = boxOf(cardBehind);
+  cardBehind.querySelector(".legal-title").click();
   await wait(40);
   ok("clicking the card body opens the bill", modal.open);
+  ok("an open bill holds the page still: it can't scroll, and nothing behind the dialog moves or reflows",
+    w.getComputedStyle(d.documentElement).overflowY === "hidden"
+    && sameBox(boxOf(cardBehind), cardBoxBefore, 0.5) && Math.abs(w.scrollY - scrollBefore) < 2,
+    `scrollbar room ${gutterFull}px, scroll ${scrollBefore} -> ${w.scrollY}, card ${JSON.stringify(cardBoxBefore)} -> ${JSON.stringify(boxOf(cardBehind))}`);
   ok("HB1014 has no calculator (it changes inflation indexing, not tax rates)",
     !content.querySelector("#calculator-mount") && !content.querySelector(".calculator"));
   const headings = [...content.querySelectorAll(".detail-section h3")].map((h) => h.textContent);
@@ -190,9 +275,22 @@ async function run() {
   ok("summary says the AI only saw the title and description",
     /title and short official description only/.test(content.querySelector(".provenance")?.textContent || ""));
   ok("fiscal impact is not claimed as a fact", /Not checked yet/.test(content.textContent) && !/No fiscal note filed/.test(content.textContent));
-  const officialLink = content.querySelector(".detail-footer a");
-  ok("official link is https to arkleg, opens in a new tab",
-    officialLink.href.startsWith("https://arkleg.state.ar.us/") && officialLink.target === "_blank");
+  ok("'so what' line: who gains, who pays and how much are 'Not checked yet' for a bill FiscalLens hasn't checked",
+    /^Who gains, who pays and how much: Not checked yet\./.test(spaces(content.querySelector(".so-what")?.textContent)));
+  const officialLink = content.querySelector(".source-bar .source-link");
+  ok("official link is https to arkleg, opens in a new tab, and comes before the summary",
+    officialLink.href.startsWith("https://arkleg.state.ar.us/") && officialLink.target === "_blank"
+    && Boolean(officialLink.compareDocumentPosition(content.querySelector(".detail-grid")) & w.Node.DOCUMENT_POSITION_FOLLOWING));
+  ok("every bill view says when the data was checked, in Arkansas time",
+    /Data checked .+ C[SD]T/.test(content.querySelector(".source-bar .freshness")?.textContent || ""),
+    content.querySelector(".source-bar .freshness")?.textContent);
+  ok("the legal title, sponsors and status come after the explanation, in the official record",
+    content.querySelector(".record .modal-legal-title")?.textContent === byId.HB1014.title
+    && Boolean(content.querySelector(".record").compareDocumentPosition(content.querySelector(".detail-grid")) & w.Node.DOCUMENT_POSITION_PRECEDING));
+  const alerts = content.querySelector(".state-alerts");
+  ok("the state's own bill tracking is offered, naming the bill, and FiscalLens never sees the email",
+    !!alerts?.querySelector('a[href="https://arkleg.state.ar.us/Bills/TrackingLogin"]')
+    && /Set up tracking for HB 1014 /.test(alerts.textContent) && /never sees your email/.test(alerts.textContent));
   ok("URL carries ?bill=HB1014 while open", w.location.search.includes("bill=HB1014"));
 
   content.querySelector(".detail-section").dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
@@ -202,8 +300,11 @@ async function run() {
   d.querySelector("#modal-close").click();
   await wait(60);
   ok("close button closes", !modal.open);
-  ok("search text kept after closing", search.value === "inflation");
-  ok("scroll position restored", Math.abs(w.scrollY - scrollBefore) < 2, `${scrollBefore} -> ${w.scrollY}`);
+  ok("search text kept after closing", search.value === "arkansas");
+  ok("scroll position restored", scrollBefore === 300 && Math.abs(w.scrollY - scrollBefore) < 2, `${scrollBefore} -> ${w.scrollY}`);
+  ok("closing lets the page scroll again, with its scrollbar back",
+    !d.documentElement.classList.contains("page-locked") && w.getComputedStyle(d.documentElement).overflowY !== "hidden"
+    && w.innerWidth - d.documentElement.clientWidth === gutterFull);
   ok("?bill= removed from the URL after closing", !w.location.search.includes("bill="));
   d.querySelector('.bill-card[data-bill-id="HB1014"]').dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   await wait(30);
@@ -228,6 +329,17 @@ async function run() {
   const wage = content.querySelector("#current-wage");
   const hours = content.querySelector("#hours-worked");
   const out = (id) => content.querySelector(`#${id}`).textContent;
+  ok("the calculator opens filled in ($11.00, 40 hours) with a real result, never blank or $0",
+    wage.value === "11.00" && hours.value === "40" && out("annual-change") === "$8,320.00", `${wage.value} / ${hours.value} / ${out("annual-change")}`);
+  const soWhatTerms = [...content.querySelectorAll("dl.so-what dt")].map((dt) => dt.textContent);
+  const soWhatValues = [...content.querySelectorAll("dl.so-what dd")].map((dd) => spaces(dd.textContent));
+  ok("HB1008's 'so what' names who gains and who pays, and about $8,320 a year at those defaults",
+    soWhatTerms.join("|") === "Who gains|Who pays|How much"
+    && soWhatValues[0]?.startsWith("Workers paid less than $15.00") && soWhatValues[1]?.startsWith("Their employers")
+    && /^About \$8,320 a year more before taxes/.test(soWhatValues[2] || "") && /January 1, 2028/.test(soWhatValues[2] || ""),
+    soWhatValues.join(" | "));
+  content.querySelector('[data-jump="calculator"]').click();
+  ok("'Try your own numbers' goes to the calculator's first field", d.activeElement === wage);
   ok("wage box opens a decimal keypad", wage.getAttribute("inputmode") === "decimal" && wage.type === "text");
   type(w, hours, "40");
   type(w, wage, "11");
@@ -257,6 +369,14 @@ async function run() {
   hoursRange.value = "20";
   hoursRange.dispatchEvent(new w.Event("input"));
   ok("moving the hours slider updates the text box", hours.value === "20");
+  const reset = content.querySelector(".calc-reset");
+  reset.click();
+  ok("'Reset to $11.00 an hour, 40 hours' puts the defaults and their result back",
+    reset.textContent === "Reset to $11.00 an hour, 40 hours" && wage.value === "11.00" && hours.value === "40"
+    && hoursRange.value === "40" && content.querySelector("#current-wage-range").value === "11"
+    && out("annual-change") === "$8,320.00" && note.hidden, `${reset.textContent} / ${wage.value} / ${hours.value} / ${out("annual-change")}`);
+  hoursRange.value = "20";
+  hoursRange.dispatchEvent(new w.Event("input"));
   d.querySelector("#modal-close").click();
   await wait(60);
   d.querySelector('.bill-card[data-bill-id="HB1008"]').click();
@@ -269,14 +389,19 @@ async function run() {
   const trigger = d.querySelector("#newsletter-trigger");
   const panel = d.querySelector("#newsletter");
   ok("no email field anywhere (nothing is collected)", !d.querySelector('input[type="email"]'));
+  w.scrollTo(0, 0);
+  await wait(30);
   trigger.click();
   await wait(20);
   ok("Sunday Brief button opens the panel",
     w.getComputedStyle(panel).display !== "none" && trigger.getAttribute("aria-expanded") === "true");
   ok("panel says the newsletter has not launched", /Not launched yet/.test(panel.textContent));
+  ok("it points to the state's own bill tracking, and FiscalLens never sees the email",
+    !!panel.querySelector('a[href="https://arkleg.state.ar.us/Bills/TrackingLogin"]') && /never sees your email/.test(panel.textContent));
   d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await wait(20);
   ok("Escape closes the panel", w.getComputedStyle(panel).display === "none" && trigger.getAttribute("aria-expanded") === "false");
+  ok("...and returns focus to its button", d.activeElement === trigger);
 
   /* --- Long list: Previous/Next, then back to the same spot --------- */
   w.scrollTo(0, 1500);
@@ -289,9 +414,13 @@ async function run() {
   d.querySelector("#next-bill").click();
   await wait(20);
   ok("Next keeps keyboard focus on Next", d.activeElement?.id === "next-bill", d.activeElement?.id);
+  const lastShown = new URL(w.location).searchParams.get("bill");
   d.querySelector("#modal-close").click();
   await wait(80);
   ok("scroll position restored after Previous/Next", Math.abs(w.scrollY - deepScroll) < 2, `${deepScroll} -> ${w.scrollY}`);
+  ok("...and keyboard focus is on the card of the bill last shown, so Tab carries on from there",
+    Boolean(lastShown) && d.activeElement?.dataset?.billId === lastShown,
+    `${lastShown} vs ${d.activeElement?.dataset?.billId || d.activeElement?.tagName}`);
 
   /* --- Selecting text in a card must not open it -------------------- */
   const firstCard = d.querySelector(".bill-card");
@@ -310,7 +439,7 @@ async function run() {
   const lightCanvas = w.getComputedStyle(root).backgroundColor;
   themeButton.click();
   ok("dark mode is set on <html> (and <body>) and remembered",
-    root.dataset.theme === "dark" && d.body.dataset.theme === "dark" && w.localStorage.getItem("fiscalscan-theme") === "dark");
+    root.dataset.theme === "dark" && d.body.dataset.theme === "dark" && w.localStorage.getItem(THEME_KEY) === "dark");
   ok("dark mode darkens the page canvas too, not just the body",
     w.getComputedStyle(root).backgroundColor !== lightCanvas
     && w.getComputedStyle(root).backgroundColor === w.getComputedStyle(d.body).backgroundColor,
@@ -321,7 +450,7 @@ async function run() {
     && themeButton.getAttribute("aria-label") === "Switch to light mode");
   themeButton.click();
   ok("switching back restores the light theme", !root.dataset.theme && !d.body.dataset.theme
-    && w.getComputedStyle(root).backgroundColor === lightCanvas && w.localStorage.getItem("fiscalscan-theme") === "light");
+    && w.getComputedStyle(root).backgroundColor === lightCanvas && w.localStorage.getItem(THEME_KEY) === "light");
 
   /* --- Short screens --------------------------------------------------- */
   // A 553px-tall phone, page scrolled to the top: the drawer used to run off the
@@ -350,62 +479,693 @@ async function run() {
   /* --- Deep links ----------------------------------------------------- */
   w = await loadSite("../index.html?bill=HB1008");
   d = w.document;
-  await until(() => d.querySelector("#bill-modal").open);
-  ok("deep link ?bill=HB1008 opens the bill with its calculator",
-    d.querySelector("#bill-modal").open && !!d.querySelector("#modal-content .calculator"));
+  await until(() => !!$("#modal-content .calculator"));
+  ok("deep link ?bill=HB1008 opens the bill with its calculator", $("#bill-modal").open && !!$("#modal-content .calculator"));
+  ok("bill_opened is recorded with the bill, its topic and source 'link'",
+    eventsOf(w, "bill_opened").some((event) => event.data.bill_id === "HB1008" && event.data.source === "link"
+      && event.data.category === byId.HB1008.category), JSON.stringify(eventsOf(w, "bill_opened")));
   w = await loadSite("../index.html?bill=hb1014");
   d = w.document;
-  await until(() => d.querySelector("#bill-modal").open);
-  ok("deep links ignore letter case; HB1014 opens with no calculator",
-    d.querySelector("#bill-modal").open && !d.querySelector("#modal-content .calculator"));
+  await until(() => !!$("#modal-content .so-what"));
+  ok("deep links ignore letter case; HB1014 opens with no calculator", $("#bill-modal").open && !$("#modal-content .calculator"));
+  w = await loadSite("../index.html?bill=H.B.%201008");
+  d = w.document;
+  await until(() => !!$("#modal-content .calculator"));
+  ok("deep links accept 'H.B. 1008' too, and the address is tidied to ?bill=HB1008",
+    $("#bill-modal").open && w.location.search === "?bill=HB1008", w.location.search);
 
   w = await loadSite("../index.html?bill=HB9999");
   d = w.document;
   await until(() => d.querySelectorAll(".bill-card").length > 0);
-  const notice = d.querySelector("#bill-notice");
+  const notice = $("#bill-notice");
   ok("a link to a bill that doesn't exist says so instead of failing silently",
-    !d.querySelector("#bill-modal").open && !notice.hidden && /No bill matches "HB9999"/.test(notice.textContent),
+    !$("#bill-modal").open && !notice.hidden && /No bill matches "HB9999"/.test(notice.textContent),
     notice.textContent.trim());
-  d.querySelector("#bill-notice-dismiss").click();
+  $("#bill-notice-dismiss").click();
   ok("dismissing the message removes ?bill= from the URL", notice.hidden && !w.location.search.includes("bill="));
 
   /* --- Loading, load errors and Try again ------------------------------ */
   const realFetch = w.fetch;
   let release;
-  w.fetch = () => new w.Promise((resolve) => { release = resolve; });
+  mockFetch(w, {
+    "bills.json": () => new w.Promise((resolve) => { release = resolve; }),
+    "meta.json": () => w.Promise.resolve(jsonResponse(w, meta)),
+  });
   w.loadBills();
   ok("while loading: placeholder cards (never counted as bills) and a status line",
     d.querySelectorAll(".skeleton-card").length > 0 && d.querySelectorAll(".bill-card").length === 0
-    && d.querySelector("#bill-grid").getAttribute("aria-busy") === "true"
-    && /Loading bills/.test(d.querySelector("#results-count").textContent));
-  release(new w.Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }));
+    && $("#bill-grid").getAttribute("aria-busy") === "true"
+    && /Loading bills/.test($("#results-count").textContent));
+  const placeholderHeight = boxOf(d.querySelector(".skeleton-card")).height;
+  release(jsonResponse(w, data));
   await until(() => d.querySelectorAll(".bill-card").length === data.length);
   ok("placeholders give way to the real bills", d.querySelectorAll(".bill-card").length === data.length
-    && !d.querySelector(".skeleton-card") && !d.querySelector("#bill-grid").hasAttribute("aria-busy"));
+    && !d.querySelector(".skeleton-card") && !$("#bill-grid").hasAttribute("aria-busy"));
+  const cardHeights = [...d.querySelectorAll(".bill-card")].map((card) => boxOf(card).height).sort((a, b) => a - b);
+  const typicalCard = cardHeights[Math.floor(cardHeights.length / 2)];
+  ok("placeholders are about as tall as real cards, so the page doesn't jump when the list arrives",
+    Math.abs(placeholderHeight - typicalCard) <= 30, `placeholder ${Math.round(placeholderHeight)}px, typical card ${Math.round(typicalCard)}px`);
 
-  const loadErrorBox = d.querySelector("#load-error");
+  const loadErrorBox = $("#load-error");
+  w.localStorage.removeItem(SNAPSHOT_KEY); // a first visit: no saved copy to fall back on
   w.fetch = () => w.Promise.resolve(new w.Response("Server error", { status: 500 }));
   w.loadBills();
   await until(() => !loadErrorBox.hidden);
-  ok("a server error shows a plain message, the status code, and Try again",
+  ok("a server error on a first visit shows a plain message, the status code, and Try again",
     !loadErrorBox.hidden && /Wait a minute, then try again/.test(loadErrorBox.textContent)
     && /HTTP 500/.test(loadErrorBox.textContent) && d.querySelectorAll(".bill-card").length === 0,
-    loadErrorBox.textContent.replace(/\s+/g, " ").trim());
-  w.fetch = () => w.Promise.reject(new TypeError("Failed to fetch"));
-  const retry = d.querySelector("#retry-load");
+    spaces(loadErrorBox.textContent));
+  w.fetch = () => w.Promise.reject(new w.TypeError("Failed to fetch"));
+  const retry = $("#retry-load");
   retry.click();
   ok("while retrying, the button says so and ignores extra clicks",
     retry.textContent === "Trying again…" && retry.getAttribute("aria-disabled") === "true" && !loadErrorBox.hidden);
   await until(() => /Check your internet connection/.test(loadErrorBox.textContent));
   ok("a dropped connection says to check the connection",
-    /Check your internet connection/.test(loadErrorBox.textContent), loadErrorBox.textContent.replace(/\s+/g, " ").trim());
+    /Check your internet connection/.test(loadErrorBox.textContent), spaces(loadErrorBox.textContent));
   w.fetch = realFetch;
   retry.focus();
   retry.click();
   await until(() => d.querySelectorAll(".bill-card").length === data.length);
   ok("Try again recovers: bills load, the message goes away, focus moves to the heading",
     d.querySelectorAll(".bill-card").length === data.length && loadErrorBox.hidden
-    && d.activeElement === d.querySelector(".ledger-heading h1"), d.activeElement?.tagName);
+    && d.activeElement === $(".ledger-heading h1"), d.activeElement?.tagName);
+
+  /* --- A failed refresh after a good visit shows the saved copy, dated ------ */
+  {
+    const saved = JSON.parse(w.localStorage.getItem(SNAPSHOT_KEY) || "{}");
+    ok("a good load keeps a copy on this device: the published list and its check time, nothing else",
+      Object.keys(saved).sort().join() === "bills,meta,savedAt" && JSON.stringify(saved.bills) === JSON.stringify(data)
+      && JSON.stringify(saved.meta) === JSON.stringify(meta));
+    w.fetch = () => w.Promise.reject(new w.TypeError("Failed to fetch"));
+    w.loadBills();
+    await until(() => /saved on this device/.test($("#data-notice-text").textContent));
+    const text = spaces($("#data-notice-text").textContent);
+    ok("offline after a good visit: the saved list shows, with a dated notice and Try again (never a blank page)",
+      !$("#data-notice").hidden && cardsShown(d).length === data.length && loadErrorBox.hidden && !$("#data-notice-retry").hidden
+      && /^The latest list didn't load \(the network request failed\), so this is a copy saved on this device on .+ C[SD]T\./.test(text), text);
+    d.querySelector(".bill-card").click();
+    await until(() => $("#bill-modal").open);
+    ok("the bill view says it comes from the saved copy", /saved copy on this device/.test($("#modal-content .freshness").textContent));
+    $("#modal-close").click();
+    await wait(60);
+    w.fetch = realFetch;
+    $("#data-notice-retry").click();
+    await until(() => !/saved on this device/.test($("#data-notice-text").textContent));
+    ok("Try again, once back online, swaps in the live list",
+      !/saved on this device/.test($("#data-notice-text").textContent) && $("#data-notice-retry").hidden && cardsShown(d).length === data.length);
+  }
+
+  /* --- Overlapping loads: a slow old response never overwrites a newer one --- */
+  {
+    let releaseOld;
+    let oldSignal = null;
+    let calls = 0;
+    mockFetch(w, {
+      "bills.json": (init) => {
+        calls += 1;
+        if (calls > 1) return w.Promise.resolve(jsonResponse(w, data));
+        oldSignal = init?.signal ?? null;
+        return new w.Promise((resolve) => { releaseOld = resolve; });
+      },
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    w.loadBills();
+    await until(() => cardsShown(d).length === data.length && !$("#bill-grid").hasAttribute("aria-busy"));
+    ok("starting a new load cancels the older request", oldSignal?.aborted === true);
+    releaseOld(jsonResponse(w, data.slice(0, 1)));
+    await wait(80);
+    ok("a late answer to the older request is ignored: the newer list stays",
+      cardsShown(d).length === data.length, `${cardsShown(d).length} cards`);
+  }
+
+  /* --- Freshness: a warning when the data is old, none when it isn't -------- */
+  {
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, { ...meta, last_checked: hoursAgo(20) })),
+    });
+    w.loadBills();
+    await until(() => /last checked 20 hours ago/.test($("#data-notice-text").textContent));
+    const text = spaces($("#data-notice-text").textContent);
+    ok("data older than two update cycles (20 h at a 6 h cadence) says so and points to the official site",
+      !$("#data-notice").hidden && $("#data-notice-retry").hidden && $("#data-freshness").classList.contains("is-stale")
+      && /may be out of date: bill data was last checked 20 hours ago, and it normally updates every 6 hours\./.test(text)
+      && /arkleg\.state\.ar\.us/.test(text), text);
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    await until(() => $("#data-notice").hidden);
+    ok("data checked 2 hours ago shows no warning", $("#data-notice").hidden && !$("#data-freshness").classList.contains("is-stale"));
+    ok("anything marked hidden is really not displayed (no CSS rule overrides the hidden attribute)",
+      ["#data-notice", "#data-notice-retry", "#load-error", "#bill-notice", "#search-note", "#empty-state"]
+        .every((selector) => !$(selector).hidden || w.getComputedStyle($(selector)).display === "none"));
+    $("#data-notice").hidden = false; // the Try again button inside it stays hidden on its own
+    ok("a hidden Try again button stays hidden even inside a shown notice",
+      $("#data-notice-retry").hidden && w.getComputedStyle($("#data-notice-retry")).display === "none");
+    $("#data-notice").hidden = true;
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+      "meta.json": () => w.Promise.resolve(new w.Response("Not found", { status: 404 })),
+    });
+    w.loadBills();
+    await until(() => $("#data-freshness").hidden);
+    d.querySelector(".bill-card").click();
+    await until(() => $("#bill-modal").open);
+    ok("without meta.json the list still loads, and no check time is claimed",
+      $("#data-freshness").hidden && cardsShown(d).length === data.length
+      && /isn't recorded yet/.test($("#modal-content .freshness").textContent));
+    $("#modal-close").click();
+    await wait(60);
+  }
+
+  /* --- ?bill= links: the bill view opens before the list arrives ------------ */
+  const startDeepLink = (bill) => {
+    w.history.replaceState({}, "", `?bill=${encodeURIComponent(bill)}`);
+    // What the page itself does on a fresh visit to a ?bill= link (its start() function).
+    w.eval("pendingDeepLink = requestedBillParam(); showBillSkeleton(pendingDeepLink); loadBills();");
+  };
+  {
+    let releaseBills;
+    mockFetch(w, {
+      "bills.json": () => new w.Promise((resolve) => { releaseBills = resolve; }),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    startDeepLink("HB1008");
+    const dialog = $("#bill-modal");
+    const view = $("#modal-content");
+    ok("a ?bill= link opens the bill view at once, with placeholders and a busy state",
+      dialog.open && dialog.getAttribute("aria-busy") === "true" && !!view.querySelector(".modal-skeleton")
+      && /^Loading HB 1008/.test(view.querySelector("#modal-title")?.textContent || ""));
+    ok("the placeholder includes the calculator's three result boxes, so nothing jumps when they arrive",
+      view.querySelectorAll(".skeleton-outputs .skeleton-box").length === 3);
+    releaseBills(jsonResponse(w, data));
+    await until(() => !!view.querySelector(".calculator"));
+    ok("when the list arrives, the real bill replaces the placeholder in the same open dialog",
+      dialog.open && !dialog.hasAttribute("aria-busy") && !view.querySelector(".modal-skeleton")
+      && view.querySelector("#modal-title").textContent === $('.bill-card[data-bill-id="HB1008"] .card-headline').textContent);
+    ok("the swap fades in only when motion is allowed",
+      view.classList.contains("is-handoff") === (w.Interactions.duration("--motion-base") > 0));
+    $("#modal-close").click();
+    await wait(60);
+
+    mockFetch(w, {
+      "bills.json": () => new w.Promise((resolve) => { releaseBills = resolve; }),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    startDeepLink("HB1014");
+    $("#modal-close").click();
+    await wait(60);
+    ok("closing the placeholder early closes it and clears ?bill=", !dialog.open && !w.location.search.includes("bill="));
+    releaseBills(jsonResponse(w, data));
+    await until(() => cardsShown(d).length === data.length);
+    await wait(60);
+    ok("...and the list arriving afterwards doesn't reopen it", !dialog.open);
+
+    w.localStorage.removeItem(SNAPSHOT_KEY);
+    mockFetch(w, {
+      "bills.json": () => w.Promise.reject(new w.TypeError("Failed to fetch")),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    startDeepLink("HB1014");
+    await until(() => !loadErrorBox.hidden);
+    ok("if the list can't load (and nothing is saved), the placeholder closes, the error shows, and ?bill= is kept",
+      !dialog.open && !loadErrorBox.hidden && w.location.search === "?bill=HB1014");
+    w.fetch = realFetch;
+    retry.click();
+    await until(() => dialog.open && !!view.querySelector(".so-what"));
+    ok("Try again then opens the linked bill", dialog.open && view.querySelector(".modal-meta .bill-id")?.textContent === "HB 1014");
+    $("#modal-close").click();
+    await wait(60);
+  }
+
+  /* --- Odd records: unconfirmed status, pending summary, stale record -------- */
+  {
+    const oddData = data.map((bill) => {
+      if (bill.bill_id === "HB1004") return { ...bill, status: "Unconfirmed", status_raw: "0" };
+      if (bill.bill_id === "HB1005") {
+        return { ...bill, what_it_does: "", supporters_argue: "", critics_argue: "", category: "Uncategorized", summary_status: "pending" };
+      }
+      if (bill.bill_id === "HB1006") return { ...bill, stale_since: "2027-01-06T12:00:00Z" };
+      if (bill.bill_id === "HB1007") { const copy = { ...bill }; delete copy.fiscal_note; return copy; }
+      if (bill.bill_id === "HB1009") return { ...bill, summary_status: "pending" };
+      return bill;
+    });
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, oddData)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    await until(() => !!$('.bill-card[data-bill-id="HB1004"] .status-badge[data-tone="unknown"]'));
+    const unconfirmed = $('.bill-card[data-bill-id="HB1004"]');
+    ok("an unconfirmed status gets its own dashed badge, never a guessed 'Introduced'",
+      unconfirmed?.querySelector(".status-badge").textContent === "Status unconfirmed"
+      && /Status unconfirmed/.test(unconfirmed.getAttribute("aria-label"))
+      && w.getComputedStyle(unconfirmed.querySelector(".status-badge")).borderStyle === "dashed");
+    ok("'Status unconfirmed' is its own status filter option",
+      [...d.querySelectorAll("#status-filter option")].some((option) => option.value === "Unconfirmed" && option.textContent === "Status unconfirmed"));
+    const pending = $('.bill-card[data-bill-id="HB1005"]');
+    ok("a bill whose summary is pending shows its official title, a 'Summary pending' chip and 'Topic not set yet'",
+      pending.querySelector(".card-headline").textContent === byId.HB1005.title && !!pending.querySelector(".pending-chip")
+      && /Topic not set yet/.test(pending.textContent) && /Summary pending\./.test(pending.getAttribute("aria-label")));
+    const openOdd = async (id) => {
+      $(`.bill-card[data-bill-id="${id}"]`).click();
+      await until(() => $("#bill-modal").open);
+      return $("#modal-content");
+    };
+    const closeOdd = async () => { $("#modal-close").click(); await wait(60); };
+    let view = await openOdd("HB1005");
+    ok("its bill view says the summary is pending, makes up no arguments, and keeps the official link",
+      /Summary pending\./.test(view.textContent) && !view.querySelector(".support-critics")
+      && view.querySelector(".source-link").href.startsWith("https://arkleg.state.ar.us/"));
+    await closeOdd();
+    view = await openOdd("HB1004");
+    ok("the official record explains an unconfirmed status and shows the raw code",
+      /Not confirmed\. LegiScan reported an unfamiliar status code \(0\)/.test(view.querySelector(".record").textContent));
+    await closeOdd();
+    view = await openOdd("HB1006");
+    ok("a record that couldn't be refreshed says since when, and to check the official page",
+      /couldn't refresh this bill's record at its recent checks \(since .+ C[SD]T\)/.test(spaces(view.querySelector(".record-notice")?.textContent)));
+    await closeOdd();
+    view = await openOdd("HB1009");
+    ok("a bill that changed after its summary was written says an update is pending",
+      /changed after its summary was written/.test(view.querySelector(".record-notice")?.textContent || ""));
+    await closeOdd();
+    view = await openOdd("HB1007");
+    ok("no fiscal_note at all reads 'Not checked yet', like the old 'No fiscal note filed' does",
+      /Not checked yet/.test(view.querySelector(".so-what").textContent) && byId.HB1014.fiscal_note === "No fiscal note filed");
+    await closeOdd();
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => cardsShown(d).length === data.length && !$('.status-badge[data-tone="unknown"]'));
+  }
+
+  /* --- Bills with the same official title (HB1022 and HB1024) --------------- */
+  {
+    const twin = $('.bill-card[data-bill-id="HB1022"]');
+    ok("bills with the same official title say so on the card and to screen readers",
+      /Same official title as HB 1024\. How they differ hasn't been checked\./.test(twin.querySelector(".twin-note")?.textContent || "")
+      && /Same official title as HB 1024\./.test(twin.getAttribute("aria-label"))
+      && /Same official title as HB 1022\./.test($('.bill-card[data-bill-id="HB1024"]').getAttribute("aria-label")));
+    twin.click();
+    await until(() => $("#bill-modal").open);
+    ok("the bill view says how they differ hasn't been checked, and that neither replaces the other",
+      /hasn't checked how their texts differ, and neither replaces the other/.test($("#modal-content").textContent));
+    $("#modal-close").click();
+    await wait(60);
+  }
+
+  /* --- Bill numbers typed many ways, and no silent partial matches --------- */
+  {
+    const searchBox = $("#search");
+    ["H.B. 1008", "hb-1008", "house bill 1008"].forEach((text) => {
+      type(w, searchBox, text);
+      ok(`searching '${text}' finds HB1008 alone`, JSON.stringify(cardsShown(d)) === '["HB1008"]', cardsShown(d).join(","));
+    });
+    type(w, searchBox, "SB 1");
+    const searchNote = $("#search-note");
+    ok("'SB 1' doesn't silently show SB10: it says there is no SB 1, shows the near matches and links the official page",
+      !searchNote.hidden && /^No bill numbered SB 1 is in FiscalLens\. Showing bills whose numbers start with SB 1\./.test(spaces(searchNote.textContent))
+      && searchNote.querySelector("a").href.includes("id=sb1&chamber=Senate")
+      && cardsShown(d)[0] === "SB10" && cardsShown(d).every((id) => id.startsWith("SB1")), spaces(searchNote.textContent));
+    type(w, searchBox, "SB 9");
+    ok("an exact number shows that bill, with no note", JSON.stringify(cardsShown(d)) === '["SB9"]' && searchNote.hidden);
+    type(w, searchBox, "");
+  }
+
+  /* --- Empty results explain themselves ------------------------------------ */
+  {
+    const searchBox = $("#search");
+    const empty = $("#empty-state");
+    const drawerToggle = $("#filter-toggle");
+    const pickTopic = async (category) => {
+      drawerToggle.click();
+      await wait(40);
+      [...d.querySelectorAll(".pill")].find((pill) => pill.dataset.category === category).click();
+      $("#filter-scrim").click();
+      await wait(40);
+    };
+    const otherTopic = (bill) => w.eval("categories").find((category) => category !== "All" && category !== bill.category);
+    type(w, searchBox, "HB 1008");
+    await pickTopic(otherTopic(byId.HB1008));
+    ok("a search hidden by a topic filter says how many bills the filter hides",
+      !empty.hidden && /1 bill matches “HB 1008”, but your filters hide it\./.test(empty.textContent), spaces(empty.textContent));
+    ok("it offers to loosen exactly that filter",
+      [...empty.querySelectorAll("[data-loosen]")].map((button) => button.dataset.loosen).join() === "category");
+    empty.querySelector('[data-loosen="category"]').click();
+    ok("'Show all topics' brings the bill back and keeps the search",
+      searchBox.value === "HB 1008" && JSON.stringify(cardsShown(d)) === '["HB1008"]' && empty.hidden);
+    type(w, searchBox, "HB 1014");
+    await pickTopic(otherTopic(byId.HB1014));
+    const calculatorOnly = $("#calculator-filter");
+    calculatorOnly.value = "Calculator";
+    calculatorOnly.dispatchEvent(new w.Event("change"));
+    ok("with two filters in the way, each is offered, plus 'Clear all filters'",
+      [...empty.querySelectorAll("[data-loosen]")].map((button) => button.dataset.loosen).join() === "category,calculator,all");
+    empty.querySelector('[data-loosen="all"]').click();
+    ok("'Clear all filters' brings it back", JSON.stringify(cardsShown(d)) === '["HB1014"]' && $("#filter-count").hidden);
+    type(w, searchBox, "zzqx unicorn");
+    ok("a search that matches nothing links to the legislature's own search",
+      !empty.hidden && /Nothing in FiscalLens matches “zzqx unicorn”/.test(empty.textContent)
+      && !!empty.querySelector('a[href="https://arkleg.state.ar.us/Bills/Search"]'), spaces(empty.textContent));
+    type(w, searchBox, "HB 9999");
+    ok("a missing bill number links to its official page and offers a report",
+      !!empty.querySelector('a[href*="id=hb9999&chamber=House"]') && !!empty.querySelector('[data-report-missing="HB9999"]'));
+    type(w, searchBox, "");
+    ok("clearing the search hides the empty state", empty.hidden && cardsShown(d).length === data.length);
+  }
+
+  /* --- Tap pill glide: radio group, keyboard, one sliding highlight -------- */
+  {
+    const group = $("#category-filters");
+    const pills = [...group.querySelectorAll(".pill")];
+    const glider = group.querySelector(".pill-glider");
+    const settle = () => glider.getAnimations().forEach((animation) => animation.finish());
+    const drawer = $("#filter-panel");
+    /** Where the drawer's transform-origin should be: the Filters button's centre, kept inside the drawer. */
+    const originTowardButton = () => {
+      const button = boxOf($("#filter-toggle"));
+      const panelBox = boxOf(drawer);
+      return clampTo(button.left + button.width / 2 - panelBox.left, 0, panelBox.width);
+    };
+    const drawerOrigin = () => `${drawer.style.getPropertyValue("--drawer-origin-x")} ${drawer.style.getPropertyValue("--drawer-origin-y")}`;
+    $("#filter-toggle").click();
+    await wait(60);
+    settle();
+    ok("the drawer grows out of the Filters button (its transform-origin points at it)",
+      Math.abs(parseFloat(drawer.style.getPropertyValue("--drawer-origin-x")) - originTowardButton()) <= 1
+      && drawer.style.getPropertyValue("--drawer-origin-y") === "0px", `${drawerOrigin()} vs ${originTowardButton()}`);
+    ok("topic chips are a radio group with exactly one Tab stop, on the selected chip",
+      group.getAttribute("role") === "radiogroup" && pills.every((pill) => pill.getAttribute("role") === "radio")
+      && pills.filter((pill) => pill.tabIndex === 0).length === 1 && pills[0].tabIndex === 0 && pills[0].getAttribute("aria-checked") === "true");
+    ok("one highlight sits exactly under the selected chip",
+      group.classList.contains("has-glider") && sameBox(boxOf(glider), boxOf(pills[0])),
+      `${JSON.stringify(boxOf(glider))} vs ${JSON.stringify(boxOf(pills[0]))}`);
+    pills[0].focus();
+    pills[0].dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    ok("ArrowRight moves focus to the next topic and selects it",
+      d.activeElement === pills[1] && pills[1].getAttribute("aria-checked") === "true" && pills[1].tabIndex === 0 && pills[0].tabIndex === -1
+      && cardsShown(d).every((id) => byId[id].category === pills[1].dataset.category));
+    ok("the highlight glides (one animation) when motion is allowed",
+      glider.getAnimations().length === (w.Interactions.duration("--motion-fast") > 0 ? 1 : 0));
+    settle();
+    ok("...and ends exactly under the new chip", sameBox(boxOf(glider), boxOf(pills[1])));
+    pills[1].dispatchEvent(new w.KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    d.activeElement.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    ok("End jumps to the last topic and ArrowRight wraps round to the first",
+      d.activeElement === pills[0] && pills[0].getAttribute("aria-checked") === "true");
+    pills[3].click();
+    pills[4].click();
+    pills[2].click();
+    ok("rapid taps never stack animations", glider.getAnimations().length <= 1);
+    settle();
+    ok("after rapid taps the highlight settles under the last chip tapped", sameBox(boxOf(glider), boxOf(pills[2])),
+      `${JSON.stringify(boxOf(glider))} vs ${JSON.stringify(boxOf(pills[2]))}`);
+    // One topic is selected now, so the button shows a count badge and is wider than when the drawer opened.
+    const closingTarget = originTowardButton();
+    d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    ok("Escape closes the drawer and returns focus to the Filters button",
+      !$(".control-bar").classList.contains("filters-open") && d.activeElement === $("#filter-toggle"));
+    ok("it shrinks back into the button as it is now, count badge and all",
+      Math.abs(parseFloat(drawer.style.getPropertyValue("--drawer-origin-x")) - closingTarget) <= 1, `${drawerOrigin()} vs ${closingTarget}`);
+    $("#filter-reset").click();
+  }
+
+  /* --- Search expand ---------------------------------------------------- */
+  {
+    const slot = $(".search-slot");
+    const field = $(".search-wrap");
+    const searchBox = $("#search");
+    const filtersButton = $("#filter-toggle");
+    searchBox.focus();
+    searchBox.blur(); // start from the resting state
+    await wait(20);
+    const phoneRest = boxOf(field).width;
+    const buttonBefore = boxOf(filtersButton);
+    d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }));
+    ok("'/' jumps to search", d.activeElement === searchBox && slot.classList.contains("is-expanded"));
+    ok("on a phone the focused field doesn't grow over the Filters button, which stays visible and tappable",
+      Math.abs(boxOf(field).width - phoneRest) < 1 && boxOf(field).right <= boxOf(filtersButton).left
+      && sameBox(boxOf(filtersButton), buttonBefore, 0.5), `${phoneRest} -> ${boxOf(field).width}`);
+    type(w, searchBox, "tax");
+    const clear = $("#clear-search");
+    const press = new w.MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    clear.dispatchEvent(press);
+    ok("pressing Clear doesn't take focus from the field", press.defaultPrevented);
+    clear.dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
+    searchBox.blur(); // some browsers blur the field during the press anyway
+    ok("a blur in the middle of a press inside the field doesn't collapse it", slot.classList.contains("is-expanded"));
+    clear.click();
+    d.dispatchEvent(new w.PointerEvent("pointerup", { bubbles: true }));
+    await wait(20);
+    ok("Clear empties the field and puts focus back in it, still open",
+      searchBox.value === "" && d.activeElement === searchBox && slot.classList.contains("is-expanded"));
+    type(w, searchBox, "tax");
+    searchBox.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    ok("first Escape clears the text; the field stays open", searchBox.value === "" && slot.classList.contains("is-expanded"));
+    searchBox.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    ok("second Escape collapses it, and focus stays in the field", !slot.classList.contains("is-expanded") && d.activeElement === searchBox);
+    type(w, searchBox, "t");
+    ok("typing again reopens it", slot.classList.contains("is-expanded"));
+    type(w, searchBox, "");
+    searchBox.blur();
+    await wait(20);
+    ok("leaving the field closes it", !slot.classList.contains("is-expanded"));
+    type(w, searchBox, "tax");
+    ok("text arriving while the field isn't focused doesn't open it (nothing would close it again)",
+      !slot.classList.contains("is-expanded"));
+    type(w, searchBox, "");
+
+    // A wide screen: the chips sit at the far end of their row, leaving room beside the field.
+    frame.style.width = "1280px";
+    await wait(80);
+    searchBox.focus();
+    searchBox.blur();
+    await wait(20);
+    const restWidth = boxOf(field).width;
+    const pills = $("#category-filters");
+    const firstChip = pills.querySelector(".pill");
+    const chipBefore = boxOf(firstChip);
+    const gridTop = boxOf($("#bill-grid")).top;
+    const pillsBox = boxOf(pills);
+    ok("on a wide screen all six topic chips are visible, none cut off the end of the row",
+      pills.scrollWidth <= pills.clientWidth
+      && [...pills.querySelectorAll(".pill")].every((chip) => boxOf(chip).left >= pillsBox.left - 0.5 && boxOf(chip).right <= pillsBox.right + 0.5),
+      `${pills.scrollWidth} > ${pills.clientWidth}`);
+    searchBox.focus();
+    await wait(30);
+    const open = boxOf(field);
+    ok("there, the focused field grows into the free space beside it",
+      slot.classList.contains("is-expanded") && open.width > restWidth + 40, `${restWidth} -> ${open.width}`);
+    ok("...stopping short of the first topic chip, so it never covers a control",
+      open.right <= chipBefore.left - 8 + 0.5, `${open.right} vs chip at ${chipBefore.left}`);
+    ok("...and nothing else on the page moves",
+      sameBox(boxOf(firstChip), chipBefore, 0.5) && Math.abs(boxOf($("#bill-grid")).top - gridTop) < 0.5);
+    searchBox.blur();
+    await wait(20);
+    ok("leaving the field returns it to its resting width",
+      !slot.classList.contains("is-expanded") && Math.abs(boxOf(field).width - restWidth) < 1, `${boxOf(field).width} vs ${restWidth}`);
+    frame.style.width = "";
+    await wait(80);
+  }
+
+  /* ===== A fresh visit: where panels grow from, and the five events ===== */
+  w = await loadSite("../index.html");
+  d = w.document;
+  await until(() => d.querySelectorAll(".bill-card").length === data.length);
+
+  /* --- Origin-aware bill view and Sunday Brief ----------------------------- */
+  {
+    const dialog = $("#bill-modal");
+    w.scrollTo(0, 600);
+    await wait(30);
+    const onScreen = [...d.querySelectorAll(".bill-card")].filter((card) => boxOf(card).top > 60 && boxOf(card).bottom < w.innerHeight - 10);
+    const tapped = onScreen[0];
+    const tappedBox = boxOf(tapped);
+    tapped.click();
+    await until(() => dialog.open);
+    let dialogBox = boxOf(dialog);
+    const originY = parseFloat(dialog.style.getPropertyValue("--origin-y"));
+    const expectedY = clampTo(tappedBox.top + tappedBox.height / 2 - dialogBox.top, -32, dialogBox.height + 32);
+    ok("the bill view grows out of the card that was tapped (origin at the card, kept near the dialog)",
+      Math.abs(originY - expectedY) <= 1, `${originY} vs ${expectedY}`);
+    ok("bill_opened records source 'list'",
+      eventsOf(w, "bill_opened").at(-1)?.data.bill_id === tapped.dataset.billId && eventsOf(w, "bill_opened").at(-1)?.data.source === "list");
+    $("#next-bill").click();
+    const shown = eventsOf(w, "bill_opened").at(-1)?.data;
+    ok("Previous/Next records source 'nav'", shown?.source === "nav" && shown.bill_id !== tapped.dataset.billId);
+    const shownBox = boxOf($(`.bill-card[data-bill-id="${shown.bill_id}"]`));
+    dialogBox = boxOf(dialog);
+    $("#modal-close").click();
+    const exitY = parseFloat(dialog.style.getPropertyValue("--origin-y"));
+    const expectedExit = clampTo(shownBox.top + shownBox.height / 2 - dialogBox.top, -32, dialogBox.height + 32);
+    ok("closing shrinks it back toward the card of the bill now shown (after Next)",
+      Math.abs(exitY - expectedExit) <= 1, `${exitY} vs ${expectedExit}`);
+    await wait(60);
+
+    w.scrollTo(0, 0);
+    await wait(30);
+    const briefButton = $("#newsletter-trigger");
+    const brief = $("#newsletter");
+    briefButton.click();
+    await wait(20);
+    const briefBox = boxOf(brief);
+    const buttonBox = boxOf(briefButton);
+    const viewWidth = d.documentElement.clientWidth;
+    ok("the Sunday Brief opens just under its button and stays inside the screen",
+      briefBox.top >= buttonBox.bottom && briefBox.top - buttonBox.bottom <= 9
+      && briefBox.left >= 11.5 && briefBox.right <= viewWidth - 11.5 && briefBox.bottom <= w.innerHeight - 11.5,
+      `${JSON.stringify(briefBox)} in ${viewWidth}x${w.innerHeight}`);
+    ok("it grows out of its button",
+      brief.style.getPropertyValue("--origin-y") === "0px"
+      && Math.abs(parseFloat(brief.style.getPropertyValue("--origin-x")) - clampTo(buttonBox.left + buttonBox.width / 2 - briefBox.left, 0, briefBox.width)) <= 1);
+    $(".ledger-heading").dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
+    ok("a tap anywhere outside closes it", briefButton.getAttribute("aria-expanded") === "false" && brief.hidden);
+  }
+
+  /* --- Copy link, sources, calculator use and reports (the five events) ----- */
+  {
+    const view = $("#modal-content");
+    // Links the tests click must not open. Only links: cancelling any other click would
+    // also undo it (a cancelled click on a radio button un-checks it again).
+    const blockNavigation = (event) => { if (event.target.closest?.("a[href]")) event.preventDefault(); };
+    w.addEventListener("click", blockNavigation);
+    let copied = null;
+    const workingClipboard = { writeText: (text) => { copied = text; return w.Promise.resolve(); } };
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: workingClipboard });
+
+    $('.bill-card[data-bill-id="HB1008"]').click();
+    await until(() => !!view.querySelector(".calculator"));
+    const copyButton = view.querySelector("[data-copy-link]");
+    copyButton.click();
+    await until(() => copyButton.dataset.state === "copied");
+    ok("Copy link copies this bill's address with only ?bill=HB1008 (no search text or calculator values)",
+      copied !== null && new URL(copied).search === "?bill=HB1008" && new URL(copied).hash === "", copied);
+    ok("the button confirms it on screen and to screen readers",
+      copyButton.textContent.includes("Link copied") && view.querySelector("[data-copy-status]").textContent === "Link copied");
+    ok("link_copied is recorded with the bill and its topic",
+      JSON.stringify(eventsOf(w, "link_copied").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", category: byId.HB1008.category }));
+    await wait(2500);
+    ok("the confirmation goes away after a moment",
+      !copyButton.dataset.state && copyButton.textContent.includes("Copy link") && view.querySelector("[data-copy-status]").textContent === "");
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: () => w.Promise.reject(new w.Error("denied")) } });
+    d.execCommand = () => false;
+    const copiesBefore = eventsOf(w, "link_copied").length;
+    copyButton.click();
+    await until(() => copyButton.dataset.state === "failed");
+    ok("if copying is blocked, the button says to copy the address bar instead, and nothing is recorded",
+      /Couldn't copy\. Copy the address bar instead\./.test(copyButton.textContent) && eventsOf(w, "link_copied").length === copiesBefore);
+    delete d.execCommand;
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: workingClipboard });
+
+    view.querySelector(".source-link").click();
+    view.querySelector(".calc-basis a").click();
+    const sources = eventsOf(w, "source_clicked").slice(-2).map((event) => `${event.data.bill_id}:${event.data.kind}`).join();
+    ok("source_clicked is recorded for the official bill page and the bill text", sources === "HB1008:bill_page,HB1008:bill_text", sources);
+
+    const wageBox = view.querySelector("#current-wage");
+    const hoursBox = view.querySelector("#hours-worked");
+    const calcBefore = eventsOf(w, "calc_used").length;
+    type(w, wageBox, "12");
+    type(w, wageBox, "12.5");
+    type(w, hoursBox, "35");
+    ok("calc_used waits until the visitor pauses", eventsOf(w, "calc_used").length === calcBefore);
+    await wait(1400);
+    const calcEvents = eventsOf(w, "calc_used").slice(calcBefore);
+    ok("calc_used fires once per burst of changes, naming the last field changed but never the values",
+      calcEvents.length === 1
+      && JSON.stringify(calcEvents[0].data) === JSON.stringify({ bill_id: "HB1008", calculator: "min_wage", field: "hours" }),
+      JSON.stringify(calcEvents));
+
+    view.querySelector(".report summary").click();
+    view.querySelector('.report-form input[value="calculator"]').click();
+    view.querySelector("#report-details").value = "The weekly figure looks off.";
+    view.querySelector(".report-form").requestSubmit();
+    const preview = view.querySelector(".report-preview");
+    const reportText = view.querySelector(".report-text").textContent;
+    ok("a problem report is shown in full before anything is posted",
+      !preview.hidden && reportText.startsWith("HB 1008: problem with the calculator\n\nBill: HB 1008 (2027 regular session)\nPart of the page: The calculator\n"),
+      reportText);
+    ok("it carries this page's link, the official link, the data's check time and the visitor's words",
+      reportText.includes("?bill=HB1008") && reportText.includes(`Official page: ${w.safeOfficialUrl(byId.HB1008)}`)
+      && reportText.includes(`Data checked: ${meta.last_checked}`) && reportText.includes("The weekly figure looks off."), reportText);
+    ok("it never includes the wage or hours typed into the calculator", !reportText.includes("12.5") && !/\b35\b/.test(reportText));
+    const post = view.querySelector(".report-post");
+    ok("posting opens a prefilled public GitHub issue",
+      post.href.startsWith("https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new?title=") && post.target === "_blank");
+    post.click();
+    ok("feedback_sent is recorded with the part of the page and how it was sent, not the text",
+      JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "github" }));
+    view.querySelector(".report-copy").click();
+    await until(() => eventsOf(w, "feedback_sent").at(-1)?.data.method === "copy");
+    ok("copying the report copies exactly the preview and records feedback_sent (method 'copy')",
+      copied === reportText && view.querySelector(".report-copy").textContent === "Report copied");
+    view.querySelector("#report-details").dispatchEvent(new w.Event("input", { bubbles: true }));
+    ok("editing after a preview hides it, so what is posted always matches what was shown", preview.hidden);
+
+    const beforeClose = eventsOf(w, "calc_used").length;
+    type(w, wageBox, "13");
+    $("#modal-close").click();
+    ok("closing right after a change still records calc_used (it is sent on close, not lost)",
+      eventsOf(w, "calc_used").length === beforeClose + 1);
+    await wait(60);
+
+    type(w, $("#search"), "HB 9999");
+    $('#empty-state [data-report-missing="HB9999"]').click();
+    ok("reporting a missing bill records feedback_sent (kind missing_bill)",
+      JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB9999", kind: "missing_bill", method: "github" }));
+    type(w, $("#search"), "");
+    w.removeEventListener("click", blockNavigation);
+  }
+
+  /* --- Analytics: five events, a few plain fields, and it can never break the page --- */
+  {
+    const analytics = w.FiscalLensAnalytics;
+    const allowedFields = ["bill_id", "category", "source", "calculator", "field", "kind", "method"];
+    ok("there are exactly five events", analytics.events.join() === "bill_opened,calc_used,link_copied,source_clicked,feedback_sent");
+    ok("everything recorded in this visit used only those events and fields",
+      analytics.recent.length > 0 && analytics.recent.every((event) => analytics.events.includes(event.name)
+        && Object.keys(event.data).every((key) => allowedFields.includes(key))));
+    ok("an unknown event name is refused and not recorded",
+      analytics.track("page_view_vanity", { bill_id: "HB1008" }) === false && !analytics.recent.some((event) => event.name === "page_view_vanity"));
+    analytics.track("bill_opened", { bill_id: "X".repeat(100), wage: "12.50", source: "list" });
+    const last = analytics.recent.at(-1).data;
+    ok("unknown fields are dropped and long values cut to 64 characters",
+      !("wage" in last) && last.bill_id.length === 64 && last.source === "list");
+    ok("with no provider on the page (today), tracking sends nothing", analytics.track("bill_opened", { bill_id: "HB1008" }) === false);
+    const optedOut = w.navigator.globalPrivacyControl === true || w.navigator.doNotTrack === "1";
+    const sent = [];
+    w.umami = { track: (name, payload) => { sent.push([name, payload]); } };
+    const accepted = analytics.track("link_copied", { bill_id: "HB1008", category: byId.HB1008.category });
+    ok(optedOut ? "this browser asks not to be tracked, so nothing is sent even with a provider"
+      : "once a provider (Umami) is on the page, events are handed to it",
+    optedOut ? accepted === false && sent.length === 0
+      : accepted === true && sent.length === 1 && sent[0][0] === "link_copied" && sent[0][1].bill_id === "HB1008");
+    Object.defineProperty(w.navigator, "globalPrivacyControl", { configurable: true, value: true });
+    sent.length = 0;
+    ok("Global Privacy Control stops sending, even with a provider loaded",
+      analytics.track("link_copied", { bill_id: "HB1008" }) === false && sent.length === 0);
+    delete w.navigator.globalPrivacyControl;
+    w.umami = { track: () => { throw new Error("blocked"); } };
+    let threw = false;
+    try { analytics.track("bill_opened", { bill_id: "HB1008" }); } catch { threw = true; }
+    ok("a provider that throws (blocked or half-loaded) can't break the page", !threw);
+    delete w.umami;
+  }
+
+  /* --- Privacy: what this visit touched ---------------------------------- */
+  {
+    const allowedHosts = new Set([w.location.hostname, "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com", "cloudflareinsights.com"]);
+    const hosts = [...new Set(w.performance.getEntriesByType("resource").map((entry) => new URL(entry.name).hostname))];
+    ok("this whole visit (search, calculator, copy, reports) only contacted the hosts the privacy notice lists",
+      hosts.every((host) => allowedHosts.has(host)), hosts.join(", "));
+    const keys = Object.keys(w.localStorage);
+    ok("the only things saved on the device are the theme choice and the copy of the bill list",
+      keys.every((key) => [SNAPSHOT_KEY, THEME_KEY].includes(key)), keys.join(", "));
+  }
 
   ok("no JavaScript errors on the page", pageErrors.length === 0, pageErrors.join("; "));
 }

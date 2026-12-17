@@ -1,12 +1,44 @@
 #!/usr/bin/env python3
+"""Sync data/bills.json (and data/meta.json) from LegiScan, with AI summaries.
+
+    LEGISCAN_API_KEY=... LLM_API_KEY=... python scripts/fetch_bills.py
+
+How this protects the site and the LegiScan quota
+--------------------------------------------------
+* Readers never call LegiScan. The site only reads the static files this script
+  writes, so a news link that sends 50,000 visitors costs LegiScan nothing.
+* LegiScan is asked about a bill only when its change_hash moved, and at most
+  MAX_DETAIL_CALLS bills per run (default 150). Anything over the budget keeps its
+  old record and old hash, so the next run picks it up. Four runs a day stay far
+  below LegiScan's free monthly allowance.
+* One failed bill never sinks the batch: it keeps its last good record, marked
+  with `stale_since`, and is retried next run. Repeated HTTP 429 (rate limited)
+  stops further detail calls for this run instead of hammering the API.
+* Nothing is written unless the session and its master list look right. An
+  empty or malformed master list leaves the published files untouched, and so
+  does an ambiguous session match.
+* data/meta.json records `last_checked` after every successful run, including
+  runs where no bill changed. A failed run never advances it.
+
+AI summaries
+------------
+The model is asked only for a category, a two-sentence summary and possible
+arguments. It is no longer asked for a fiscal note: it was never given fiscal
+data, so "No fiscal note filed" was a guess (roadmap D01). A failed summary is
+published as `summary_status: "pending"` with empty text instead of canned
+filler, and is retried on the next run even if the bill did not change (A04).
+"""
 import base64
 import html
 import json
 import os
+import random
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
+
 import requests
 
 LEGISCAN_API_URL = "https://api.legiscan.com/"
@@ -15,6 +47,12 @@ GEMINI_API_URL = (
     "gemini-3.5-flash-lite:generateContent"
 )
 DATA_PATH = Path("./data/bills.json")
+META_PATH = Path("./data/meta.json")
+
+SESSION_YEAR = 2027
+ARKANSAS_STATE_ID = 4  # LegiScan numbers states alphabetically: AL 1, AK 2, AZ 3, AR 4
+CADENCE_HOURS = 6  # keep in step with the cron line in .github/workflows/update_bills.yml
+
 CATEGORIES = {
     "Taxes & Economy",
     "Education",
@@ -22,6 +60,11 @@ CATEGORIES = {
     "Tech & Energy",
     "Business & Law",
 }
+UNCATEGORIZED = "Uncategorized"  # only while a summary is pending
+
+# LegiScan's six bill statuses. Anything else (0, a missing value, a code added
+# later) is published as "Unconfirmed" with the raw value kept, never silently
+# turned into "Introduced" (roadmap C04).
 STATUS_MAP = {
     1: "Introduced",
     2: "Engrossed",
@@ -30,8 +73,24 @@ STATUS_MAP = {
     5: "Vetoed",
     6: "Failed",
 }
+UNCONFIRMED_STATUS = "Unconfirmed"
+
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
-SUMMARY_KEYS = ("what_it_does", "supporters_argue", "critics_argue", "fiscal_note")
+SUMMARY_KEYS = ("what_it_does", "supporters_argue", "critics_argue")
+DEFAULT_MAX_DETAIL_CALLS = 150
+DEFAULT_MAX_SUMMARY_CALLS = 150
+
+
+class LegiScanError(RuntimeError):
+    """A LegiScan request failed. The message never contains the API key."""
+
+    def __init__(self, message, *, rate_limited=False):
+        super().__init__(message)
+        self.rate_limited = rate_limited
+
+
+class SessionError(RuntimeError):
+    """The 2027 regular session could not be identified safely."""
 
 
 def required_env(name):
@@ -41,22 +100,116 @@ def required_env(name):
     return value
 
 
-def legiscan(op, key, **params):
-    response = requests.get(
-        LEGISCAN_API_URL,
-        params={"key": key, "op": op, **params},
-        timeout=30,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if payload.get("status") == "ERROR":
-        raise RuntimeError(payload)
-    return payload
+def env_int(name, default):
+    try:
+        return max(0, int(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+def utc_now():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def backoff_seconds(attempt):
+    """2s, 4s, 8s ... capped at 30s, plus up to 1s of jitter so retries don't align."""
+    return min(30, 2 ** attempt) + random.uniform(0, 1)
+
+
+def legiscan(op, key, attempts=3, **params):
+    """Calls one LegiScan operation, retrying timeouts, 429 and 5xx responses.
+
+    Errors are re-raised as LegiScanError with a message that leaves out the
+    request URL: requests puts the full URL, API key included, in its messages.
+    """
+    for attempt in range(1, attempts + 1):
+        problem, rate_limited = None, False
+        try:
+            response = requests.get(
+                LEGISCAN_API_URL,
+                params={"key": key, "op": op, **params},
+                timeout=30,
+            )
+            if response.status_code in RETRYABLE_STATUS_CODES:
+                problem, rate_limited = f"HTTP {response.status_code}", response.status_code == 429
+            elif response.status_code >= 400:
+                raise LegiScanError(f"LegiScan {op} failed with HTTP {response.status_code}")
+            else:
+                payload = response.json()
+        except LegiScanError:
+            raise
+        except requests.RequestException as exc:
+            problem = type(exc).__name__
+        except ValueError:
+            problem = "a response that is not JSON"
+
+        if problem is None:
+            if not isinstance(payload, dict):
+                raise LegiScanError(f"LegiScan {op} returned an unexpected response")
+            if payload.get("status") == "ERROR":
+                alert = payload.get("alert") or {}
+                message = alert.get("message") if isinstance(alert, dict) else str(alert)
+                raise LegiScanError(f"LegiScan {op} error: {message or 'unknown'}")
+            return payload
+
+        if attempt == attempts:
+            raise LegiScanError(
+                f"LegiScan {op} failed after {attempts} attempts ({problem})",
+                rate_limited=rate_limited,
+            )
+        wait_s = backoff_seconds(attempt)
+        print(f"LegiScan {op}: {problem}; retrying in {wait_s:.0f}s ({attempt}/{attempts})", file=sys.stderr)
+        time.sleep(wait_s)
+    raise AssertionError("unreachable")
 
 
 def get_json_field(payload, field):
-    value = payload.get(field)
+    value = payload.get(field) if isinstance(payload, dict) else None
     return value if isinstance(value, dict) else {}
+
+
+def select_regular_session(sessions, year=SESSION_YEAR):
+    """Returns the one Arkansas regular session that starts in `year`, or None.
+
+    A special or extraordinary session is never chosen, even when LegiScan lists
+    it first. More than one regular candidate raises SessionError, so the run
+    stops and the published snapshot stays as it was (roadmap A01).
+    """
+    candidates = []
+    for session in sessions:
+        if not isinstance(session, dict):
+            continue
+        if str(session.get("year_start") or "") != str(year):
+            continue
+        state_id = session.get("state_id")
+        if state_id not in (None, ARKANSAS_STATE_ID, str(ARKANSAS_STATE_ID)):
+            continue
+        name = f"{session.get('session_name') or ''} {session.get('session_title') or ''}".lower()
+        try:
+            special = int(session.get("special") or 0)
+        except (TypeError, ValueError):
+            special = 1  # unreadable flag: don't guess that it is the regular session
+        if special or "special" in name or "extraordinary" in name or "fiscal" in name:
+            continue
+        candidates.append(session)
+
+    if not candidates:
+        return None
+    if len(candidates) > 1:
+        names = ", ".join(str(s.get("session_name") or s.get("session_id")) for s in candidates)
+        raise SessionError(f"more than one {year} regular session matched ({names}); not guessing")
+    return candidates[0]
+
+
+def map_status(raw_status):
+    """(published status, raw value kept for maintainers or None)."""
+    try:
+        code = int(raw_status)
+    except (TypeError, ValueError):
+        code = None
+    if code in STATUS_MAP:
+        return STATUS_MAP[code], None
+    return UNCONFIRMED_STATUS, "missing" if raw_status in (None, "") else str(raw_status)
 
 
 def decode_bill_text(legiscan_key, bill):
@@ -90,22 +243,12 @@ Bill Text Excerpt: {bill_text_excerpt}
 
 Return strict JSON with exactly these keys:
 - category: one of Taxes & Economy, Education, Healthcare, Tech & Energy, Business & Law
-- what_it_does: exactly 2 neutral factual sentences
+- what_it_does: exactly 2 neutral factual sentences. Start with what the bill would do (for example 'Would require ...'), not with 'This bill'.
 - supporters_argue: 1-2 neutral sentences summarizing likely or stated support arguments
 - critics_argue: 1-2 neutral sentences summarizing likely or stated objections
-- fiscal_note: official dollar impact text, or "No fiscal note filed"
 
-Do not invent fiscal amounts or positions. If support or opposition arguments are not supplied, describe general tradeoffs neutrally rather than attributing claims to named groups."""
-
-
-def _fallback_summary(bill_id, clean_title, clean_description):
-    return {
-        "category": "Business & Law",
-        "what_it_does": f"{clean_title}. {clean_description}".strip()[:400] or f"Arkansas bill {bill_id}.",
-        "supporters_argue": "Supporters emphasize the stated policy goals of the proposed measure.",
-        "critics_argue": "Critics may raise questions about scope, compliance, or fiscal effects.",
-        "fiscal_note": "No fiscal note filed",
-    }
+Do not state dollar amounts, costs or savings, and do not say whether a fiscal impact statement exists: you have not been given that information.
+If support or opposition arguments are not supplied, describe general tradeoffs neutrally rather than attributing claims to named groups."""
 
 
 def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
@@ -122,7 +265,6 @@ def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
                     "what_it_does": {"type": "STRING"},
                     "supporters_argue": {"type": "STRING"},
                     "critics_argue": {"type": "STRING"},
-                    "fiscal_note": {"type": "STRING"},
                 },
             },
         },
@@ -136,10 +278,10 @@ def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
         try:
             response = requests.post(GEMINI_API_URL, headers=headers, json=body, timeout=45)
             if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_attempts:
-                wait_s = 2 ** attempt
+                wait_s = backoff_seconds(attempt)
                 print(
                     f"Retryable HTTP {response.status_code} for {bill_id} "
-                    f"(attempt {attempt}/{max_attempts}); sleeping {wait_s}s...",
+                    f"(attempt {attempt}/{max_attempts}); sleeping {wait_s:.0f}s...",
                     file=sys.stderr,
                 )
                 time.sleep(wait_s)
@@ -149,11 +291,8 @@ def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
         except requests.RequestException as exc:
             if attempt == max_attempts:
                 raise
-            wait_s = 2 ** attempt
-            print(
-                f"Request error for {bill_id} ({exc}); sleeping {wait_s}s...",
-                file=sys.stderr,
-            )
+            wait_s = backoff_seconds(attempt)
+            print(f"Request error for {bill_id} ({type(exc).__name__}); sleeping {wait_s:.0f}s...", file=sys.stderr)
             time.sleep(wait_s)
 
     raise RuntimeError("Exhausted Gemini retries")
@@ -180,10 +319,10 @@ def _extract_summary_dict(payload):
             raise
         repaired = (
             raw_text[start : end + 1]
-            .replace("\u201c", "'")
-            .replace("\u201d", "'")
-            .replace("\u2018", "'")
-            .replace("\u2019", "'")
+            .replace("“", "'")
+            .replace("”", "'")
+            .replace("‘", "'")
+            .replace("’", "'")
         )
         parsed = json.loads(repaired)
 
@@ -192,29 +331,28 @@ def _extract_summary_dict(payload):
     return parsed
 
 
-def make_llm_summary(bill_payload, bill_metadata, bill_id, llm_key, legiscan_key=None, include_text=False):
-    bill = get_json_field(bill_payload, "bill")
-    clean_title = html.unescape(str(bill.get("title") or bill_metadata.get("title") or bill_id))
-    clean_description = html.unescape(
-        str(bill.get("description") or bill_metadata.get("description") or "")
-    )
-    fallback = _fallback_summary(bill_id, clean_title, clean_description)
+def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text_excerpt=""):
+    """Returns {category, what_it_does, supporters_argue, critics_argue}, or None.
 
-    bill_text_excerpt = decode_bill_text(legiscan_key, bill)[:12000] if (include_text and legiscan_key) else ""
+    None means "no trustworthy summary this run": the caller publishes a pending
+    record instead of invented filler.
+    """
     prompt = _build_summary_prompt(bill_id, clean_title, clean_description, bill_text_excerpt)
-
     try:
-        raw_payload = _call_gemini_with_retry(prompt, llm_key, bill_id)
-        summary = _extract_summary_dict(raw_payload)
+        summary = _extract_summary_dict(_call_gemini_with_retry(prompt, llm_key, bill_id))
     except Exception as exc:
-        print(f"Warning: summary fallback used for {bill_id} ({exc})", file=sys.stderr)
-        return fallback
+        print(f"Warning: no summary for {bill_id} this run ({type(exc).__name__}); marked pending", file=sys.stderr)
+        return None
 
-    category = summary.get("category")
-    result = {"category": category if category in CATEGORIES else fallback["category"]}
+    result = {}
     for key in SUMMARY_KEYS:
-        val = summary.get(key)
-        result[key] = val.strip() if isinstance(val, str) and val.strip() else fallback[key]
+        value = summary.get(key)
+        if not isinstance(value, str) or not value.strip():
+            print(f"Warning: summary for {bill_id} had no {key}; marked pending", file=sys.stderr)
+            return None
+        result[key] = value.strip()
+    category = summary.get("category")
+    result["category"] = category if category in CATEGORIES else UNCATEGORIZED
     return result
 
 
@@ -222,89 +360,155 @@ def official_url(bill):
     state_link = bill.get("state_link")
     if state_link:
         return state_link
-    bill_id = bill.get("bill_id") or ""
-    return f"https://arkleg.state.ar.us/Search/LegislativeContent/AllBills?billId={bill_id}"
+    bill_id = str(bill.get("bill_number") or bill.get("number") or "").lower()
+    chamber = "Senate" if bill_id.startswith("s") else "House"
+    return (
+        f"https://arkleg.state.ar.us/Bills/Detail?id={bill_id}&chamber={chamber}"
+        f"&ddBienniumSession={SESSION_YEAR}%2F{SESSION_YEAR}R"
+    )
 
 
-def atomic_write(data):
-    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_PATH.parent, delete=False) as temp:
-        json.dump(sorted(data, key=lambda item: item["bill_id"]), temp, indent=2)
-        temp.write("\n")
+def apply_summary(record, summary, previous):
+    """Fills the summary fields of `record` from a fresh summary, or marks it pending.
+
+    Pending keeps an earlier real summary (the reader is told an update is due)
+    but never invents one. The category of a pending bill stays what it was, or
+    "Uncategorized", instead of a default topic that filters would trust.
+    """
+    if summary:
+        record.update(summary)
+        record.pop("summary_status", None)
+        return record
+    earlier = previous if previous and str(previous.get("what_it_does") or "").strip() else None
+    for key in SUMMARY_KEYS:
+        record[key] = earlier.get(key, "") if earlier else ""
+    record["category"] = (previous or {}).get("category") or UNCATEGORIZED
+    if record["category"] not in CATEGORIES:
+        record["category"] = UNCATEGORIZED
+    record["summary_status"] = "pending"
+    return record
+
+
+def migrate_record(record):
+    """Upgrades a record written by an older version of this script.
+
+    fiscal_note was always written by the model without fiscal data, so every
+    stored value (mostly "No fiscal note filed") is dropped. The site already
+    shows a missing note as "not checked yet" (roadmap D01).
+    """
+    record = dict(record)
+    record.pop("fiscal_note", None)
+    return record
+
+
+def serialize(bills):
+    return json.dumps(sorted(bills, key=lambda item: item["bill_id"]), indent=2) + "\n"
+
+
+def atomic_write_text(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False, newline="\n") as temp:
+        temp.write(text)
         temp_path = temp.name
-    os.replace(temp_path, DATA_PATH)
+    os.replace(temp_path, path)
 
 
-def main():
-    legiscan_key = required_env("LEGISCAN_API_KEY")
-    llm_key = required_env("LLM_API_KEY")
-    include_text = os.environ.get("FETCH_BILL_TEXT", "").lower() in {"1", "true", "yes"}
+def read_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return default
 
-    existing = json.loads(DATA_PATH.read_text(encoding="utf-8")) if DATA_PATH.exists() else []
-    existing_by_id = {bill["bill_id"]: bill for bill in existing if bill.get("bill_id")}
+
+def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_MAX_DETAIL_CALLS,
+         max_summary_calls=DEFAULT_MAX_SUMMARY_CALLS, now=None, pause_seconds=4):
+    """One sync run. Returns a dict describing what happened (used by the tests)."""
+    now = now or utc_now()
+    existing = read_json(DATA_PATH, [])
+    existing_by_id = {bill["bill_id"]: migrate_record(bill) for bill in existing if isinstance(bill, dict) and bill.get("bill_id")}
+    previous_meta = read_json(META_PATH, {})
 
     sessions_payload = legiscan("getSessionList", legiscan_key, state="AR")
     raw_sessions = sessions_payload.get("sessions") or []
-    session_iter = raw_sessions.values() if isinstance(raw_sessions, dict) else raw_sessions
+    sessions = list(raw_sessions.values()) if isinstance(raw_sessions, dict) else list(raw_sessions)
+    session = select_regular_session(sessions)
+    if not session:
+        print(f"The {SESSION_YEAR} Arkansas regular session is not in LegiScan yet; keeping the published files.")
+        return {"written": False, "reason": "no-session"}
 
-    session_id = next(
-        (
-            session.get("session_id")
-            for session in session_iter
-            if isinstance(session, dict) and str(session.get("year_start") or "").startswith("2027")
-        ),
-        None,
-    )
-
-    if not session_id:
-        print("2027 Arkansas session not active in LegiScan yet; keeping existing bills.json.")
-        return
-
-    master = legiscan("getMasterList", legiscan_key, id=session_id)
+    master = legiscan("getMasterList", legiscan_key, id=session.get("session_id"))
     master_list = master.get("masterlist")
     if not isinstance(master_list, dict):
-        raise RuntimeError("LegiScan did not return a masterlist dictionary")
+        raise LegiScanError("LegiScan did not return a master list; keeping the published files")
+    entries = [m for key, m in master_list.items() if key != "session" and isinstance(m, dict) and m.get("number")]
+    if not entries:
+        print("LegiScan returned an empty master list; keeping the published files.")
+        return {"written": False, "reason": "empty-master"}
 
-    updated = []
-    new_calls = 0
-    for _, metadata in master_list.items():
-        if not isinstance(metadata, dict):
-            continue
+    updated, deferred, failed = [], [], []
+    detail_calls = summary_calls = 0
+    rate_limited = False
+
+    for metadata in entries:
         bill_id = metadata.get("number")
-        if not bill_id:
-            continue
-
         change_hash = metadata.get("change_hash")
         last_action_date = (metadata.get("last_action_date") or "")[:10]
         previous = existing_by_id.get(bill_id)
+        unchanged = bool(previous) and previous.get("change_hash") == change_hash \
+            and previous.get("last_action_date") == last_action_date
 
-        if previous and previous.get("change_hash") == change_hash and previous.get("last_action_date") == last_action_date:
+        if unchanged and previous.get("summary_status") != "pending":
             updated.append(previous)
             continue
 
-        if new_calls > 0:
-            time.sleep(4)
+        if unchanged:
+            # The bill didn't change but its summary failed last time: retry the
+            # summary alone. This costs no LegiScan request.
+            if summary_calls >= max_summary_calls:
+                updated.append(previous)
+                deferred.append(bill_id)
+                continue
+            summary_calls += 1
+            description = html.unescape(str(metadata.get("description") or ""))
+            summary = make_llm_summary(previous.get("title") or bill_id, description, bill_id, llm_key)
+            updated.append(apply_summary(dict(previous), summary, previous))
+            continue
 
-        detail = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
+        if rate_limited or detail_calls >= max_detail_calls or summary_calls >= max_summary_calls:
+            # Over budget (or LegiScan asked us to slow down): keep the old record
+            # and its old change_hash, so the next run tries again.
+            if previous:
+                updated.append(previous)
+            deferred.append(bill_id)
+            continue
+
+        if detail_calls or summary_calls:
+            time.sleep(pause_seconds)
+        detail_calls += 1
+        try:
+            detail = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
+        except LegiScanError as exc:
+            failed.append(bill_id)
+            rate_limited = rate_limited or exc.rate_limited
+            print(f"Warning: kept the last good record for {bill_id} ({exc})", file=sys.stderr)
+            if previous:
+                stale = dict(previous)
+                stale["stale_since"] = previous.get("stale_since") or now
+                updated.append(stale)
+            continue
+
         bill = get_json_field(detail, "bill")
-        summary = make_llm_summary(
-            detail,
-            metadata,
-            bill_id,
-            llm_key,
-            legiscan_key=legiscan_key,
-            include_text=include_text,
-        )
-        new_calls += 1
+        clean_title = html.unescape(str(bill.get("title") or metadata.get("title") or bill_id))
+        clean_description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
+        excerpt = decode_bill_text(legiscan_key, bill)[:12000] if include_text else ""
+        summary_calls += 1
+        summary = make_llm_summary(clean_title, clean_description, bill_id, llm_key, excerpt)
 
         raw_status = bill.get("status") if bill.get("status") is not None else metadata.get("status")
-        status_name = STATUS_MAP.get(raw_status, str(raw_status or "Introduced"))
-        clean_title = html.unescape(str(bill.get("title") or metadata.get("title") or bill_id))
-
-        updated.append({
+        status_name, status_raw = map_status(raw_status)
+        record = {
             "bill_id": bill_id,
             "title": clean_title,
-            "category": summary["category"],
             "status": status_name,
             "sponsors": [
                 sponsor.get("name")
@@ -312,26 +516,68 @@ def main():
                 if isinstance(sponsor, dict) and sponsor.get("name")
             ],
             "last_action_date": last_action_date,
-            "what_it_does": summary["what_it_does"],
-            "supporters_argue": summary["supporters_argue"],
-            "critics_argue": summary["critics_argue"],
-            "fiscal_note": summary["fiscal_note"],
-            "official_url": official_url(bill),
+            "official_url": official_url({**bill, "number": bill_id}),
             "calculator_id": previous.get("calculator_id") if previous else None,
             "change_hash": change_hash,
-        })
+        }
+        if status_raw is not None:
+            record["status_raw"] = status_raw
+        updated.append(apply_summary(record, summary, previous))
 
-    if not updated:
-        print("No 2027 bills returned yet; keeping existing bills.json.")
-        return
+    # Bills LegiScan no longer lists stay published; the validator would refuse
+    # to drop them anyway, and a short master list is more likely an upstream hiccup.
+    listed = {b["bill_id"] for b in updated}
+    updated.extend(bill for bill_id, bill in existing_by_id.items() if bill_id not in listed)
 
-    atomic_write(updated)
-    print(f"Synced {len(updated)} Arkansas bills to {DATA_PATH} ({new_calls} newly summarized)")
+    text = serialize(updated)
+    old_text = DATA_PATH.read_text(encoding="utf-8") if DATA_PATH.exists() else None
+    changed = text != old_text
+    if changed:
+        atomic_write_text(DATA_PATH, text)
+
+    meta = {
+        "last_checked": now,
+        "last_changed": now if changed else previous_meta.get("last_changed", now),
+        "cadence_hours": CADENCE_HOURS,
+        "bill_count": len(updated),
+        "pending_summaries": sum(1 for b in updated if b.get("summary_status") == "pending"),
+        "stale_records": sum(1 for b in updated if b.get("stale_since")),
+        "deferred_to_next_run": len(deferred),
+        "session": {
+            "id": session.get("session_id"),
+            "name": session.get("session_name") or session.get("session_title") or "",
+            "year": SESSION_YEAR,
+            "prefile": bool(session.get("prefile")),
+            "sine_die": bool(session.get("sine_die")),
+        },
+    }
+    atomic_write_text(META_PATH, json.dumps(meta, indent=2) + "\n")
+
+    print(
+        f"Checked {len(entries)} Arkansas bills: {detail_calls} fetched, {summary_calls} summarized, "
+        f"{len(failed)} kept from the last good run, {len(deferred)} deferred to the next run"
+        f"{' (LegiScan rate limit hit)' if rate_limited else ''}. "
+        f"{'bills.json updated' if changed else 'No bill changes'}."
+    )
+    return {"written": True, "changed": changed, "failed": failed, "deferred": deferred,
+            "detail_calls": detail_calls, "summary_calls": summary_calls, "rate_limited": rate_limited}
+
+
+def main():
+    sync(
+        required_env("LEGISCAN_API_KEY"),
+        required_env("LLM_API_KEY"),
+        include_text=os.environ.get("FETCH_BILL_TEXT", "").lower() in {"1", "true", "yes"},
+        max_detail_calls=env_int("MAX_DETAIL_CALLS", DEFAULT_MAX_DETAIL_CALLS),
+        max_summary_calls=env_int("MAX_SUMMARY_CALLS", DEFAULT_MAX_SUMMARY_CALLS),
+    )
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        print(f"fetch_bills.py failed: {error}", file=sys.stderr)
-        raise
+        # Only the exception type and our own message: never the request URL,
+        # which carries the API key.
+        print(f"fetch_bills.py failed: {type(error).__name__}: {error}", file=sys.stderr)
+        sys.exit(1)

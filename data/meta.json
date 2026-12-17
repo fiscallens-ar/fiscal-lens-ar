@@ -1,0 +1,7 @@
+{
+  "last_checked": "2026-12-17T00:03:34Z",
+  "last_changed": "2026-12-17T00:03:34Z",
+  "cadence_hours": 6,
+  "bill_count": 40,
+  "note": "Seeded by hand from the time of the last sync commit (a8cfab5). scripts/fetch_bills.py rewrites this file after every successful sync."
+}

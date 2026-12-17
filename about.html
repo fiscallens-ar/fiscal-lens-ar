@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About and privacy · FiscalLens AR</title>
+  <meta name="description" content="Who runs FiscalLens AR, where its information comes from, its limits, and exactly what it stores and sends.">
+  <!-- Same saved-theme check as index.html, before the first paint. -->
+  <script>
+    try {
+      if (localStorage.getItem("fiscalscan-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch (error) {
+      // Storage blocked: stay on the light theme.
+    }
+  </script>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to the page</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="FiscalLens AR, back to the bill list">
+        <span class="brand-mark">AR</span>
+        <span>FiscalLens</span>
+      </a>
+      <div class="session-label">AR 96th GA · 2027</div>
+      <div class="topbar-actions">
+        <a class="newsletter-trigger topbar-link" href="./">← Back to the bills</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="about-page" tabindex="-1">
+    <p class="section-kicker">About and privacy</p>
+    <h1>About FiscalLens AR</h1>
+    <p class="about-lead">
+      FiscalLens AR lists the bills filed for the 2027 regular session of the Arkansas General Assembly and explains
+      each one in plain English. It is an independent project. It is not part of, or affiliated with, the Arkansas
+      General Assembly, any state agency, or LegiScan. The official record is always the bill's own page on
+      <a href="https://arkleg.state.ar.us/" target="_blank" rel="noopener noreferrer">arkleg.state.ar.us&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.
+    </p>
+    <p>
+      The site's code is public:
+      <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">github.com/fiscallens-ar/fiscal-lens-ar&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.
+    </p>
+
+    <h2>Where the information comes from</h2>
+    <ul>
+      <li>
+        <strong>Bill numbers, titles, sponsors, statuses and dates</strong> come from
+        <a href="https://legiscan.com/" target="_blank" rel="noopener noreferrer">LegiScan&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a> (shared under
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>).
+        An automated job checks for changes about every six hours, and each page says when the data was last checked.
+      </li>
+      <li>
+        <strong>Summaries and "possible arguments" are written by AI</strong> from each bill's title and short official
+        description, not its full text. No person reviews them before they appear, so they can miss or misstate details.
+        The arguments show the kinds of points a bill like this tends to draw; they are not statements by real people or groups.
+      </li>
+      <li>
+        <strong>Who gains, who pays and how much</strong> are stated only where FiscalLens has checked them against the bill
+        text. Everywhere else the page says "Not checked yet" instead of guessing.
+      </li>
+      <li>
+        <strong>The one calculator</strong> (HB 1008, the minimum wage bill) models the bill as filed. It is an educational
+        estimate, not an official fiscal projection. Its figures were checked against the official bill text by an AI
+        assistant and have not yet been confirmed by a person.
+      </li>
+    </ul>
+
+    <h2>Limits</h2>
+    <ul>
+      <li>A newly filed bill can take several hours to appear, and a bill's status can change before FiscalLens checks again.</li>
+      <li>FiscalLens covers the 2027 regular session only, and nothing here is legal advice.</li>
+      <li>Before relying on anything, check the bill's official page. Every bill view links to it.</li>
+    </ul>
+
+    <h2>Report a problem</h2>
+    <p>
+      Every bill view has a "Report a problem with this page" section. You see the whole report before anything is sent.
+      Posting it opens a public issue on GitHub, which needs a free GitHub account, and anyone can read it, so leave out
+      your name, address, wage and other personal details. FiscalLens has no other way to receive reports yet.
+    </p>
+
+    <h2 id="privacy">Privacy</h2>
+    <p>
+      FiscalLens has no accounts, no sign-up and no cookies of its own. This is everything it saves on your device and
+      everything that leaves your browser when you use it.
+    </p>
+
+    <h3>Saved on your device</h3>
+    <p>Two items, in your browser's local storage. They are never sent anywhere.</p>
+    <ul>
+      <li>
+        <code>fiscalscan-theme</code>: your light or dark choice, saved only if you change it.
+      </li>
+      <li>
+        <code>fiscallens-snapshot-v1</code>: a copy of the public bill list and the time it was checked. It makes the list
+        open instantly if you reload within five minutes, and if the latest list can't load, the site shows this copy with its
+        date instead of a blank page. Copies older than 14 days are ignored. It holds public bill data only, never your searches
+        or calculator numbers.
+      </li>
+    </ul>
+    <div class="storage-now">
+      <p id="storage-status" role="status">Checking what's saved on this device…</p>
+      <button id="clear-storage" class="calc-reset" type="button">Clear FiscalLens data on this device</button>
+    </div>
+    <p class="about-small">You can also clear it with your browser's "clear site data" setting for this site.</p>
+
+    <h3>Never saved or sent</h3>
+    <ul>
+      <li>What you type into search.</li>
+      <li>The wage and hours you enter in the calculator. They stay in the open page and are gone when you close it.</li>
+      <li>A problem report, unless you choose to post or copy it yourself.</li>
+    </ul>
+
+    <h3>What leaves your browser</h3>
+    <ul>
+      <li>
+        <strong>GitHub Pages</strong> hosts the site. GitHub says that when a GitHub Pages site is visited, the visitor's
+        IP address is logged and stored for security purposes
+        (<a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener noreferrer">GitHub's documentation&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>).
+      </li>
+      <li>
+        <strong>Google Fonts</strong> supplies the typefaces, from <code>fonts.googleapis.com</code> and
+        <code>fonts.gstatic.com</code>, so Google receives a request from your browser, including your IP address
+        (<a href="https://developers.google.com/fonts/faq/privacy" target="_blank" rel="noopener noreferrer">Google Fonts privacy FAQ&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>).
+      </li>
+      <li>
+        <strong>Cloudflare Web Analytics</strong> counts visits to the bill list. It loads a small script from
+        <code>static.cloudflareinsights.com</code> that reports the visit to Cloudflare. Cloudflare says it does not use
+        client-side state, such as cookies or local storage, to collect these metrics
+        (<a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer">Cloudflare Web Analytics&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>).
+        FiscalLens sees only totals, such as the number of visits.
+      </li>
+      <li>
+        <strong>Links to other sites</strong> (arkleg.state.ar.us, LegiScan and GitHub) are contacted only when you click one.
+      </li>
+    </ul>
+
+    <h3>Usage events</h3>
+    <p>
+      The site's code defines five events: a bill opened, the calculator used, a link copied, an official source opened and
+      a problem report sent. Each carries only labels such as the bill number and topic, never searches, wages or report text.
+      No service is set up to receive them, so none are sent today. The code also sends nothing while your browser has
+      Do Not Track or Global Privacy Control turned on.
+    </p>
+
+    <h3>Email</h3>
+    <p>
+      FiscalLens doesn't collect email addresses. The Sunday Brief newsletter hasn't launched. The legislature's own bill
+      tracking emails come from a separate site with its own account, and FiscalLens never sees that address.
+    </p>
+
+    <p class="about-small">This notice describes the site as of December 17, 2026.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Legislative data provided by
+      <a href="https://legiscan.com/" target="_blank" rel="noopener noreferrer">LegiScan</a>
+      under
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+      Bill summaries are written by AI and can contain mistakes, so check the official bill page before relying on one.
+    </p>
+    <p class="footer-about">
+      FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
+      <a href="./">Back to the bills</a> ·
+      <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">Source code on GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+    </p>
+  </footer>
+
+  <script>
+    /* Shows exactly what FiscalLens has saved on this device, and clears it on request. */
+    (function () {
+      const KEYS = { "fiscalscan-theme": "your theme choice", "fiscallens-snapshot-v1": "a copy of the bill list" };
+      const status = document.getElementById("storage-status");
+      const button = document.getElementById("clear-storage");
+
+      function describe() {
+        try {
+          const saved = Object.keys(KEYS).filter((key) => localStorage.getItem(key) !== null);
+          button.disabled = saved.length === 0;
+          status.textContent = saved.length === 0
+            ? "Nothing from FiscalLens is saved on this device right now."
+            : `Saved on this device right now: ${saved.map((key) => KEYS[key]).join(" and ")}.`;
+        } catch (error) {
+          button.disabled = true;
+          status.textContent = "Your browser blocks this site's storage, so FiscalLens can't save anything on this device.";
+        }
+      }
+
+      button.addEventListener("click", () => {
+        try {
+          Object.keys(KEYS).forEach((key) => localStorage.removeItem(key));
+        } catch (error) {
+          // Storage blocked: describe() says so.
+        }
+        delete document.documentElement.dataset.theme;
+        describe();
+        if (button.disabled) status.textContent = "Cleared. Nothing from FiscalLens is saved on this device now.";
+      });
+
+      describe();
+    })();
+  </script>
+</body>
+</html>

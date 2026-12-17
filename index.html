@@ -34,6 +34,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <!-- Without JavaScript the loading placeholders would never go away. -->
+  <noscript><style>.skeleton-card, #results-count, #data-freshness { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to the bill list</a>
@@ -71,23 +73,32 @@
       <strong>Not launched yet.</strong>
       Signup will open here once the first issue is ready. Until then, FiscalLens is not collecting email addresses.
     </p>
+    <p class="newsletter-alt">
+      <strong>Want alerts now?</strong>
+      The Arkansas Legislature's own site can email you when a bill you follow moves. It's a separate site with its own free account, so FiscalLens never sees your email address.
+      <a href="https://arkleg.state.ar.us/Bills/TrackingLogin" target="_blank" rel="noopener noreferrer">Set up bill tracking on arkleg.state.ar.us&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+    </p>
   </section>
 
   <section class="control-bar" aria-label="Bill controls">
     <div class="control-inner">
-      <label class="search-wrap" for="search">
-        <span class="search-label" id="search-label">Search bills</span>
-        <!-- aria-labelledby names the field from this span alone. Without it the name is
-             computed from the whole <label>, which also contains the Clear button. -->
-        <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off" enterkeyhint="search"
-          aria-labelledby="search-label" aria-keyshortcuts="/">
-        <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">
-          <svg class="icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false">
-            <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
-          </svg>
-        </button>
-        <kbd aria-hidden="true">/</kbd>
-      </label>
+      <!-- The slot keeps its size in the grid; the field inside widens over its
+           neighbours while focused (interactions.js, SearchExpander), so nothing shifts. -->
+      <div class="search-slot">
+        <label class="search-wrap" for="search">
+          <span class="search-label" id="search-label">Search bills</span>
+          <!-- aria-labelledby names the field from this span alone. Without it the name is
+               computed from the whole <label>, which also contains the Clear button. -->
+          <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off" enterkeyhint="search"
+            aria-labelledby="search-label" aria-keyshortcuts="/">
+          <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">
+            <svg class="icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false">
+              <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
+            </svg>
+          </button>
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+      </div>
 
       <!-- Phones and short screens only (max-width 768px, or max-height 500px, the
            same query as mobileQuery in app.js): opens the filter drawer. -->
@@ -110,7 +121,7 @@
           <button id="filter-reset" class="filter-reset" type="button">Reset</button>
         </div>
         <p class="filter-group-label" aria-hidden="true">Topic</p>
-        <div id="category-filters" class="pills" role="group" aria-label="Topic filters"></div>
+        <div id="category-filters" class="pills" role="radiogroup" aria-label="Topic"></div>
         <div class="select-cluster">
           <div class="select-field">
             <span class="select-label" aria-hidden="true">Status</span>
@@ -146,8 +157,18 @@
         <p class="section-kicker">Legislative index</p>
         <h1 tabindex="-1">Arkansas bills</h1>
       </div>
-      <p id="results-count" aria-live="polite"></p>
+      <div class="ledger-status">
+        <p id="results-count" aria-live="polite">Loading bills…</p>
+        <!-- When the sync bot last confirmed the data (data/meta.json), in Arkansas time. -->
+        <p id="data-freshness" class="data-freshness" hidden></p>
+      </div>
     </section>
+
+    <!-- A saved copy shown because the latest list didn't load, or data older than two update cycles. -->
+    <div id="data-notice" class="notice notice--data" role="status" hidden>
+      <p id="data-notice-text"></p>
+      <button id="data-notice-retry" class="notice-action" type="button" hidden>Try again</button>
+    </div>
 
     <!-- Shown when a ?bill= link names a bill that isn't in the list. -->
     <div id="bill-notice" class="notice" role="status" hidden>
@@ -163,11 +184,20 @@
       <noscript>
         <p class="noscript-note">FiscalLens needs JavaScript to load and search the bill list. Turn it on, then reload the page.</p>
       </noscript>
-      <div id="bill-grid" class="bill-grid"></div>
-      <div id="empty-state" class="empty-state" hidden>
-        <h2>No bills found</h2>
-        <p>Try another search or clear the filters.</p>
+      <!-- A typed bill number with no exact match ("SB 1" when only SB10-SB13 exist). -->
+      <p id="search-note" class="search-note" hidden></p>
+      <!-- Placeholders for the first paint, shaped like bill cards so the swap doesn't jump.
+           app.js replaces them (SKELETON_CARD there must match). -->
+      <div id="bill-grid" class="bill-grid" aria-busy="true">
+        <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
+        <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
+        <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
+        <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
+        <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
+        <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
       </div>
+      <!-- Filled in by app.js: why nothing matched, and the smallest way out. -->
+      <div id="empty-state" class="empty-state" hidden></div>
       <!-- Shown when data/bills.json can't be fetched or read. app.js fills in the message.
            The button sits outside the alert so its "Trying again…" text isn't re-announced. -->
       <div id="load-error" class="load-error" hidden>
@@ -201,8 +231,15 @@
       Bill summaries are written by AI and can contain mistakes, so check the official bill page before relying on one.
       Calculators are educational estimates, not official fiscal projections.
     </p>
+    <p class="footer-about">
+      FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
+      <a href="./about.html">About and privacy</a> ·
+      <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">Source code on GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+    </p>
   </footer>
 
+  <script src="./analytics.js" defer></script>
+  <script src="./interactions.js" defer></script>
   <script src="./app.js" defer></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "0e66088901834e0c8a913905a23b86e0"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

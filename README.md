@@ -8,16 +8,20 @@ Live site: https://fiscallens-ar.github.io/fiscal-lens-ar/
 
 ```
 LegiScan API ──> scripts/fetch_bills.py ──> Gemini (AI summary) ──> data/bills.json ──> GitHub Pages ──> browser
-                 (GitHub Actions, every 6 h)                       (validated before commit)
+                 (GitHub Actions, every 6 h)                       data/meta.json            (keeps a saved copy
+                                                                   (validated before commit)  for 14 days)
 ```
 
 - **No backend, no database.** `data/bills.json` is the data store, and git history is its backup and audit trail.
-- **Front end:** `index.html` + `app.js` + `styles.css`. Plain HTML, CSS and JavaScript, with no build step. `404.html` is the page GitHub Pages shows for a missing address; `favicon.svg` and `og-image.png` are the tab icon and the link-preview image.
+- **Front end:** `index.html` + `app.js` + `styles.css`, plus `interactions.js` (the four small motions) and `analytics.js` (five privacy-first usage events, not sent anywhere yet). Plain HTML, CSS and JavaScript, with no build step. `about.html` explains where the information comes from and what the site stores and sends. `404.html` is the page GitHub Pages shows for a missing address; `favicon.svg` and `og-image.png` are the tab icon and the link-preview image.
 - **Design tokens:** colours, corners and icon strokes are CSS variables at the top of `styles.css`. Colours are OKLCH, checked against WCAG AA in both themes; change them there, not in individual rules.
-- **Sync:** `.github/workflows/update_bills.yml` runs `scripts/fetch_bills.py`, then `scripts/validate_bills.py`. It commits only if the new data is valid and no published bill went missing.
+- **Sync:** `.github/workflows/update_bills.yml` runs `scripts/fetch_bills.py`, then `scripts/validate_bills.py`. It commits only if the new data is valid and no published bill went missing. `data/meta.json` records when the data was last checked, so the page can say how fresh it is.
 - **Official source:** every bill links to its page on arkleg.state.ar.us. LegiScan is a third-party copy of that data.
 
-The full technical audit (December 2026) is in [docs/AUDIT-2026-12-15.md](docs/AUDIT-2026-12-15.md).
+More detail:
+- [docs/DATA-AND-ANALYTICS.md](docs/DATA-AND-ANALYTICS.md): the sync and its LegiScan budget, the saved copy in the browser, every loading and error state, and the usage events.
+- [docs/MICRO-INTERACTIONS.md](docs/MICRO-INTERACTIONS.md): how the motions work, their edge cases, and how to reuse them.
+- [docs/AUDIT-2026-12-15.md](docs/AUDIT-2026-12-15.md): the full technical audit (December 2026).
 
 ## Run locally
 
@@ -35,8 +39,8 @@ No packages to install: the tests use only Python's standard library and a brows
 
 ```bash
 python scripts/validate_bills.py               # is data/bills.json safe to publish?
-python -m unittest discover -s tests -v        # validator unit tests
-python tests/run_browser_tests.py              # ~90 checks against the real page in headless Chrome/Edge
+python -m unittest discover -s tests -v        # unit tests: sync script, validator, roadmap tool
+python tests/run_browser_tests.py              # ~220 checks against the real page in headless Chrome/Edge
 ```
 
 You can also watch the browser tests run: start the local server above and open http://localhost:8000/tests/ui-tests.html.

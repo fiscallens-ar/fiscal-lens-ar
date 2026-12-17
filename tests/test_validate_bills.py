@@ -110,10 +110,45 @@ class ValidateBillsTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("no summary" in message for message in warnings))
 
+    def test_unconfirmed_status_is_reported_with_the_raw_value(self):
+        errors, warnings = validate_bills.validate([bill(status="Unconfirmed", status_raw="0")])
+        self.assertEqual(errors, [])
+        self.assertTrue(any("status unconfirmed" in message and "'0'" in message for message in warnings), warnings)
+
+    def test_pending_summary_only_warns(self):
+        errors, warnings = validate_bills.validate(
+            [bill(what_it_does="", category="Uncategorized", summary_status="pending")])
+        self.assertEqual(errors, [])
+        self.assertTrue(any("summary pending" in message for message in warnings), warnings)
+        self.assertFalse(any("unfamiliar category" in message for message in warnings), warnings)
+
+    def test_unknown_summary_status_is_rejected(self):
+        errors, _ = validate_bills.validate([bill(summary_status="done")])
+        self.assertTrue(any("summary_status" in message for message in errors))
+
+    def test_stale_since_must_be_a_utc_timestamp(self):
+        errors, warnings = validate_bills.validate([bill(stale_since="2027-01-06T12:00:00Z")])
+        self.assertEqual(errors, [])
+        self.assertTrue(any("could not be refreshed" in message for message in warnings))
+        errors, _ = validate_bills.validate([bill(stale_since="yesterday")])
+        self.assertTrue(any("stale_since" in message for message in errors))
+
+    def test_meta_file_checks(self):
+        meta = {"last_checked": "2027-01-05T18:00:00Z", "last_changed": "2027-01-05T12:00:00Z",
+                "cadence_hours": 6, "bill_count": 1}
+        self.assertEqual(validate_bills.validate_meta(meta, [bill()]), ([], []))
+        errors, _ = validate_bills.validate_meta(dict(meta, last_checked="Jan 5"), [bill()])
+        self.assertTrue(any("last_checked" in message for message in errors))
+        errors, _ = validate_bills.validate_meta(dict(meta, last_changed="2027-01-06T00:00:00Z"), [bill()])
+        self.assertTrue(any("later than" in message for message in errors))
+        errors, _ = validate_bills.validate_meta(meta, [bill(), bill(bill_id="SB10")])
+        self.assertTrue(any("bill_count" in message for message in errors))
+
     def test_command_line_exit_codes(self):
         good = ROOT / "data" / "bills.json"
         self.assertEqual(validate_bills.main([str(good)]), 0)
         self.assertEqual(validate_bills.main([str(good), "--previous", str(good)]), 0)
+        self.assertEqual(validate_bills.main([str(good), "--meta", str(ROOT / "data" / "meta.json")]), 0)
 
 
 if __name__ == "__main__":
