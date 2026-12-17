@@ -443,6 +443,23 @@
     "change_hash": "a5c00df16382aaee924a585224c19e4c"
   },
   {
+    "bill_id": "HB1030",
+    "title": "To Establish The Medicaid Reimbursement Rate Review Act Of 2027; To Provide For Annual Medicaid Reimbursement Rate Reviews Of Medicaid Reimbursement Rates And Methodologies; And To Declare An Emergency.",
+    "category": "Healthcare",
+    "status": "Introduced",
+    "sponsors": [
+      "Andrew Collins"
+    ],
+    "last_action_date": "2026-12-16",
+    "what_it_does": "The bill establishes the Medicaid Reimbursement Rate Review Act of 2027. It provides for annual reviews of Medicaid reimbursement rates and methodologies and declares an emergency.",
+    "supporters_argue": "Proponents may argue that regular rate reviews help ensure reimbursement rates remain appropriate and sustainable for participating providers. Annual evaluations could also improve oversight and transparency within the state's Medicaid program.",
+    "critics_argue": "Opponents might raise concerns regarding the administrative workload and costs associated with conducting annual reviews of complex reimbursement methodologies. Some may question whether frequent adjustments could introduce volatility or uncertainty for providers.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1030&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "e1ebebd5937501b0ec283b8e0480c924"
+  },
+  {
     "bill_id": "HJR1001",
     "title": "An Amendment To The Arkansas Constitution To Create The Arkansas Taxpayer Bill Of Rights.",
     "category": "Taxes & Economy",
