@@ -100,6 +100,16 @@ async function run() {
   ok("parse: '12.' (mid-typing) -> 12", parse("12.") === 12);
   ok("parse: empty, '.', letters, '1.2.3' -> incomplete (null), never 0",
     [parse(""), parse("."), parse("abc"), parse("1.2.3")].every((value) => value === null));
+  const invalid = w.isInvalidAmount;
+  ok("invalid: '12.5o', '1.2.3', '-5' are flagged; '', '.', '12.', '$1,200' are not",
+    ["12.5o", "1.2.3", "-5"].every((value) => invalid(value) === true)
+    && ["", ".", "12.", "$1,200"].every((value) => invalid(value) === false));
+
+  /* --- Status badge colours ------------------------------------------ */
+  const tone = w.statusTone;
+  ok("status tones: Introduced neutral, Engrossed moving, Enrolled pending, Passed passed, Vetoed/Failed stopped, unknown neutral",
+    tone("Introduced") === "neutral" && tone("Engrossed") === "moving" && tone("Enrolled") === "pending"
+    && tone("Passed") === "passed" && tone("Vetoed") === "stopped" && tone("failed") === "stopped" && tone("Prefiled") === "neutral");
 
   /* --- Official links can only point at the legislature ------------ */
   const link = w.safeOfficialUrl;
@@ -124,6 +134,9 @@ async function run() {
   const chipIds = cards.filter((card) => card.querySelector(".calc-chip")).map((card) => card.dataset.billId);
   ok("'Calculator' chip only on HB1008", JSON.stringify(chipIds) === '["HB1008"]', chipIds.join(","));
   ok("cards show no AI-written fiscal line", !d.querySelector(".card-fiscal"));
+  ok("status badge carries its colour tone", cards[0].querySelector(".status-badge").dataset.tone
+    === w.statusTone(byId[cards[0].dataset.billId].status));
+  ok("no loading placeholders left once bills show", !d.querySelector(".skeleton-card") && !d.querySelector("#bill-grid[aria-busy]"));
 
   /* --- Mobile filter drawer + search -------------------------------- */
   const toggle = d.querySelector("#filter-toggle");
@@ -226,7 +239,16 @@ async function run() {
   type(w, wage, "");
   ok("empty wage shows a dash, not a fake $600 raise", out("weekly-change") === "—", out("weekly-change"));
   const note = content.querySelector("#wage-note");
+  const wageError = content.querySelector("#current-wage-error");
+  ok("an empty wage is not marked as an error", wage.getAttribute("aria-invalid") === "false" && wageError.hidden);
+  type(w, wage, "12.5o");
+  ok("a typo like '12.5o' marks the field and says how to fix it",
+    wage.getAttribute("aria-invalid") === "true" && !wageError.hidden && /like 12\.50/.test(wageError.textContent)
+    && wage.getAttribute("aria-describedby") === "current-wage-error", wageError.textContent);
+  ok("a typo shows dashes, not a wrong number", out("weekly-change") === "—" && /Fix the marked field/.test(note.textContent),
+    `${out("weekly-change")} / ${note.textContent}`);
   type(w, wage, "16");
+  ok("fixing the typo clears the error", wage.getAttribute("aria-invalid") === "false" && wageError.hidden && wageError.textContent === "");
   ok("above $15 explains the $0 result",
     !note.hidden && /already earn at least \$15\.00/.test(note.textContent) && out("weekly-change") === "$0.00", note.textContent);
   type(w, wage, "8");
@@ -282,6 +304,49 @@ async function run() {
   ok("selecting card text does not open the bill", !modal.open);
   w.getSelection().removeAllRanges();
 
+  /* --- Theme: on <html>, so the whole canvas turns dark --------------- */
+  const root = d.documentElement;
+  const themeButton = d.querySelector("#theme-toggle");
+  const lightCanvas = w.getComputedStyle(root).backgroundColor;
+  themeButton.click();
+  ok("dark mode is set on <html> (and <body>) and remembered",
+    root.dataset.theme === "dark" && d.body.dataset.theme === "dark" && w.localStorage.getItem("fiscalscan-theme") === "dark");
+  ok("dark mode darkens the page canvas too, not just the body",
+    w.getComputedStyle(root).backgroundColor !== lightCanvas
+    && w.getComputedStyle(root).backgroundColor === w.getComputedStyle(d.body).backgroundColor,
+    w.getComputedStyle(root).backgroundColor);
+  ok("theme button shows the moon and offers light mode",
+    w.getComputedStyle(themeButton.querySelector(".icon-moon")).display !== "none"
+    && w.getComputedStyle(themeButton.querySelector(".icon-sun")).display === "none"
+    && themeButton.getAttribute("aria-label") === "Switch to light mode");
+  themeButton.click();
+  ok("switching back restores the light theme", !root.dataset.theme && !d.body.dataset.theme
+    && w.getComputedStyle(root).backgroundColor === lightCanvas && w.localStorage.getItem("fiscalscan-theme") === "light");
+
+  /* --- Short screens --------------------------------------------------- */
+  // A 553px-tall phone, page scrolled to the top: the drawer used to run off the
+  // bottom of the screen and hide its "Show N bills" button.
+  frame.style.height = "553px";
+  w.scrollTo(0, 0);
+  await wait(30);
+  toggle.click();
+  await wait(60);
+  const doneBox = d.querySelector("#filter-done").getBoundingClientRect();
+  ok("on a short phone the drawer's Done button is fully on screen",
+    bar.classList.contains("filters-open") && doneBox.top >= 0 && doneBox.bottom <= w.innerHeight,
+    `button bottom ${Math.round(doneBox.bottom)}, screen ${w.innerHeight}`);
+  d.querySelector("#filter-scrim").click();
+  await wait(40);
+  // A phone held sideways gets the compact phone layout, not a two-row sticky bar.
+  frame.style.width = "844px";
+  frame.style.height = "390px";
+  await wait(60);
+  ok("sideways phone (844x390) uses the Filters drawer and lets the brand bar scroll away",
+    w.getComputedStyle(toggle).display !== "none" && w.getComputedStyle(d.querySelector(".topbar")).position === "relative");
+  frame.style.width = "";
+  frame.style.height = "";
+  await wait(60);
+
   /* --- Deep links ----------------------------------------------------- */
   w = await loadSite("../index.html?bill=HB1008");
   d = w.document;
@@ -293,6 +358,54 @@ async function run() {
   await until(() => d.querySelector("#bill-modal").open);
   ok("deep links ignore letter case; HB1014 opens with no calculator",
     d.querySelector("#bill-modal").open && !d.querySelector("#modal-content .calculator"));
+
+  w = await loadSite("../index.html?bill=HB9999");
+  d = w.document;
+  await until(() => d.querySelectorAll(".bill-card").length > 0);
+  const notice = d.querySelector("#bill-notice");
+  ok("a link to a bill that doesn't exist says so instead of failing silently",
+    !d.querySelector("#bill-modal").open && !notice.hidden && /No bill matches "HB9999"/.test(notice.textContent),
+    notice.textContent.trim());
+  d.querySelector("#bill-notice-dismiss").click();
+  ok("dismissing the message removes ?bill= from the URL", notice.hidden && !w.location.search.includes("bill="));
+
+  /* --- Loading, load errors and Try again ------------------------------ */
+  const realFetch = w.fetch;
+  let release;
+  w.fetch = () => new w.Promise((resolve) => { release = resolve; });
+  w.loadBills();
+  ok("while loading: placeholder cards (never counted as bills) and a status line",
+    d.querySelectorAll(".skeleton-card").length > 0 && d.querySelectorAll(".bill-card").length === 0
+    && d.querySelector("#bill-grid").getAttribute("aria-busy") === "true"
+    && /Loading bills/.test(d.querySelector("#results-count").textContent));
+  release(new w.Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }));
+  await until(() => d.querySelectorAll(".bill-card").length === data.length);
+  ok("placeholders give way to the real bills", d.querySelectorAll(".bill-card").length === data.length
+    && !d.querySelector(".skeleton-card") && !d.querySelector("#bill-grid").hasAttribute("aria-busy"));
+
+  const loadErrorBox = d.querySelector("#load-error");
+  w.fetch = () => w.Promise.resolve(new w.Response("Server error", { status: 500 }));
+  w.loadBills();
+  await until(() => !loadErrorBox.hidden);
+  ok("a server error shows a plain message, the status code, and Try again",
+    !loadErrorBox.hidden && /Wait a minute, then try again/.test(loadErrorBox.textContent)
+    && /HTTP 500/.test(loadErrorBox.textContent) && d.querySelectorAll(".bill-card").length === 0,
+    loadErrorBox.textContent.replace(/\s+/g, " ").trim());
+  w.fetch = () => w.Promise.reject(new TypeError("Failed to fetch"));
+  const retry = d.querySelector("#retry-load");
+  retry.click();
+  ok("while retrying, the button says so and ignores extra clicks",
+    retry.textContent === "Trying again…" && retry.getAttribute("aria-disabled") === "true" && !loadErrorBox.hidden);
+  await until(() => /Check your internet connection/.test(loadErrorBox.textContent));
+  ok("a dropped connection says to check the connection",
+    /Check your internet connection/.test(loadErrorBox.textContent), loadErrorBox.textContent.replace(/\s+/g, " ").trim());
+  w.fetch = realFetch;
+  retry.focus();
+  retry.click();
+  await until(() => d.querySelectorAll(".bill-card").length === data.length);
+  ok("Try again recovers: bills load, the message goes away, focus moves to the heading",
+    d.querySelectorAll(".bill-card").length === data.length && loadErrorBox.hidden
+    && d.activeElement === d.querySelector(".ledger-heading h1"), d.activeElement?.tagName);
 
   ok("no JavaScript errors on the page", pageErrors.length === 0, pageErrors.join("; "));
 }

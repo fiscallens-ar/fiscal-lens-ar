@@ -12,7 +12,8 @@ LegiScan API ──> scripts/fetch_bills.py ──> Gemini (AI summary) ──> 
 ```
 
 - **No backend, no database.** `data/bills.json` is the data store, and git history is its backup and audit trail.
-- **Front end:** `index.html` + `app.js` + `styles.css`. Plain HTML, CSS and JavaScript, with no build step.
+- **Front end:** `index.html` + `app.js` + `styles.css`. Plain HTML, CSS and JavaScript, with no build step. `404.html` is the page GitHub Pages shows for a missing address; `favicon.svg` and `og-image.png` are the tab icon and the link-preview image.
+- **Design tokens:** colours, corners and icon strokes are CSS variables at the top of `styles.css`. Colours are OKLCH, checked against WCAG AA in both themes; change them there, not in individual rules.
 - **Sync:** `.github/workflows/update_bills.yml` runs `scripts/fetch_bills.py`, then `scripts/validate_bills.py`. It commits only if the new data is valid and no published bill went missing.
 - **Official source:** every bill links to its page on arkleg.state.ar.us. LegiScan is a third-party copy of that data.
 
@@ -35,7 +36,7 @@ No packages to install: the tests use only Python's standard library and a brows
 ```bash
 python scripts/validate_bills.py               # is data/bills.json safe to publish?
 python -m unittest discover -s tests -v        # validator unit tests
-python tests/run_browser_tests.py              # ~70 checks against the real page in headless Chrome/Edge
+python tests/run_browser_tests.py              # ~90 checks against the real page in headless Chrome/Edge
 ```
 
 You can also watch the browser tests run: start the local server above and open http://localhost:8000/tests/ui-tests.html.

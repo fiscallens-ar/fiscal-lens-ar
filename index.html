@@ -1,17 +1,43 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" href="data:," />
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Plain-English summaries and fiscal calculators for 2027 Arkansas General Assembly bills.">
-  <title>FiscalLens AR</title>
+  <title>FiscalLens AR · Arkansas bills in plain English</title>
+  <meta name="description" content="Search 2027 Arkansas General Assembly bills, with AI-written plain-English summaries and a link to every official bill page.">
+  <!-- Apply a saved dark theme before the first paint, so it never flashes light.
+       The theme lives on <html> so the whole canvas changes, including the area
+       below the footer and the overscroll bounce. app.js keeps it in sync. -->
+  <script>
+    try {
+      if (localStorage.getItem("fiscalscan-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch (error) {
+      // Storage blocked (privacy settings): stay on the light theme.
+    }
+  </script>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+
+  <!-- Link previews (Open Graph; the twitter: tags cover X, Slack and others). -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FiscalLens AR">
+  <meta property="og:title" content="FiscalLens AR · Arkansas bills in plain English">
+  <meta property="og:description" content="Search 2027 Arkansas General Assembly bills, with AI-written plain-English summaries and a link to every official bill page.">
+  <meta property="og:url" content="https://fiscallens-ar.github.io/fiscal-lens-ar/">
+  <meta property="og:image" content="https://fiscallens-ar.github.io/fiscal-lens-ar/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="FiscalLens AR: Arkansas bills in plain English, from the 2027 General Assembly.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="FiscalLens AR: Arkansas bills in plain English, from the 2027 General Assembly.">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to the bill list</a>
+
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#" aria-label="FiscalLens AR home">
@@ -21,8 +47,15 @@
       <div class="session-label">AR 96th GA · 2027</div>
       <div class="topbar-actions">
         <button id="newsletter-trigger" class="newsletter-trigger" type="button" aria-expanded="false" aria-controls="newsletter">Sunday Brief</button>
+        <!-- CSS shows the sun in light mode and the moon in dark mode; app.js only updates the label. -->
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle theme">
-          <span class="theme-sun" aria-hidden="true">☀</span>
+          <svg class="icon icon-sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="10" r="3.25"/>
+            <path d="M10 2.25v1.9M10 15.85v1.9M2.25 10h1.9M15.85 10h1.9M4.52 4.52l1.34 1.34M14.14 14.14l1.34 1.34M4.52 15.48l1.34-1.34M14.14 5.86l1.34-1.34"/>
+          </svg>
+          <svg class="icon icon-moon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <path d="M16.25 12.1A6.6 6.6 0 0 1 7.9 3.75a6.6 6.6 0 1 0 8.35 8.35Z"/>
+          </svg>
         </button>
       </div>
     </div>
@@ -43,16 +76,24 @@
   <section class="control-bar" aria-label="Bill controls">
     <div class="control-inner">
       <label class="search-wrap" for="search">
-        <span class="search-label">Search</span>
-        <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off" enterkeyhint="search">
-        <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">×</button>
-        <kbd>/</kbd>
+        <span class="search-label" id="search-label">Search bills</span>
+        <!-- aria-labelledby names the field from this span alone. Without it the name is
+             computed from the whole <label>, which also contains the Clear button. -->
+        <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off" enterkeyhint="search"
+          aria-labelledby="search-label" aria-keyshortcuts="/">
+        <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">
+          <svg class="icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false">
+            <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
+          </svg>
+        </button>
+        <kbd aria-hidden="true">/</kbd>
       </label>
 
-      <!-- Mobile only (<= 768px): opens the filter drawer. Hidden on desktop. -->
+      <!-- Phones and short screens only (max-width 768px, or max-height 500px, the
+           same query as mobileQuery in app.js): opens the filter drawer. -->
       <button id="filter-toggle" class="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">
-        <svg class="filter-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
-          <path d="M3 5h14M6 10h8M8.5 15h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <svg class="icon filter-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+          <path d="M3 5h14M6 10h8M8.5 15h3"/>
         </svg>
         <span>Filters</span>
         <span id="filter-count" class="filter-count" hidden></span>
@@ -61,7 +102,7 @@
       <!--
         Desktop: this wrapper uses `display: contents`, so the chips and selects sit
         directly in the control grid exactly as before.
-        Mobile: it becomes a collapsible drawer under the sticky search bar.
+        Phones and short screens: it becomes a collapsible drawer under the sticky search bar.
       -->
       <div id="filter-panel" class="filter-panel" tabindex="-1">
         <div class="filter-panel-head">
@@ -103,23 +144,50 @@
     <section class="ledger-heading" aria-label="Bill index">
       <div>
         <p class="section-kicker">Legislative index</p>
-        <h1>Arkansas bills</h1>
+        <h1 tabindex="-1">Arkansas bills</h1>
       </div>
       <p id="results-count" aria-live="polite"></p>
     </section>
 
+    <!-- Shown when a ?bill= link names a bill that isn't in the list. -->
+    <div id="bill-notice" class="notice" role="status" hidden>
+      <p id="bill-notice-text"></p>
+      <button id="bill-notice-dismiss" class="notice-dismiss" type="button" aria-label="Dismiss this message">
+        <svg class="icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false">
+          <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
+        </svg>
+      </button>
+    </div>
+
     <section aria-label="Bills list">
+      <noscript>
+        <p class="noscript-note">FiscalLens needs JavaScript to load and search the bill list. Turn it on, then reload the page.</p>
+      </noscript>
       <div id="bill-grid" class="bill-grid"></div>
       <div id="empty-state" class="empty-state" hidden>
         <h2>No bills found</h2>
         <p>Try another search or clear the filters.</p>
+      </div>
+      <!-- Shown when data/bills.json can't be fetched or read. app.js fills in the message.
+           The button sits outside the alert so its "Trying again…" text isn't re-announced. -->
+      <div id="load-error" class="load-error" hidden>
+        <div role="alert" aria-atomic="true">
+          <h2>The bills couldn't be loaded</h2>
+          <p id="load-error-message"></p>
+          <p id="load-error-detail" class="load-error-detail"></p>
+        </div>
+        <button id="retry-load" class="button-primary" type="button">Try again</button>
       </div>
     </section>
   </main>
 
   <dialog id="bill-modal" class="modal" aria-labelledby="modal-title">
     <div class="modal-shell">
-      <button id="modal-close" class="modal-close" type="button" aria-label="Close bill details">×</button>
+      <button id="modal-close" class="modal-close" type="button" aria-label="Close bill details">
+        <svg class="icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+          <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
+        </svg>
+      </button>
       <article id="modal-content"></article>
     </div>
   </dialog>

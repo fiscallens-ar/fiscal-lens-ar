@@ -36,6 +36,13 @@ const emptyState = document.querySelector("#empty-state");
 const modal = document.querySelector("#bill-modal");
 const modalContent = document.querySelector("#modal-content");
 const modalShell = modal.querySelector(".modal-shell");
+const pageHeading = document.querySelector(".ledger-heading h1");
+const loadError = document.querySelector("#load-error");
+const loadErrorMessage = document.querySelector("#load-error-message");
+const loadErrorDetail = document.querySelector("#load-error-detail");
+const retryLoad = document.querySelector("#retry-load");
+const billNotice = document.querySelector("#bill-notice");
+const billNoticeText = document.querySelector("#bill-notice-text");
 
 const controlBar = document.querySelector(".control-bar");
 const filterToggle = document.querySelector("#filter-toggle");
@@ -44,16 +51,82 @@ const filterPanel = document.querySelector("#filter-panel");
 const filterReset = document.querySelector("#filter-reset");
 const filterDone = document.querySelector("#filter-done");
 const filterScrim = document.querySelector("#filter-scrim");
-const mobileQuery = window.matchMedia("(max-width: 768px)");
+// Phones, plus short screens such as a phone held sideways, where a sticky brand bar
+// and a two-row filter bar would cover half the screen. Must match styles.css.
+const mobileQuery = window.matchMedia("(max-width: 768px), (max-height: 500px)");
 
 /* ------------------------------------------------------------------ *
  * Data loading
  * ------------------------------------------------------------------ */
-async function loadBills() {
+/** A loading failure: a plain-language message for visitors, plus a short technical detail. */
+class LoadError extends Error {
+  constructor(userMessage, detail) {
+    super(detail);
+    this.userMessage = userMessage;
+  }
+}
+
+/**
+ * Placeholder cards shown while the list loads. Deliberately NOT `.bill-card`:
+ * the tests (and anything else) that count `.bill-card` must only ever see real bills.
+ */
+const SKELETON_CARD = `
+  <div class="skeleton-card" aria-hidden="true">
+    <span class="skeleton-line skeleton-line--chip"></span>
+    <span class="skeleton-line skeleton-line--title"></span>
+    <span class="skeleton-line skeleton-line--title skeleton-line--short"></span>
+    <span class="skeleton-line"></span>
+    <span class="skeleton-line skeleton-line--foot"></span>
+  </div>`;
+
+let loadAttempts = 0;
+
+/** Fetches data/bills.json. Every failure becomes a LoadError that says what to do next. */
+async function fetchBills() {
+  let response;
   try {
-    const response = await fetch("./data/bills.json", { cache: "no-store" });
-    if (!response.ok) throw new Error(`Unable to load bills (${response.status})`);
-    const data = await response.json();
+    response = await fetch("./data/bills.json", { cache: "no-store" });
+  } catch {
+    throw new LoadError(
+      navigator.onLine === false
+        ? "You seem to be offline. Reconnect, then try again."
+        : "The bill list didn't arrive. Check your internet connection, then try again.",
+      "the network request failed"
+    );
+  }
+  if (!response.ok) {
+    throw new LoadError(
+      "The site couldn't send the bill list just now. Wait a minute, then try again.",
+      `HTTP ${response.status}`
+    );
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Not JSON at all; reported just below.
+  }
+  if (!Array.isArray(data)) {
+    throw new LoadError(
+      "The bill list couldn't be read. Try again. If it keeps happening, the problem is on our side, not yours.",
+      "data/bills.json is not a JSON list"
+    );
+  }
+  return data;
+}
+
+async function loadBills() {
+  loadAttempts += 1;
+  if (loadError.hidden) {
+    showLoading();
+  } else {
+    // A retry: keep the message (and the focused button) on screen meanwhile.
+    retryLoad.textContent = "Trying again…";
+    retryLoad.setAttribute("aria-disabled", "true");
+  }
+
+  try {
+    const data = await fetchBills();
 
     // Pre-compute display fields once instead of on every render.
     // `calculator` comes only from VERIFIED_CALCULATORS (never from the data file's
@@ -65,21 +138,70 @@ async function loadBills() {
       calculator: VERIFIED_CALCULATORS[bill.bill_id] ?? null,
     }));
 
+    const focusWasOnRetry = document.activeElement === retryLoad;
+    loadError.hidden = true;
     buildFilters();
     renderBills();
-
-    const requestedBill = new URLSearchParams(window.location.search).get("bill");
-    if (requestedBill) {
-      const match = bills.find((b) => b.bill_id.toLowerCase() === requestedBill.toLowerCase());
-      if (match) openBill(match);
-    }
+    // The focused Retry button just disappeared: continue from the page heading instead.
+    if (focusWasOnRetry) pageHeading.focus({ preventScroll: true });
+    openRequestedBill();
   } catch (error) {
-    grid.innerHTML = "";
-    emptyState.hidden = false;
-    emptyState.querySelector("h2").textContent = "Bills could not be loaded";
-    emptyState.querySelector("p").textContent = error.message;
+    showLoadError(error);
+  } finally {
+    grid.removeAttribute("aria-busy");
+    retryLoad.textContent = "Try again";
+    retryLoad.removeAttribute("aria-disabled");
   }
 }
+
+function showLoading() {
+  emptyState.hidden = true;
+  loadError.hidden = true;
+  grid.setAttribute("aria-busy", "true");
+  resultsCount.textContent = "Loading bills…";
+  grid.innerHTML = SKELETON_CARD.repeat(6);
+}
+
+function showLoadError(error) {
+  grid.innerHTML = "";
+  emptyState.hidden = true;
+  resultsCount.textContent = "";
+  // Un-hide first, then fill in: a live region announces text that changes while it is shown.
+  loadError.hidden = false;
+  loadErrorMessage.textContent = error instanceof LoadError
+    ? error.userMessage
+    : "Something went wrong while showing the bills. Try again.";
+  const detail = error instanceof LoadError ? error.message : String(error?.message || error);
+  loadErrorDetail.textContent = `Technical detail: ${detail}${loadAttempts > 1 ? ` (attempt ${loadAttempts})` : ""}.`;
+}
+
+retryLoad.addEventListener("click", () => {
+  if (retryLoad.getAttribute("aria-disabled") === "true") return; // already trying
+  loadBills();
+});
+
+/** Opens the bill named in ?bill=, or says plainly that there is no such bill (it used to fail silently). */
+function openRequestedBill() {
+  const requested = new URLSearchParams(window.location.search).get("bill");
+  if (!requested) return;
+  const match = bills.find((b) => b.bill_id.toLowerCase() === requested.toLowerCase());
+  if (match) {
+    openBill(match);
+    return;
+  }
+  const shown = requested.length > 24 ? `${requested.slice(0, 24)}…` : requested;
+  billNoticeText.textContent =
+    `No bill matches "${shown}". The link may have a typo, or the bill may not be in FiscalLens yet. Search the list below instead.`;
+  billNotice.hidden = false;
+}
+
+document.querySelector("#bill-notice-dismiss").addEventListener("click", () => {
+  billNotice.hidden = true;
+  if (modal.open) return; // the URL now belongs to the open bill
+  const url = new URL(window.location);
+  url.searchParams.delete("bill");
+  window.history.replaceState({}, "", url);
+});
 
 /** "HB1004" -> "HB 1004" */
 function formatBillId(billId) {
@@ -185,8 +307,20 @@ function isFilterDrawerOpen() {
   return controlBar.classList.contains("filters-open");
 }
 
+/**
+ * The drawer hangs under the sticky search bar, and the bar's distance from the top
+ * of the screen changes as the brand bar scrolls away. styles.css sizes the drawer
+ * from this value, so its Done button stays on screen. (A fixed guess of 88px cut
+ * the button off on short phones before the page was scrolled.)
+ */
+function syncDrawerSpace() {
+  const top = Math.max(0, controlBar.getBoundingClientRect().bottom);
+  filterPanel.style.setProperty("--drawer-top", `${Math.round(top)}px`);
+}
+
 function setFilterDrawer(open, { returnFocus = true } = {}) {
   const shouldOpen = open && mobileQuery.matches;
+  if (shouldOpen) syncDrawerSpace();
   controlBar.classList.toggle("filters-open", shouldOpen);
   filterScrim.classList.toggle("visible", shouldOpen);
   filterToggle.setAttribute("aria-expanded", String(shouldOpen));
@@ -207,6 +341,10 @@ filterReset.addEventListener("click", resetFilters);
 mobileQuery.addEventListener("change", (event) => {
   if (!event.matches) setFilterDrawer(false, { returnFocus: false });
 });
+// While the drawer is open, keep its height in step with where the bar now sits.
+["scroll", "resize"].forEach((type) => window.addEventListener(type, () => {
+  if (isFilterDrawerOpen()) syncDrawerSpace();
+}, { passive: true }));
 
 /* ------------------------------------------------------------------ *
  * Bill list
@@ -241,6 +379,24 @@ function renderBills() {
   updateFilterSummary();
 }
 
+/**
+ * Colour family for a status badge (see the --tone-* tokens in styles.css). Colour is
+ * kept for change: a bill that has only been introduced stays neutral, so the eye goes
+ * to the bills that moved. These are LegiScan's six statuses; anything else is neutral.
+ */
+const STATUS_TONES = {
+  introduced: "neutral",
+  engrossed: "moving", // passed the chamber it started in
+  enrolled: "pending", // passed both chambers; waiting on the governor
+  passed: "passed",
+  vetoed: "stopped",
+  failed: "stopped",
+};
+
+function statusTone(status) {
+  return STATUS_TONES[String(status ?? "").trim().toLowerCase()] ?? "neutral";
+}
+
 function formatDate(isoDate) {
   if (!isoDate) return "Pending";
   const parsed = new Date(`${isoDate}T12:00:00`);
@@ -269,7 +425,7 @@ function createBillCard(bill) {
   card.innerHTML = `
     <div class="card-top">
       <span class="bill-id">${escapeHtml(bill.displayId)}</span>
-      <span class="status-badge">${escapeHtml(bill.status)}</span>
+      <span class="status-badge" data-tone="${statusTone(bill.status)}">${escapeHtml(bill.status)}</span>
       <time class="card-date" datetime="${escapeAttribute(bill.last_action_date || "")}">${escapeHtml(formatDate(bill.last_action_date))}</time>
     </div>
     <h3 class="card-headline">${escapeHtml(bill.headline)}</h3>
@@ -323,7 +479,7 @@ function openBill(bill, { fromNav = null } = {}) {
     <header class="modal-header">
       <div class="modal-meta">
         <span class="bill-id">${escapeHtml(bill.displayId)}</span>
-        <span class="status-badge">${escapeHtml(bill.status)}</span>
+        <span class="status-badge" data-tone="${statusTone(bill.status)}">${escapeHtml(bill.status)}</span>
         <span class="category-pill">${escapeHtml(bill.category)}</span>
       </div>
       <h2 id="modal-title">${escapeHtml(bill.headline)}</h2>
@@ -354,6 +510,7 @@ function openBill(bill, { fromNav = null } = {}) {
     modal.showModal();
   }
   document.body.style.overflow = "hidden";
+  billNotice.hidden = true; // a "no such bill" message is out of date once a bill is open
   currentModalBillId = bill.bill_id;
   // Previous/Next should start the new bill at its top, not where the last one was scrolled.
   modalShell.scrollTop = 0;
@@ -530,21 +687,56 @@ document.addEventListener("keydown", (event) => {
 
 /* ------------------------------------------------------------------ *
  * Theme
+ *
+ * The theme lives on <html data-theme>, so the whole canvas changes. (On <body>
+ * alone, the area below the footer and the overscroll bounce stayed cream in dark
+ * mode.) The inline script in index.html applies the saved choice before the first
+ * paint; <body data-theme> is kept in step for anything that still reads it.
+ *
+ * Storage access is wrapped because browsers that block storage throw on it. An
+ * unguarded throw here used to stop this whole script, so the bill list never loaded.
  * ------------------------------------------------------------------ */
-const savedTheme = localStorage.getItem("fiscalscan-theme");
-if (savedTheme === "dark") document.body.dataset.theme = "dark";
+const THEME_STORAGE_KEY = "fiscalscan-theme";
 const themeToggle = document.querySelector("#theme-toggle");
-function updateThemeButton() {
-  const isDark = document.body.dataset.theme === "dark";
-  themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
-  themeToggle.innerHTML = isDark ? '<span aria-hidden="true">☾</span>' : '<span aria-hidden="true">☀</span>';
+
+function readSavedTheme() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
+
+function saveTheme(theme) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Storage blocked: the choice lasts until the page is closed.
+  }
+}
+
+function isDarkTheme() {
+  return document.documentElement.dataset.theme === "dark";
+}
+
+function applyTheme(theme) {
+  [document.documentElement, document.body].forEach((element) => {
+    if (theme === "dark") element.dataset.theme = "dark";
+    else delete element.dataset.theme;
+  });
+}
+
+/** CSS swaps the icon (sun in light mode, moon in dark mode); only the label changes here. */
+function updateThemeButton() {
+  themeToggle.setAttribute("aria-label", isDarkTheme() ? "Switch to light mode" : "Switch to dark mode");
+}
+
+applyTheme(readSavedTheme() === "dark" ? "dark" : "light");
 updateThemeButton();
 themeToggle.addEventListener("click", () => {
-  const isDark = document.body.dataset.theme === "dark";
-  if (isDark) delete document.body.dataset.theme;
-  else document.body.dataset.theme = "dark";
-  localStorage.setItem("fiscalscan-theme", isDark ? "light" : "dark");
+  const next = isDarkTheme() ? "light" : "dark";
+  applyTheme(next);
+  saveTheme(next);
   updateThemeButton();
 });
 
@@ -650,6 +842,15 @@ function parseAmount(raw) {
   return Number.isFinite(value) ? value : null;
 }
 
+/**
+ * True for text that can never become a valid amount by typing more ("12.5o", "1.2.3",
+ * "-5"). Blank text and a lone "." are only unfinished, so they are not flagged.
+ */
+function isInvalidAmount(raw) {
+  const cleaned = String(raw ?? "").replace(/[$,\s]/g, "");
+  return cleaned !== "" && cleaned !== "." && parseAmount(raw) === null;
+}
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -680,22 +881,24 @@ function renderMinWageCalculator(bill, mountElement) {
           <div class="calc-affix">
             <span aria-hidden="true">$</span>
             <input id="current-wage" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
-              value="${escapeAttribute(state.wage)}">
+              aria-describedby="current-wage-error" value="${escapeAttribute(state.wage)}">
           </div>
           <input id="current-wage-range" type="range" min="${WAGE_RANGE.min}" max="${WAGE_RANGE.max}" step="0.25"
             value="${sliderValue(state.wage, WAGE_RANGE, WAGE_RANGE.min)}" aria-label="Current hourly wage slider">
         </div>
+        <p class="calc-error" id="current-wage-error" hidden></p>
       </div>
       <div class="calc-field calc-field--pair">
         <label for="hours-worked">Hours worked per week</label>
         <div class="calc-control">
           <div class="calc-affix calc-affix--plain">
             <input id="hours-worked" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
-              value="${escapeAttribute(state.hours)}">
+              aria-describedby="hours-worked-error" value="${escapeAttribute(state.hours)}">
           </div>
           <input id="hours-worked-range" type="range" min="${HOURS_RANGE.min}" max="${HOURS_RANGE.max}" step="1"
             value="${sliderValue(state.hours, HOURS_RANGE, HOURS_RANGE.max)}" aria-label="Hours worked per week slider">
         </div>
+        <p class="calc-error" id="hours-worked-error" hidden></p>
       </div>
       <div class="calc-output" aria-live="polite">
         <div class="output-box">Weekly change<strong id="weekly-change">${EMPTY_RESULT}</strong></div>
@@ -714,14 +917,32 @@ function renderMinWageCalculator(bill, mountElement) {
   const note = mountElement.querySelector("#wage-note");
   const out = (id, text) => { mountElement.querySelector(`#${id}`).textContent = text; };
 
+  /**
+   * Marks a field that holds text which can't be a number, and says how to fix it.
+   * The message is cleared when the field is fine, because aria-describedby still
+   * reads text from a hidden element.
+   */
+  const checkField = (input, message) => {
+    const invalid = isInvalidAmount(input.value);
+    const error = mountElement.querySelector(`#${input.id}-error`);
+    input.setAttribute("aria-invalid", String(invalid));
+    error.hidden = !invalid;
+    error.textContent = invalid ? message : "";
+    return invalid;
+  };
+
   const update = () => {
+    const wageInvalid = checkField(wageText, "Enter the wage as a number, like 12.50.");
+    const hoursInvalid = checkField(hoursText, "Enter the hours as a number, like 40.");
     const wage = parseAmount(wageText.value);
     const hours = parseAmount(hoursText.value);
 
     if (wage === null || hours === null) {
       ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].forEach((id) => out(id, EMPTY_RESULT));
       note.hidden = false;
-      note.textContent = "Enter your hourly wage and weekly hours to see an estimate.";
+      note.textContent = wageInvalid || hoursInvalid
+        ? "Fix the marked field to see an estimate."
+        : "Enter your hourly wage and weekly hours to see an estimate.";
       return;
     }
 

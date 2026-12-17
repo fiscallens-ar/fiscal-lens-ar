@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Page not found · FiscalLens AR</title>
+  <script>
+    // GitHub Pages serves this file at whatever address was missing, for example
+    // /fiscal-lens-ar/some/old/link, so relative links would point at the wrong
+    // folder. A <base> set to the site's root fixes every link below it. Without
+    // JavaScript the page still reads fine; it just loses its styles.
+    (function () {
+      var root = location.pathname.indexOf("/fiscal-lens-ar/") === 0 ? "/fiscal-lens-ar/" : "/";
+      var base = document.createElement("base");
+      base.href = root;
+      document.head.appendChild(base);
+      try {
+        if (localStorage.getItem("fiscalscan-theme") === "dark") document.documentElement.dataset.theme = "dark";
+      } catch (error) {
+        // Storage blocked: stay on the light theme.
+      }
+    })();
+  </script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="FiscalLens AR home">
+        <span class="brand-mark">AR</span>
+        <span>FiscalLens</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content" class="not-found">
+    <p class="section-kicker">Error 404</p>
+    <h1>This page isn't here</h1>
+    <p>The link may have a typo, or the page may have moved. Every bill is on the home page, where you can search by bill number or keyword.</p>
+    <a class="button-primary" href="./">Go to the bill list</a>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Legislative data provided by
+      <a href="https://legiscan.com/" target="_blank" rel="noopener noreferrer">LegiScan</a>
+      under
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+    </p>
+  </footer>
+</body>
+</html>
