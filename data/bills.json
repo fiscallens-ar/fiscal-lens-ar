@@ -460,6 +460,23 @@
     "change_hash": "e1ebebd5937501b0ec283b8e0480c924"
   },
   {
+    "bill_id": "HB1031",
+    "title": "To Clarify The Certifying Authority Of Advanced Practice Registered Nurses And Physician Assistants.",
+    "category": "Healthcare",
+    "status": "Introduced",
+    "sponsors": [
+      "Andrew Collins"
+    ],
+    "last_action_date": "2026-12-16",
+    "what_it_does": "This bill clarifies the certifying authority of advanced practice registered nurses and physician assistants within the state. It defines the specific medical certifications these healthcare professionals are authorized to provide.",
+    "supporters_argue": "Proponents suggest that clarifying certification authorities can help streamline healthcare delivery and expand access to medical services. Such measures may reduce administrative burdens for advanced practice nurses and physician assistants.",
+    "critics_argue": "Opponents or cautious observers may raise concerns regarding the scope of practice and whether certain certifications should remain strictly under physician oversight. Questions could also arise concerning patient safety and the consistency of medical standards.",
+    "fiscal_note": "No fiscal note filed",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1031&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "847fa0ca572131f85ba1555a757cbe9f"
+  },
+  {
     "bill_id": "HJR1001",
     "title": "An Amendment To The Arkansas Constitution To Create The Arkansas Taxpayer Bill Of Rights.",
     "category": "Taxes & Economy",
