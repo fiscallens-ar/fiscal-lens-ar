@@ -1,7 +1,16 @@
 {
-  "last_checked": "2026-12-17T05:50:37Z",
-  "last_changed": "2026-12-17T05:50:37Z",
+  "last_checked": "2026-12-18T05:20:07Z",
+  "last_changed": "2026-12-18T05:20:07Z",
   "cadence_hours": 6,
-  "bill_count": 41,
-  "note": "Seeded by hand from the time of the last sync commit (28623be). scripts/fetch_bills.py rewrites this file after every successful sync."
+  "bill_count": 43,
+  "pending_summaries": 0,
+  "stale_records": 0,
+  "deferred_to_next_run": 0,
+  "session": {
+    "id": 2284,
+    "name": "96th General Assembly (2027 Regular)",
+    "year": 2027,
+    "prefile": true,
+    "sine_die": false
+  }
 }
