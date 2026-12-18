@@ -481,6 +481,54 @@
     "category": "Taxes & Economy"
   },
   {
+    "bill_id": "HB1034",
+    "title": "To Create The Arkansas Safe And Accessible Changing Station Act.",
+    "status": "Introduced",
+    "sponsors": [
+      "Jim Wooten"
+    ],
+    "last_action_date": "2026-12-18",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1034&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "553318a1152516294dca7cd736477889",
+    "what_it_does": "Would create the Arkansas Safe And Accessible Changing Station Act. Would establish requirements related to accessible changing stations within the state.",
+    "supporters_argue": "Proponents may argue that the legislation improves public accessibility and convenience for individuals with disabilities and their caregivers. Additional advocacy could emphasize the promotion of inclusivity in public and commercial spaces.",
+    "critics_argue": "Opponents might raise concerns regarding implementation logistics and potential compliance mandates for building owners or operators. Potential discussions may also center on the feasibility and scope of the required modifications.",
+    "category": "Healthcare"
+  },
+  {
+    "bill_id": "HB1035",
+    "title": "To Remove The Requirement To Participate In Training To Renew A License To Carry A Concealed Handgun; And To Remove The Requirement To Carry A Physical License To Carry A Concealed Handgun.",
+    "status": "Introduced",
+    "sponsors": [
+      "Jim Wooten"
+    ],
+    "last_action_date": "2026-12-18",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1035&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "0e0de668ac845ab3e304488939a310e3",
+    "what_it_does": "Would remove the requirement to participate in training to renew a license to carry a concealed handgun. It would also remove the requirement to carry a physical license to carry a concealed handgun.",
+    "supporters_argue": "Proponents suggest that removing renewal training requirements and physical card mandates reduces regulatory burdens for gun owners exercising their rights.",
+    "critics_argue": "Opponents argue that eliminating mandatory renewal training could reduce public safety by failing to ensure license holders remain proficient and knowledgeable about firearm laws.",
+    "category": "Business & Law"
+  },
+  {
+    "bill_id": "HB1036",
+    "title": "To Clarify The Use Of Insurance Proceeds.",
+    "status": "Introduced",
+    "sponsors": [
+      "Cameron Cooper"
+    ],
+    "last_action_date": "2026-12-18",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=hb1036&chamber=House&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "07871c2911c1a5497b42ab2881e8113e",
+    "what_it_does": "Would clarify the regulations regarding the use of insurance proceeds within the state. Would establish clearer legal guidelines for policyholders and insurers concerning fund allocation.",
+    "supporters_argue": "Proponents may argue that clear guidelines reduce ambiguity and potential disputes following insurance claims. Such clarity can help streamline the process for both policyholders and insurance providers.",
+    "critics_argue": "Opponents might contend that rigid statutory definitions could limit flexibility in unique insurance claim situations. Concerns may also exist regarding potential unintended legal consequences for existing contractual agreements.",
+    "category": "Business & Law"
+  },
+  {
     "bill_id": "HJR1001",
     "title": "An Amendment To The Arkansas Constitution To Create The Arkansas Taxpayer Bill Of Rights.",
     "category": "Taxes & Economy",
