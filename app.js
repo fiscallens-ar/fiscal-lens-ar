@@ -11,6 +11,22 @@ const trackEvent = (name, data) => window.FiscalLensAnalytics?.track(name, data)
 let bills = [];
 let visibleBills = [];
 let activeCategory = "All";
+/** The "Saved" view: only bills saved on this device. A view, not a filter, and never in a link. */
+let savedOnly = false;
+/** Search exact words only, without other names for the same thing (SEARCH_ALIASES). */
+let exactOnly = false;
+/** A ?status= from the address, applied once the data says which statuses exist. */
+let pendingStatusParam = null;
+/** How many bills each sponsor name appears on, for "see their other bills". */
+let sponsorBillCounts = new Map();
+/** Bills saved on this device (roadmap I01): bill_id -> { savedAt, status, lastActionDate }. */
+let savedBills = new Map();
+/** "ok", or "blocked" when the browser refuses storage: saved bills then last for this tab only. */
+let savedStorage = "ok";
+/** Bills found only through another name for the search (SEARCH_ALIASES): bill_id -> the alias used. */
+let aliasMatches = new Map();
+/** Set while a history.back() from closing a bill is on its way (see the History section). */
+let historyBackPending = false;
 /** data/meta.json: when the sync bot last checked LegiScan successfully. Null if unknown. */
 let dataMeta = null;
 /** Where the current list came from: { kind: "network" | "cache" | "fallback", savedAt, reason }. */
@@ -46,6 +62,17 @@ const searchNote = document.querySelector("#search-note");
 const statusFilter = document.querySelector("#status-filter");
 const sortFilter = document.querySelector("#sort-filter");
 const calculatorFilter = document.querySelector("#calculator-filter");
+const chamberFilter = document.querySelector("#chamber-filter");
+const typeFilter = document.querySelector("#type-filter");
+const sessionBanner = document.querySelector("#session-banner");
+const viewSwitch = document.querySelector("#view-switch");
+const viewAllButton = document.querySelector("#view-all");
+const viewSavedButton = document.querySelector("#view-saved");
+const savedCountBadge = document.querySelector("#saved-count");
+const savedNote = document.querySelector("#saved-note");
+const copyListLinkButton = document.querySelector("#copy-list-link");
+const downloadCsvButton = document.querySelector("#download-csv");
+const listStatus = document.querySelector("#list-status");
 const clearSearch = document.querySelector("#clear-search");
 const categoryFilters = document.querySelector("#category-filters");
 const resultsCount = document.querySelector("#results-count");
@@ -283,17 +310,26 @@ function applySnapshot(data, meta, source) {
     .map((bill) => {
       const displayId = formatBillId(bill.bill_id);
       const sponsorsText = Array.isArray(bill.sponsors) ? bill.sponsors.join(" ") : "";
+      const measure = measureInfo(bill.bill_id);
       return {
         ...bill,
         displayId,
         headline: getPlainHeadline(bill),
         calculator: VERIFIED_CALCULATORS[bill.bill_id] ?? null,
         summaryPending: bill.summary_status === "pending",
-        // displayId lets "HB 1004" (with a space) match as well as "HB1004".
-        haystack: `${bill.bill_id} ${displayId} ${bill.title} ${bill.what_it_does || ""} ${sponsorsText}`.toLowerCase(),
+        chamber: measure.chamber,
+        isBill: measure.isBill,
+        isConstitutionalAmendment: isConstitutionalAmendment(bill),
+        // displayId lets "HB 1004" (with a space) match as well as "HB1004". Folded
+        // (lower case, no punctuation) so "homeowners association" finds "Homeowners' Associations".
+        haystack: ` ${foldText(`${bill.bill_id} ${displayId} ${bill.title} ${bill.what_it_does || ""} ${sponsorsText} ${bill.last_action || ""}`)} `,
       };
     });
   linkSameTitleBills(bills);
+  sponsorBillCounts = new Map();
+  bills.forEach((bill) => (Array.isArray(bill.sponsors) ? bill.sponsors : []).forEach((name) => {
+    sponsorBillCounts.set(name, (sponsorBillCounts.get(name) || 0) + 1);
+  }));
   dataMeta = isUsableMeta(meta) ? meta : null;
   dataSource = source;
 
@@ -304,6 +340,7 @@ function applySnapshot(data, meta, source) {
   renderBills({ handoff: fromPlaceholders });
   renderFreshness();
   renderDataNotice();
+  renderSessionBanner();
   // The focused Retry button just disappeared: continue from the page heading instead.
   if (focusWasOnRetry) pageHeading.focus({ preventScroll: true });
   resolveDeepLink();
@@ -402,6 +439,77 @@ function renderDataNotice() {
 }
 
 /* ------------------------------------------------------------------ *
+ * Session dates (roadmap C02)
+ *
+ * Why a list in December already has bills, and what happens when. The dates
+ * come from the Bureau of Legislative Research's "2027 Regular Session:
+ * Important Dates and Deadlines" (SESSION.datesUrl, issued November 2026). The
+ * session convenes at noon on the second Monday in January of odd-numbered years
+ * (Ark. Code § 10-2-101(a)). meta.json's session.sine_die says when it has ended.
+ * ------------------------------------------------------------------ */
+const SESSION = {
+  name: "96th General Assembly",
+  opensAt: "2027-01-11T18:00:00Z", // 12:00 noon Central Standard Time (UTC-6)
+  datesUrl: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2Fassembly%2F2027%2FDocuments%2FSession_Important_Dates_2027.pdf",
+  calendarUrl: "https://arkleg.state.ar.us/Calendars",
+  deadlines: [
+    { date: "2026-11-16", text: "Legislators could start prefiling bills and resolutions." },
+    { date: "2027-01-11", text: "The regular session convenes at noon." },
+    { date: "2027-01-25", text: "Last day to file bills about public retirement plans, the state and public school employee health insurance program, or licensing a new kind of health care provider or widening what one may do, unless three-fourths of each chamber agree." },
+    { date: "2027-02-10", text: "Last day to file proposed constitutional amendments. Also the last day for lottery-funded scholarship bills, unless three-fourths of each chamber agree." },
+    { date: "2027-03-01", text: "Last day to file appropriation bills, unless two-thirds of each chamber agree." },
+  ],
+};
+
+/** "prefile" before the session convenes, "session" while it meets, "adjourned" once it has ended. */
+function sessionPhase(meta, now = new Date()) {
+  if (meta?.session?.sine_die) return "adjourned";
+  return now.getTime() < Date.parse(SESSION.opensAt) ? "prefile" : "session";
+}
+
+/** Whole days from today to a YYYY-MM-DD date, both on the Arkansas calendar (negative once past). */
+function daysUntil(isoDate, now = new Date()) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return Math.round((Date.parse(`${isoDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+}
+
+function sessionBannerMarkup(phase, now = new Date()) {
+  const days = daysUntil("2027-01-11", now);
+  const countdown = days > 1 ? ` (${days} days from now)` : days === 1 ? " (tomorrow)" : days === 0 ? " (today)" : "";
+  const lead = {
+    prefile: ["Before the session.",
+      `The ${SESSION.name} convenes at noon on Monday, January 11, 2027${countdown}. Every bill here so far was prefiled (filed early), and none can pass until the House and Senate meet.`],
+    session: ["In session.",
+      `The ${SESSION.name} has been meeting since January 11, 2027. Bills can move quickly now, so check a bill's official page before relying on its status.`],
+    adjourned: ["Session adjourned.",
+      "The 2027 regular session has formally ended, so bills that didn't pass are no longer moving. Acts without an emergency clause or their own effective date generally take effect on the 91st day after the session ends."],
+  }[phase];
+  const dates = SESSION.deadlines.map((item) => {
+    const past = daysUntil(item.date, now) < 0;
+    return `<li${past ? ' class="is-past"' : ""}><time datetime="${item.date}">${escapeHtml(formatDate(item.date))}</time><span>${escapeHtml(item.text)}${past ? '<span class="sr-only"> (past)</span>' : ""}</span></li>`;
+  }).join("");
+  return `<p class="session-lead"><strong>${escapeHtml(lead[0])}</strong> ${escapeHtml(lead[1])}</p>
+    <details class="session-dates">
+      <summary>Key dates for 2027</summary>
+      <p>Arkansas legislators may file bills before a regular session begins. This is called prefiling, and it opened on November 16, 2026.</p>
+      <ul>${dates}</ul>
+      <p class="session-source">Some filing deadlines move if both chambers recess for more than four days.
+        Source: <a href="${escapeAttribute(SESSION.datesUrl)}" target="_blank" rel="noopener noreferrer">2027 Regular Session Important Dates and Deadlines, Bureau of Legislative Research (PDF)${NEW_TAB_MARK}</a>.
+        Committee meetings and floor calendars: <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">arkleg.state.ar.us calendars${NEW_TAB_MARK}</a>.
+        <a href="./guide.html">How Arkansas bills become law</a></p>
+    </details>`;
+}
+
+function renderSessionBanner() {
+  const phase = sessionPhase(dataMeta);
+  const wasOpen = Boolean(sessionBanner.querySelector("details")?.open);
+  sessionBanner.innerHTML = sessionBannerMarkup(phase);
+  sessionBanner.dataset.phase = phase;
+  sessionBanner.querySelector("details").open = wasOpen;
+  sessionBanner.hidden = false;
+}
+
+/* ------------------------------------------------------------------ *
  * Deep links (?bill=HB1008)
  *
  * The bill view opens at once with placeholders, before the list arrives, and
@@ -496,7 +604,7 @@ document.querySelector("#bill-notice-dismiss").addEventListener("click", () => {
   if (modal.open) return; // the URL now belongs to the open bill
   const url = new URL(window.location);
   url.searchParams.delete("bill");
-  window.history.replaceState({}, "", url);
+  window.history.replaceState(window.history.state, "", url);
 });
 
 /* ------------------------------------------------------------------ *
@@ -527,6 +635,144 @@ function normalizeBillNumber(text) {
   MEASURE_WORDS.forEach(([pattern, prefix]) => { compact = compact.replace(pattern, prefix); });
   const match = compact.match(MEASURE_PREFIX);
   return match ? `${match[1]}${match[2]}` : null;
+}
+
+/* Kinds of measure (roadmaps F04, B06, C06) ---------------------------- */
+const MEASURE_NAMES = {
+  HB: "House bill",
+  SB: "Senate bill",
+  HJR: "House joint resolution",
+  SJR: "Senate joint resolution",
+  HCR: "House concurrent resolution",
+  SCR: "Senate concurrent resolution",
+  HMR: "House memorial resolution",
+  SMR: "Senate memorial resolution",
+  HR: "House resolution",
+  SR: "Senate resolution",
+};
+
+/** "HJR1001" -> { prefix: "HJR", chamber: "house", isBill: false }. Only HB and SB are bills. */
+function measureInfo(billId) {
+  const prefix = (String(billId ?? "").toUpperCase().match(/^[A-Z]+/) || [""])[0];
+  return {
+    prefix,
+    chamber: prefix.startsWith("H") ? "house" : prefix.startsWith("S") ? "senate" : "",
+    isBill: prefix === "HB" || prefix === "SB",
+  };
+}
+
+/**
+ * A joint resolution whose official title says it proposes an amendment to the
+ * Arkansas Constitution ("An Amendment To The Arkansas Constitution To ..."). The
+ * prefix alone isn't enough: not every joint resolution goes to the ballot.
+ */
+function isConstitutionalAmendment(bill) {
+  const { prefix } = measureInfo(bill.bill_id);
+  return (prefix === "HJR" || prefix === "SJR")
+    && /\bamendment to the (?:arkansas )?constitution\b/i.test(String(bill.title || ""));
+}
+
+/**
+ * One plain sentence on what kind of measure this is and where it goes if it
+ * passes. Sources: Ark. Const. art. 6, § 15 (bills go to the governor) and
+ * art. 19, § 22 (amendments proposed by the legislature go to voters). It never
+ * says whether a particular measure will pass.
+ */
+function measureExplainer(bill) {
+  const { prefix } = measureInfo(bill.bill_id);
+  const chamber = prefix.startsWith("S") ? "Senate" : "House";
+  if (prefix === "HB" || prefix === "SB") {
+    return "A proposed law. To become law it must pass the House and the Senate in the same form, then go to the governor.";
+  }
+  if (bill.isConstitutionalAmendment ?? isConstitutionalAmendment(bill)) {
+    return "A proposed amendment to the Arkansas Constitution. It doesn't go to the governor: if a majority of the members of each chamber adopt it, it goes to Arkansas voters at the next general election. The legislature can send voters no more than three at a time.";
+  }
+  if (prefix === "HJR" || prefix === "SJR") return "A joint resolution: a measure voted on by both chambers.";
+  if (prefix === "HCR" || prefix === "SCR") return "A concurrent resolution: a statement or decision of both chambers. It doesn't create a law.";
+  if (prefix === "HMR" || prefix === "SMR") return `A memorial resolution of the ${chamber}: a formal message, such as a request to Congress. It doesn't create a law.`;
+  if (prefix === "HR" || prefix === "SR") return `A resolution of the ${chamber} alone, about its own business or to recognize someone. It doesn't create a law.`;
+  return "";
+}
+
+/** What a status means for this kind of measure. Resolutions are adopted, not signed into law. */
+function statusExplainer(bill) {
+  const status = String(bill.status ?? "").trim().toLowerCase();
+  if (bill.isBill) {
+    return {
+      introduced: "Filed and numbered. It hasn't passed either chamber.",
+      engrossed: "Passed the chamber where it was filed. It now goes to the other chamber.",
+      enrolled: "Passed both chambers in the same form. The final copy goes to the governor.",
+      passed: "Finished: it became law. The official page has its act number and when it takes effect.",
+      vetoed: "The governor rejected it. A majority of the members elected to each chamber can still override the veto.",
+      failed: "It didn't pass, for example after a losing vote or when the session ended.",
+    }[status] || "";
+  }
+  return {
+    introduced: "Filed and numbered. It hasn't been adopted.",
+    engrossed: "Adopted by the chamber where it was filed.",
+    enrolled: "Adopted by both chambers.",
+    passed: "Adopted. The official page says what happens next.",
+    failed: "It wasn't adopted.",
+  }[status] || "";
+}
+
+/* Search (roadmaps F01, F02) --------------------------------------------
+ * Every word typed has to appear in the bill (its number, titles, summary,
+ * sponsors or latest action), in any order. "Quoted words" have to appear
+ * together. Case, accents, apostrophes and punctuation are ignored, so
+ * "homeowners association" finds "Homeowners' Associations". Bill numbers
+ * ("HB 1008") are recognized separately, by normalizeBillNumber().
+ * ---------------------------------------------------------------------- */
+function foldText(text) {
+  return String(text ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’‘`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** The words (and "quoted phrases") of a search, folded like the bills' text. */
+function queryTerms(raw) {
+  const terms = [];
+  const rest = String(raw ?? "").replace(/[“”]/g, '"').replace(/"([^"]*)"/g, (_, phrase) => {
+    const folded = foldText(phrase);
+    if (folded) terms.push(folded);
+    return " ";
+  });
+  foldText(rest).split(" ").filter(Boolean).forEach((word) => terms.push(word));
+  return terms;
+}
+
+/**
+ * Reviewed search aliases (roadmap F02): names for exactly the same thing, such as
+ * a program and its abbreviation, or an everyday name and the statute's words.
+ * Never a topic guess: "Medicaid" isn't widened to programs the reader didn't name.
+ * Searching one name also finds bills that use another; the page says so, and
+ * "Exact words only" turns it off. Keep the first name the familiar one.
+ */
+const SEARCH_ALIASES = [
+  ["ARHOME", "Arkansas Health and Opportunity for Me"],
+  ["APRN", "advanced practice registered nurse"],
+  ["NOL", "net operating loss"],
+  ["EFA", "Educational Freedom Account"],
+  ["HOA", "homeowners association"],
+  ["car insurance", "auto insurance", "motor vehicle liability insurance"],
+  ["voter rolls", "voter registration list"],
+];
+
+/** Other ways to read the search, one per alias it contains: { terms, typed, other }. */
+function aliasVariants(raw, terms) {
+  const folded = ` ${foldText(raw)} `;
+  const variants = [];
+  SEARCH_ALIASES.forEach((group) => group.forEach((typed) => {
+    if (!folded.includes(` ${foldText(typed)} `)) return;
+    group.filter((other) => other !== typed).forEach((other) => {
+      const remaining = [...terms];
+      foldText(typed).split(" ").forEach((word) => {
+        const index = remaining.indexOf(word);
+        if (index !== -1) remaining.splice(index, 1);
+      });
+      variants.push({ terms: [...remaining, foldText(other)], typed, other });
+    });
+  }));
+  return variants;
 }
 
 /**
@@ -617,6 +863,12 @@ function buildFilters() {
     statusFilter.appendChild(option);
   });
   statusFilter.value = statuses.includes(previous) ? previous : "All";
+  // A ?status= from the address waited for the options; an unknown one is ignored.
+  if (pendingStatusParam !== null) {
+    const wanted = statuses.find((status) => status.toLowerCase() === pendingStatusParam);
+    if (wanted) statusFilter.value = wanted;
+    pendingStatusParam = null;
+  }
 }
 
 function syncCategoryPills({ animate = true } = {}) {
@@ -646,10 +898,10 @@ if (motion) {
   });
 }
 
-/** Number of narrowing filters in effect (sort order is not a filter). */
+/** Number of narrowing filters in effect (sort order and the Saved view are not filters). */
 function countActiveFilters() {
-  return [activeCategory !== "All", statusFilter.value !== "All", calculatorFilter.value !== "All"]
-    .filter(Boolean).length;
+  return [activeCategory !== "All", statusFilter.value !== "All", chamberFilter.value !== "All",
+    typeFilter.value !== "All", calculatorFilter.value !== "All"].filter(Boolean).length;
 }
 
 /** Updates the mobile "Filters" badge, the Reset button and the Done label. */
@@ -665,8 +917,7 @@ function updateFilterSummary() {
 
 function resetFilters() {
   activeCategory = "All";
-  statusFilter.value = "All";
-  calculatorFilter.value = "All";
+  [statusFilter, chamberFilter, typeFilter, calculatorFilter].forEach((select) => { select.value = "All"; });
   syncCategoryPills();
   renderBills();
 }
@@ -723,10 +974,30 @@ mobileQuery.addEventListener("change", (event) => {
 /* ------------------------------------------------------------------ *
  * Bill list
  * ------------------------------------------------------------------ */
-/** What the search box holds: plain text, and the bill number in it if it is one. */
+/**
+ * What the search box holds: its words (folded like the bills' text), the bill
+ * number in it if it is one, and other names for what was typed (SEARCH_ALIASES).
+ */
 function interpretQuery(raw) {
-  const text = String(raw ?? "").trim().toLowerCase();
-  return { raw: String(raw ?? "").trim(), text, billNumber: normalizeBillNumber(text) };
+  const trimmed = String(raw ?? "").trim();
+  const billNumber = normalizeBillNumber(trimmed);
+  const terms = billNumber ? [] : queryTerms(trimmed);
+  const variants = billNumber ? [] : aliasVariants(trimmed, terms);
+  return {
+    raw: trimmed,
+    text: billNumber ? trimmed.toLowerCase() : terms.join(" "),
+    billNumber,
+    terms,
+    variants,
+    // Other names are searched too, unless the reader asked for exact words only.
+    aliases: exactOnly ? [] : variants,
+    aliasesOff: exactOnly && variants.length > 0,
+  };
+}
+
+/** Every term appears somewhere in the bill, in any order. */
+function hasAllTerms(bill, terms) {
+  return terms.length > 0 && terms.every((term) => bill.haystack.includes(term));
 }
 
 function matchesQuery(bill, search) {
@@ -734,21 +1005,36 @@ function matchesQuery(bill, search) {
   // "SB1" matches SB1 itself and numbers that start with it (SB10, SB11); renderBills
   // puts an exact match first and says so when there is none.
   if (search.billNumber) return bill.bill_id.toUpperCase().startsWith(search.billNumber);
-  return bill.haystack.includes(search.text);
+  return hasAllTerms(bill, search.terms);
+}
+
+/** The filters and the Saved view (everything but the search). */
+function passesFilters(bill) {
+  const status = statusFilter.value;
+  const chamber = chamberFilter.value;
+  const type = typeFilter.value;
+  return (activeCategory === "All" || bill.category === activeCategory)
+    && (status === "All" || bill.status === status)
+    && (chamber === "All" || bill.chamber === chamber)
+    && (type === "All" || (type === "bills" ? bill.isBill : !bill.isBill))
+    && (calculatorFilter.value === "All" || Boolean(bill.calculator))
+    && (!savedOnly || savedBills.has(bill.bill_id));
 }
 
 let handoffTimer = 0;
 
 function renderBills({ handoff = false } = {}) {
   const search = interpretQuery(searchInput.value);
-  const status = statusFilter.value;
-  const calculator = calculatorFilter.value;
-  const passesFilters = (bill) =>
-    (activeCategory === "All" || bill.category === activeCategory)
-    && (status === "All" || bill.status === status)
-    && (calculator === "All" || Boolean(bill.calculator));
-
-  const queryMatches = bills.filter((bill) => matchesQuery(bill, search));
+  const literal = new Set(bills.filter((bill) => matchesQuery(bill, search)));
+  // Bills that use another name for what was typed ("ARHOME" is written out in full
+  // in bill titles). Each one says which name matched, on its card and above the list.
+  aliasMatches = new Map();
+  search.aliases.forEach((variant) => bills.forEach((bill) => {
+    if (!literal.has(bill) && !aliasMatches.has(bill.bill_id) && hasAllTerms(bill, variant.terms)) {
+      aliasMatches.set(bill.bill_id, variant);
+    }
+  }));
+  const queryMatches = bills.filter((bill) => literal.has(bill) || aliasMatches.has(bill.bill_id));
   visibleBills = queryMatches.filter(passesFilters);
 
   const byNumber = (a, b) => a.bill_id.localeCompare(b.bill_id, undefined, { numeric: true });
@@ -762,9 +1048,13 @@ function renderBills({ handoff = false } = {}) {
   }
 
   grid.innerHTML = "";
-  resultsCount.textContent = `${visibleBills.length} ${visibleBills.length === 1 ? "bill" : "bills"} found`;
+  const count = visibleBills.length;
+  resultsCount.textContent = savedOnly
+    ? `${count} saved ${count === 1 ? "bill" : "bills"}`
+    : `${count} ${count === 1 ? "bill" : "bills"} found`;
   renderSearchNote(search);
   renderEmptyState(search, queryMatches);
+  renderSavedNote();
 
   const fragment = document.createDocumentFragment();
   visibleBills.forEach((bill) => fragment.appendChild(createBillCard(bill)));
@@ -778,21 +1068,51 @@ function renderBills({ handoff = false } = {}) {
   if (fade > 0) handoffTimer = setTimeout(() => grid.classList.remove("is-handoff"), fade + 100);
 
   updateFilterSummary();
+  downloadCsvButton.disabled = count === 0;
+  syncListUrl();
 }
 
-/** A typed bill number with no exact match says so, instead of silently showing SB10 for "SB 1". */
+/**
+ * Notes above the list: a typed bill number with no exact match (instead of
+ * silently showing SB10 for "SB 1"), and bills found through another name for
+ * what was typed, with a way to turn that off (roadmap F02).
+ */
 function renderSearchNote(search) {
-  if (!search.billNumber || visibleBills.length === 0
-    || visibleBills.some((bill) => bill.bill_id.toUpperCase() === search.billNumber)) {
-    searchNote.hidden = true;
-    searchNote.innerHTML = "";
-    return;
+  const parts = [];
+  if (search.billNumber && visibleBills.length > 0
+    && !visibleBills.some((bill) => bill.bill_id.toUpperCase() === search.billNumber)) {
+    const label = formatBillId(search.billNumber);
+    parts.push(`No bill numbered <strong>${billRef(label)}</strong> is in FiscalLens. Showing bills whose numbers start with ${billRef(label)}. `
+      + `<a href="${escapeAttribute(officialBillUrl(search.billNumber))}" target="_blank" rel="noopener noreferrer">Look up ${billRef(label)} on arkleg.state.ar.us${NEW_TAB_MARK}</a>`);
   }
-  const label = formatBillId(search.billNumber);
-  searchNote.hidden = false;
-  searchNote.innerHTML = `No bill numbered <strong>${billRef(label)}</strong> is in FiscalLens. Showing bills whose numbers start with ${billRef(label)}. `
-    + `<a href="${escapeAttribute(officialBillUrl(search.billNumber))}" target="_blank" rel="noopener noreferrer">Look up ${billRef(label)} on arkleg.state.ar.us${NEW_TAB_MARK}</a>`;
+  const byAlias = visibleBills.filter((bill) => aliasMatches.has(bill.bill_id));
+  if (byAlias.length > 0) {
+    const used = [...new Map(byAlias.map((bill) => {
+      const variant = aliasMatches.get(bill.bill_id);
+      return [`${variant.typed}|${variant.other}`, variant];
+    })).values()];
+    const names = used.map((variant) => `“${escapeHtml(variant.other)}”, another name for “${escapeHtml(variant.typed)}”`).join("; or ");
+    parts.push(`Also showing ${byAlias.length} ${byAlias.length === 1 ? "bill that says" : "bills that say"} ${names}. `
+      + '<button type="button" class="link-button" data-exact="on">Show exact words only</button>');
+  } else if (search.aliasesOff) {
+    parts.push(`Showing exact words only. <button type="button" class="link-button" data-exact="off">Also find other names for “${escapeHtml(search.variants[0].typed)}”</button>`);
+  }
+  searchNote.hidden = parts.length === 0;
+  searchNote.innerHTML = parts.join(" ");
 }
+
+/** Exact words only, or other names too. The toggle is re-drawn, so focus follows it. */
+function setExactOnly(value) {
+  exactOnly = value;
+  renderBills();
+  const again = searchNote.querySelector("[data-exact]") || emptyState.querySelector("[data-exact]");
+  (again || pageHeading).focus({ preventScroll: true });
+}
+
+searchNote.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-exact]");
+  if (toggle) setExactOnly(toggle.dataset.exact === "on");
+});
 
 /**
  * Why nothing matched, and the smallest fix. If filters hide matching bills,
@@ -806,20 +1126,35 @@ function renderEmptyState(search, queryMatches) {
     return;
   }
   const quoted = search.raw ? `“${escapeHtml(search.raw.length > 60 ? `${search.raw.slice(0, 60)}…` : search.raw)}”` : "";
+  if (savedOnly && savedBills.size === 0) {
+    emptyState.innerHTML = `<h2>No saved bills yet</h2>
+      <p>Open any bill and choose <strong>Save bill</strong> to keep it here. Saved bills stay in this browser on this device, with no account.</p>
+      <div class="empty-actions"><button type="button" class="empty-action" data-loosen="saved">Show all bills</button></div>`;
+    emptyState.hidden = false;
+    return;
+  }
   const buttons = [];
+  if (savedOnly) buttons.push(["saved", "Show all bills, not only saved ones"]);
   if (activeCategory !== "All") buttons.push(["category", "Show all topics"]);
   if (statusFilter.value !== "All") buttons.push(["status", "Show every status"]);
+  if (chamberFilter.value !== "All") buttons.push(["chamber", "Show both chambers"]);
+  if (typeFilter.value !== "All") buttons.push(["type", "Show every type"]);
   if (calculatorFilter.value !== "All") buttons.push(["calculator", "Include bills without a calculator"]);
+  const exactButton = search.aliasesOff
+    ? `<button type="button" class="empty-action" data-exact="off">Also find other names for “${escapeHtml(search.variants[0].typed)}”</button>`
+    : "";
 
   let html;
   if (queryMatches.length > 0 && buttons.length > 0) {
     const count = queryMatches.length;
+    const onlySaved = savedOnly && buttons.length === 1;
+    const hider = onlySaved ? "your saved list doesn't include" : "your filters hide";
     const lead = search.text
-      ? `${count} ${count === 1 ? "bill matches" : "bills match"} ${quoted}, but your filters hide ${count === 1 ? "it" : "them"}.`
-      : `Your filters hide all ${count} bills.`;
+      ? `${count} ${count === 1 ? "bill matches" : "bills match"} ${quoted}, but ${hider} ${count === 1 ? "it" : "them"}.`
+      : `${onlySaved ? "Your saved list doesn't include" : "Your filters hide"} all ${count} bills.`;
     if (buttons.length > 1) buttons.push(["all", "Clear all filters"]);
-    html = `<h2>No bills with these filters</h2><p>${lead}</p>
-      <div class="empty-actions">${buttons.map(([kind, label]) => `<button type="button" class="empty-action" data-loosen="${kind}">${label}</button>`).join("")}</div>`;
+    html = `<h2>${onlySaved ? "No saved bills match" : "No bills with these filters"}</h2><p>${lead}</p>
+      <div class="empty-actions">${buttons.map(([kind, label]) => `<button type="button" class="empty-action" data-loosen="${kind}">${label}</button>`).join("")}${exactButton}</div>`;
   } else {
     const number = search.billNumber;
     const official = number
@@ -829,19 +1164,30 @@ function renderEmptyState(search, queryMatches) {
       ? `<p class="empty-report">Think FiscalLens should have it? <a href="${escapeAttribute(missingBillReportUrl(number))}" target="_blank" rel="noopener noreferrer" data-report-missing="${escapeAttribute(number)}">Report ${billRef(formatBillId(number))} as missing on GitHub${NEW_TAB_MARK}</a></p>`
       : "";
     html = `<h2>No bills found</h2>
-      <p>Nothing in FiscalLens matches ${quoted || "that search"}. FiscalLens has ${bills.length} ${bills.length === 1 ? "bill" : "bills"} so far, and the legislature's site has every one that has been filed.</p>
-      <div class="empty-actions">${official}</div>${missing}`;
+      <p>Nothing in FiscalLens matches ${quoted || "that search"}${savedOnly ? " among your saved bills" : ""}. FiscalLens has ${bills.length} ${bills.length === 1 ? "bill" : "bills"} so far, and the legislature's site has every one that has been filed.</p>
+      <div class="empty-actions">${exactButton}${official}</div>${missing}`;
   }
   emptyState.innerHTML = html;
   emptyState.hidden = false;
 }
 
 emptyState.addEventListener("click", (event) => {
+  const exact = event.target.closest("[data-exact]");
+  if (exact) {
+    setExactOnly(exact.dataset.exact === "on");
+    return;
+  }
   const loosen = event.target.closest("[data-loosen]")?.dataset.loosen;
   if (loosen) {
     if (loosen === "category" || loosen === "all") activeCategory = "All";
     if (loosen === "status" || loosen === "all") statusFilter.value = "All";
+    if (loosen === "chamber" || loosen === "all") chamberFilter.value = "All";
+    if (loosen === "type" || loosen === "all") typeFilter.value = "All";
     if (loosen === "calculator" || loosen === "all") calculatorFilter.value = "All";
+    if (loosen === "saved" || loosen === "all") {
+      savedOnly = false;
+      updateViewSwitch();
+    }
     syncCategoryPills();
     renderBills();
     // The button just disappeared with the empty state; continue from the heading.
@@ -916,10 +1262,17 @@ function createBillCard(bill) {
   card.tabIndex = 0;
   card.setAttribute("role", "button");
   const twins = bill.sameTitleAs?.length ? bill.sameTitleAs.map(formatBillId).join(" and ") : "";
+  const action = cardActionText(bill);
+  const saved = savedBills.has(bill.bill_id);
+  const change = saved ? changeSinceSaved(bill) : "";
+  const alias = aliasMatches.get(bill.bill_id);
   card.setAttribute("aria-label", [
     `${bill.displayId}, ${statusLabel(bill.status)}: ${bill.headline}.`,
+    action ? `Latest action: ${action}` : "",
     twins ? `Same official title as ${twins}.` : "",
     bill.summaryPending && !bill.what_it_does ? "Summary pending." : "",
+    saved ? (change ? `Saved. New since you saved it: ${change}` : "Saved.") : "",
+    alias ? `Found because it says “${alias.other}”, another name for “${alias.typed}”.` : "",
     "Open bill details.",
   ].filter(Boolean).join(" "));
 
@@ -930,16 +1283,91 @@ function createBillCard(bill) {
       ${statusBadge(bill)}
       <time class="card-date" datetime="${escapeAttribute(bill.last_action_date || "")}">${escapeHtml(formatDate(bill.last_action_date))}</time>
     </div>
+    ${action ? `<p class="card-action">${escapeHtml(action)}</p>` : ""}
     <h3 class="card-headline">${escapeHtml(bill.headline)}</h3>
     <p class="legal-title">${escapeHtml(bill.title)}</p>
     ${twins ? `<p class="twin-note">Same official title as ${escapeHtml(twins)}. How they differ hasn't been checked.</p>` : ""}
+    ${alias ? `<p class="alias-note">Says “${escapeHtml(alias.other)}”, another name for “${escapeHtml(alias.typed)}”.</p>` : ""}
     <div class="card-footer">
       <span class="category-pill">${escapeHtml(categoryLabel(bill.category))}</span>
       ${bill.calculator ? '<span class="calc-chip">Calculator</span>' : ""}
       ${bill.summaryPending && !bill.what_it_does ? '<span class="pending-chip">Summary pending</span>' : ""}
+      ${saved ? '<span class="saved-chip">Saved</span>' : ""}
+      ${change ? '<span class="new-chip">New activity</span>' : ""}
       <span class="card-cta" aria-hidden="true">Details <span class="card-arrow">→</span></span>
     </div>`;
   return card;
+}
+
+/* Latest action in words (roadmap C01) -----------------------------------
+ * The official wording comes from LegiScan's master list (last_action), with
+ * the chamber where it happened when the bill's history confirms it. A short
+ * plain-English line is added only for actions recognized with certainty; any
+ * other wording is shown as it is. The official wording is always one tap away.
+ * ---------------------------------------------------------------------- */
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "for", "in", "of", "on", "or", "the", "to"]);
+
+function titleCase(text) {
+  return String(text ?? "").toLowerCase().split(/(\s+)/)
+    .map((word, index) => (index > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join("");
+}
+
+/**
+ * "REVENUE & TAXATION- HOUSE" -> "Revenue & Taxation (House)", and "the Committee on
+ * PUBLIC HEALTH" -> "Public Health". Only words in capitals change; short ones that
+ * aren't ordinary small words ("ALC") are kept as abbreviations. The chamber is
+ * left off when the line already names it (actionChamber).
+ */
+function committeeName(raw, actionChamber = "") {
+  let chamber = "";
+  const name = String(raw ?? "").trim().replace(/[.;,]+$/, "")
+    .replace(/\s*-\s*(HOUSE|SENATE)$/i, (_, which) => { chamber = titleCase(which); return ""; })
+    .replace(/^the\s+/i, "").replace(/^committee on\s+/i, "").trim()
+    .split(/(\s+)/)
+    .map((word, index) => {
+      const letters = word.replace(/[^A-Za-z]/g, "");
+      if (letters.length < 2 || letters !== letters.toUpperCase()) return word;
+      const lower = word.toLowerCase();
+      if (SMALL_WORDS.has(lower)) return index > 0 ? lower : lower.charAt(0).toUpperCase() + lower.slice(1);
+      if (letters.length <= 3) return word;
+      return word.charAt(0) + word.slice(1).toLowerCase();
+    })
+    .join("");
+  // "(House)" only when it adds something: not after "House:" on the same line.
+  return chamber && chamber !== actionChamber ? `${name} (${chamber})` : name;
+}
+
+/** A plain-English line for an official action, or "" when it isn't a familiar one. */
+function describeAction(text, chamber = "") {
+  const action = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!action) return "";
+  const place = chamber === "House" || chamber === "Senate" ? `the ${chamber}` : "";
+  let match;
+  if ((match = action.match(/\bis now act (\d+)\b/i))) return `Became Act ${match[1]}.`;
+  // Only the sponsor withdrawing the measure itself: "Withdrawn from committee" and
+  // "Amendment No. 1 withdrawn" aren't that.
+  if (/^(?:bill )?withdrawn by (?:the )?(?:author|sponsor)\b/i.test(action)) return "Withdrawn by its sponsor.";
+  if (/\bveto\b.*\boverrid|\boverrid\w*\b.*\bveto/i.test(action)) return "The governor's veto was overridden.";
+  if (/\bvetoed\b/i.test(action)) return "Vetoed by the governor.";
+  if (/\bsigned by the governor\b/i.test(action)) return "Signed by the governor.";
+  if (/\b(?:delivered|transmitted|sent) to the governor\b/i.test(action)) return "Sent to the governor.";
+  if (/\bread (?:the )?third time and passed\b/i.test(action)) return place ? `Passed ${place}.` : "Passed a floor vote.";
+  if ((match = action.match(/\breceived from the (house|senate)\b/i))) return `Arrived from the ${titleCase(match[1])}.`;
+  if (/\bdo not pass\b/i.test(action)) return "A committee recommended that it not pass.";
+  if (/\bdo pass as amended\b/i.test(action)) return "A committee recommended it pass, with changes.";
+  if (/\bdo pass\b/i.test(action)) return "A committee recommended it pass.";
+  if ((match = action.match(/\bre-?referred to (.+)$/i))) return `Sent to another committee: ${committeeName(match[1], chamber)}.`;
+  if ((match = action.match(/\breferred to (.+)$/i))) return `Sent to a committee: ${committeeName(match[1], chamber)}.`;
+  if (/^(?:pre-?filed|filed)\b/i.test(action)) return "Filed.";
+  return "";
+}
+
+/** The card's action line: chamber, then the plain line, or the official wording when there is none. */
+function cardActionText(bill) {
+  if (!bill.last_action) return "";
+  const chamber = bill.last_action_chamber === "House" || bill.last_action_chamber === "Senate" ? `${bill.last_action_chamber}: ` : "";
+  return `${chamber}${describeAction(bill.last_action, bill.last_action_chamber) || bill.last_action}`;
 }
 
 function billForCard(card) {
@@ -987,7 +1415,7 @@ function hasTextSelectionIn(element) {
  * then the summary and arguments. The official record (legal title, sponsors,
  * status, dates) and the problem report come after.
  * ------------------------------------------------------------------ */
-function openBill(bill, { fromNav = null, source = "list", originRect = null } = {}) {
+function openBill(bill, { fromNav = null, source = "list", originRect = null, fromHistory = false } = {}) {
   flushCalculatorUse();
   clearTimeout(copyResetTimer);
   const wasOpen = modal.open;
@@ -1010,9 +1438,12 @@ function openBill(bill, { fromNav = null, source = "list", originRect = null } =
   // Previous/Next should start the new bill at its top, not where the last one was scrolled.
   modalShell.scrollTop = 0;
 
-  const url = new URL(window.location);
-  url.searchParams.set("bill", bill.bill_id);
-  window.history.replaceState({}, "", url);
+  // Opening from the list adds a history entry, so Back closes the bill and returns to
+  // the list. Previous/Next and links replace it: one visit, one entry (roadmap I04).
+  if (!fromHistory && !historyBackPending) {
+    if (source === "list" && !fromNav && !wasOpen) pushBillEntry(bill.bill_id);
+    else replaceBillEntry(bill.bill_id);
+  }
 
   if (bill.calculator) {
     renderCalculator(bill, modalContent.querySelector("#calculator-mount"));
@@ -1041,6 +1472,79 @@ function openBill(bill, { fromNav = null, source = "list", originRect = null } =
   trackEvent("bill_opened", { bill_id: bill.bill_id, category: bill.category, source: fromNav ? "nav" : source });
 }
 
+/* ------------------------------------------------------------------ *
+ * History (roadmap I04)
+ *
+ * A bill opened from the list gets its own history entry ({ fiscallensBill }),
+ * so the browser's Back button closes it and returns to the same list, scroll
+ * position and card, and Forward opens it again. Previous/Next replace that
+ * entry. Closing the bill with its own button goes back too, so no duplicate
+ * list entry is left behind. history.back() is asynchronous: while it is on its
+ * way (historyBackPending), a bill opened in the meantime gets its entry when
+ * it lands, and work queued with afterHistoryBack() runs then.
+ * ------------------------------------------------------------------ */
+let afterBackCallback = null;
+
+function billEntryUrl(billId) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("bill", billId);
+  return url;
+}
+
+function pushBillEntry(billId) {
+  window.history.pushState({ fiscallensBill: true }, "", billEntryUrl(billId));
+}
+
+function replaceBillEntry(billId) {
+  window.history.replaceState(window.history.state, "", billEntryUrl(billId));
+}
+
+/** Runs `callback` once the address is back on the list: at once, or when a pending Back lands. */
+function afterHistoryBack(callback) {
+  if (historyBackPending) afterBackCallback = callback;
+  else callback();
+}
+
+window.addEventListener("popstate", () => {
+  if (historyBackPending) {
+    // The Back started by closing a bill has landed on the list's entry.
+    historyBackPending = false;
+    if (modal.open && currentModalBillId) pushBillEntry(currentModalBillId); // opened meanwhile
+    const callback = afterBackCallback;
+    afterBackCallback = null;
+    callback?.();
+    return;
+  }
+  // The browser's Back or Forward: the address says what to show. Search text is never
+  // in it, so the search box stays as it is.
+  if (applyListParams(new URLSearchParams(window.location.search)) && bills.length > 0) renderBills();
+  const requested = requestedBillParam();
+  if (!requested) {
+    pendingDeepLink = null;
+    if (modal.open) closeModal({ history: "none" });
+    return;
+  }
+  if (bills.length === 0) {
+    pendingDeepLink = requested;
+    if (!modal.open) showBillSkeleton(requested);
+    return;
+  }
+  const match = findBill(requested);
+  if (!match) {
+    if (modal.open) closeModal({ history: "none" });
+    return;
+  }
+  if (!modal.open || currentModalBillId !== match.bill_id) openBill(match, { source: "history", fromHistory: true });
+});
+
+// A page restored from the back/forward cache starts with no Back on its way.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    historyBackPending = false;
+    afterBackCallback = null;
+  }
+});
+
 /**
  * Opens the dialog so it grows out of the card that was clicked (or from the
  * centre, for links and keyboard paging). CSS runs the transition; this only
@@ -1061,27 +1565,67 @@ function billViewMarkup(bill) {
         ${statusBadge(bill)}
         <span class="category-pill">${escapeHtml(categoryLabel(bill.category))}</span>
       </div>
-      <h2 id="modal-title">${escapeHtml(bill.headline)}</h2>
+      <h2 id="modal-title" tabindex="-1">${escapeHtml(bill.headline)}</h2>
       ${soWhat(bill)}
       ${sourceBar(bill)}
+      ${contentsNav(bill, pendingWithoutText)}
     </header>
+    ${savedChangeNotice(bill)}
     ${recordNotices(bill)}
     <div class="detail-grid">
       ${pendingWithoutText
-        ? detailSection("What it does", "Summary pending. FiscalLens couldn't write a plain-English summary for this bill yet and will try again at its next update. Until then, the official bill page has the full text.", "", "wide")
-        : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide")}
+        ? detailSection("What it does", "Summary pending. FiscalLens couldn't write a plain-English summary for this bill yet and will try again at its next update. Until then, the official bill page has the full text.", "", "wide", "summary-heading")
+        : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide", "summary-heading")}
       ${pendingWithoutText ? "" : `<div class="support-critics">
-        ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.")}
+        ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
         <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups.</p>
       </div>`}
     </div>
-    ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}
+    ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading" tabindex="-1">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}
     ${recordSection(bill)}
+    <p class="back-to-top"><button type="button" class="link-button" data-jump-to="top">Back to the top of ${billRef(bill.displayId)}</button></p>
+    ${printSource(bill)}
     <nav class="bill-nav" aria-label="Browse bills">
-      <button id="previous-bill" type="button">← Previous bill</button>
-      <button id="next-bill" type="button">Next bill →</button>
+      <button id="previous-bill" type="button" aria-keyshortcuts="ArrowLeft">← Previous bill</button>
+      <button id="next-bill" type="button" aria-keyshortcuts="ArrowRight">Next bill →</button>
     </nav>`;
+}
+
+/**
+ * A short contents list under the header (roadmap J02). Buttons, not #links, so
+ * the address and the history stay as they are. Only parts this bill has.
+ */
+function contentsNav(bill, pendingWithoutText) {
+  const items = [
+    ["summary-heading", "Summary"],
+    pendingWithoutText ? null : ["arguments-heading", "Arguments"],
+    bill.calculator ? ["calculator-heading", "Calculator"] : null,
+    ["record-heading", "Status and sources"],
+  ].filter(Boolean);
+  return `<nav class="bill-contents" aria-label="On this page">
+      <span class="bill-contents-label" aria-hidden="true">Jump to</span>
+      <ul>${items.map(([id, label]) => `<li><button type="button" data-jump-to="${id}">${label}</button></li>`).join("")}</ul>
+    </nav>`;
+}
+
+/** Scrolls the bill view to a part of it and moves keyboard focus there. */
+function jumpTo(id) {
+  const target = modalContent.querySelector(id === "top" ? "#modal-title" : `#${CSS.escape(id)}`);
+  if (!target) return;
+  const behavior = motion?.duration("--motion-base") ? "smooth" : "auto";
+  if (id === "top") modalShell.scrollTo({ top: 0, behavior });
+  else target.scrollIntoView({ block: "start", behavior });
+  target.focus({ preventScroll: true });
+}
+
+/** For paper: where the bill lives online, and how fresh the data was (roadmap J01). */
+function printSource(bill) {
+  return `<div class="print-only print-source">
+      <p><strong>Official bill page:</strong> ${escapeHtml(safeOfficialUrl(bill))}</p>
+      <p><strong>On FiscalLens AR:</strong> ${escapeHtml(shareUrlFor(bill))}</p>
+      <p>${escapeHtml(billFreshnessText())}. FiscalLens AR is independent and not part of the Arkansas General Assembly. Its summaries are written by AI; the official bill page is the record.</p>
+    </div>`;
 }
 
 /**
@@ -1104,17 +1648,36 @@ function soWhat(bill) {
   return `<p class="so-what so-what--unchecked"><strong>Who gains, who pays and how much:</strong> Not checked yet. FiscalLens states these only for bills it has checked against the bill text. The official bill page has the full text and any fiscal impact statement.</p>`;
 }
 
-/** Where to verify, and how fresh the data is: in every bill view. */
+/** Where to verify, how fresh the data is, and what a reader can do with the bill: in every bill view. */
 function sourceBar(bill) {
+  const saved = savedBills.has(bill.bill_id);
   return `<div class="source-bar">
       <a class="source-link" href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page<span class="sr-only"> on arkleg.state.ar.us, opens in a new tab</span><span aria-hidden="true">↗</span></a>
       <button class="copy-link" type="button" data-copy-link>
         <svg class="icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" focusable="false"><path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.83-2.83a3 3 0 0 0-4.24-4.24l-.7.7M11.5 8.5a3 3 0 0 0-4.24 0l-2.83 2.83a3 3 0 0 0 4.24 4.24l.7-.7"/></svg>
         <span class="copy-link-label">Copy link</span>
       </button>
+      <button class="save-bill" type="button" data-save-bill data-saved="${saved}">
+        <svg class="icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" focusable="false"><path d="M6 3.5h8a.5.5 0 0 1 .5.5v12.2l-4.5-3-4.5 3V4a.5.5 0 0 1 .5-.5Z"/></svg>
+        <span class="save-bill-label">${saved ? "Remove from saved" : "Save bill"}</span>
+      </button>
+      <button class="print-bill" type="button" data-print>
+        <svg class="icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" focusable="false"><path d="M6 7.5V3.5h8v4M6 13.5H4.5a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H14M6 11h8v5.5H6Z"/></svg>
+        <span>Print</span>
+      </button>
       <span class="sr-only" role="status" data-copy-status></span>
+      <span class="sr-only" role="status" data-save-status></span>
       <p class="freshness">${escapeHtml(billFreshnessText())}</p>
-    </div>`;
+    </div>
+    <p class="save-warning"${savedStorage === "blocked" && saved ? "" : " hidden"}>${escapeHtml(STORAGE_BLOCKED_TEXT)}</p>`;
+}
+
+/** A saved bill that moved since it was saved (or last marked as seen) says how. */
+function savedChangeNotice(bill) {
+  const change = changeSinceSaved(bill);
+  if (!change) return "";
+  return `<p class="record-notice saved-change"><strong>New since you saved ${billRef(bill.displayId)}:</strong> ${escapeHtml(change)}
+      <button type="button" class="link-button" data-mark-seen>Mark as seen</button></p>`;
 }
 
 function billFreshnessText() {
@@ -1141,32 +1704,76 @@ function recordNotices(bill) {
   return notes.map((text) => `<p class="record-notice">${escapeHtml(text)}</p>`).join("");
 }
 
-/** Legal title, sponsors, status and dates: the official record, after the explanation. */
+/** Official district finders (roadmap H01). Both take a home address; FiscalLens never sees it. */
+const HOUSE_FINDER_URL = "https://arkansashouse.org/learn/district-map";
+const SENATE_FINDER_URL = "https://senate.arkansas.gov/senators/senator-search/";
+
+/**
+ * Legal title, type, sponsors, status, latest action and sources: the official
+ * record, after the explanation. Each status and type says what it means for
+ * this kind of measure (roadmaps B06, C06), and never whether it will pass.
+ */
 function recordSection(bill) {
-  const sponsorsList = Array.isArray(bill.sponsors) && bill.sponsors.length > 0
-    ? bill.sponsors.map(escapeHtml).join(", ")
-    : "None listed";
-  const status = isUnconfirmed(bill.status)
+  const sponsors = Array.isArray(bill.sponsors) ? bill.sponsors.filter(Boolean) : [];
+  const sponsorsList = sponsors.length > 0
+    ? sponsors.map(sponsorMarkup).join(", ")
+    : "None listed in the data FiscalLens receives. The official bill page lists its sponsors.";
+  const unconfirmed = isUnconfirmed(bill.status);
+  const status = unconfirmed
     ? `Not confirmed. LegiScan reported ${bill.status_raw && bill.status_raw !== "missing" ? `an unfamiliar status code (${escapeHtml(bill.status_raw)})` : "no status"}, so check the official bill page.`
     : escapeHtml(statusLabel(bill.status));
+  const statusNote = unconfirmed ? "" : statusExplainer(bill);
+  const { prefix } = measureInfo(bill.bill_id);
+  const typeName = MEASURE_NAMES[prefix] || "Measure";
   return `
     <section class="record" aria-labelledby="record-heading">
-      <h3 id="record-heading">Official record</h3>
+      <h3 id="record-heading" tabindex="-1">Official record</h3>
       <dl class="record-list">
         <div><dt>Official title</dt><dd class="modal-legal-title">${escapeHtml(bill.title)}</dd></div>
+        <div><dt>Type</dt><dd>${escapeHtml(typeName)} (${escapeHtml(prefix)}). <span class="record-explainer">${escapeHtml(measureExplainer(bill))}</span>
+          <a class="record-more" href="./guide.html#kinds">Kinds of measures</a></dd></div>
         <div><dt>Sponsors</dt><dd>${sponsorsList}</dd></div>
-        <div><dt>Status</dt><dd>${status}</dd></div>
-        <div><dt>Last action</dt><dd>${escapeHtml(formatDate(bill.last_action_date))}</dd></div>
+        <div><dt>Status</dt><dd>${status}${statusNote ? ` <span class="record-explainer">${escapeHtml(statusNote)}</span>
+          <a class="record-more" href="./guide.html#steps">How a bill moves</a>` : ""}</dd></div>
+        ${latestActionRow(bill)}
+        <div><dt>Sources</dt><dd><a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page on arkleg.state.ar.us${NEW_TAB_MARK}</a>.
+          Bill data from LegiScan. ${escapeHtml(billFreshnessText())}.</dd></div>
       </dl>
       <p class="state-alerts"><strong>Want an email when ${billRef(bill.displayId)} moves?</strong>
         The Arkansas Legislature's own site can send one. It's a separate site with its own free account, and FiscalLens never sees your email address.
         <a href="${STATE_TRACKING_URL}" target="_blank" rel="noopener noreferrer">Set up tracking for ${billRef(bill.displayId)} on arkleg.state.ar.us${NEW_TAB_MARK}</a></p>
+      <p class="state-alerts legislators"><strong>Want to tell your legislators what you think?</strong>
+        You have one state representative and one state senator, chosen by district. Find yours by home address with the
+        <a href="${HOUSE_FINDER_URL}" target="_blank" rel="noopener noreferrer">Arkansas House district map${NEW_TAB_MARK}</a> and the
+        <a href="${SENATE_FINDER_URL}" target="_blank" rel="noopener noreferrer">Arkansas Senate's senator search${NEW_TAB_MARK}</a>.
+        A ZIP code can cover more than one district, so a full address is more exact. Both are official legislature sites, and FiscalLens never sees what you enter there.</p>
       ${reportMarkup(bill)}
     </section>`;
 }
 
-function detailSection(title, text, note = "", modifier = "") {
-  return `<section class="detail-section${modifier ? ` detail-section--${modifier}` : ""}"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p>${
+/** A sponsor with more than one bill here becomes a button that lists them all. */
+function sponsorMarkup(name) {
+  const count = sponsorBillCounts.get(name) || 0;
+  if (count < 2) return escapeHtml(name);
+  return `<button type="button" class="link-button sponsor-link" data-sponsor="${escapeAttribute(name)}"
+    aria-label="${escapeAttribute(`${name}: show all ${count} bills in FiscalLens with this sponsor`)}">${escapeHtml(name)}<span class="sponsor-count"> (${count} bills)</span></button>`;
+}
+
+/** The latest action: its date and chamber, a plain-English line if one is known, and the official wording. */
+function latestActionRow(bill) {
+  const date = `<time datetime="${escapeAttribute(bill.last_action_date || "")}">${escapeHtml(formatDate(bill.last_action_date))}</time>`;
+  if (!bill.last_action) return `<div><dt>Last action</dt><dd>${date}</dd></div>`;
+  const chamber = bill.last_action_chamber === "House" || bill.last_action_chamber === "Senate" ? ` · ${bill.last_action_chamber}` : "";
+  const plain = describeAction(bill.last_action, bill.last_action_chamber);
+  const wording = plain
+    ? `${escapeHtml(plain)} <span class="official-wording">Official wording: “${escapeHtml(bill.last_action)}”</span>`
+    : `<span class="official-wording official-wording--only">“${escapeHtml(bill.last_action)}”</span>`;
+  // The space after <br> keeps the two lines apart in copied text; on screen it collapses.
+  return `<div><dt>Latest action</dt><dd>${date}${escapeHtml(chamber)}<br> ${wording}</dd></div>`;
+}
+
+function detailSection(title, text, note = "", modifier = "", headingId = "") {
+  return `<section class="detail-section${modifier ? ` detail-section--${modifier}` : ""}"><h3${headingId ? ` id="${headingId}" tabindex="-1"` : ""}>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p>${
     note ? `<p class="provenance">${escapeHtml(note)}</p>` : ""
   }</section>`;
 }
@@ -1218,7 +1825,14 @@ function shareUrlFor(bill) {
   return url.href;
 }
 
-function closeModal({ keepDeepLink = false } = {}) {
+/**
+ * Closes the bill view. `history`: "auto" goes Back if the bill has its own
+ * history entry (opened from the list), otherwise removes ?bill= in place;
+ * "replace" always removes it in place; "none" leaves the address alone (the
+ * browser already moved: Back or Forward). `restoreFocus: false` skips putting
+ * focus and scroll back on the list, for a caller that moves them itself.
+ */
+function closeModal({ keepDeepLink = false, history: historyMode = "auto", restoreFocus = true } = {}) {
   if (modal.open) {
     flushCalculatorUse();
     // Shrink back toward the card of the bill being closed, if it's on the page.
@@ -1232,16 +1846,22 @@ function closeModal({ keepDeepLink = false } = {}) {
   if (!keepDeepLink) pendingDeepLink = null;
   modal.removeAttribute("aria-busy");
   unlockPageScroll();
-  if (!keepDeepLink) {
-    const url = new URL(window.location);
-    url.searchParams.delete("bill");
-    window.history.replaceState({}, "", url);
+  if (!keepDeepLink && historyMode !== "none" && !historyBackPending) {
+    if (historyMode === "auto" && window.history.state?.fiscallensBill) {
+      historyBackPending = true;
+      window.history.back();
+    } else {
+      const url = new URL(window.location);
+      url.searchParams.delete("bill");
+      window.history.replaceState(null, "", url);
+    }
   }
 
   const savedScroll = scrollBeforeModal;
   const lastBillId = currentModalBillId;
   scrollBeforeModal = null;
   currentModalBillId = null;
+  if (!restoreFocus) return;
 
   // <dialog> restores focus to the opening card, which can scroll the page. Wait a
   // frame, focus the card of the bill the user last viewed (it may have changed via
@@ -1249,7 +1869,8 @@ function closeModal({ keepDeepLink = false } = {}) {
   requestAnimationFrame(() => {
     if (modal.open) return; // a bill was reopened within the same frame; don't steal its focus
     const card = grid.querySelector(`.bill-card[data-bill-id="${CSS.escape(lastBillId || "")}"]`);
-    card?.focus({ preventScroll: true });
+    if (card) card.focus({ preventScroll: true });
+    else if (!document.activeElement || document.activeElement === document.body) pageHeading.focus({ preventScroll: true });
     // Jump (don't smooth-scroll) back: html has `scroll-behavior: smooth`.
     const root = document.documentElement;
     root.style.scrollBehavior = "auto";
@@ -1284,6 +1905,32 @@ modalContent.addEventListener("click", (event) => {
 
   if (event.target.closest("[data-copy-link]")) {
     copyBillLink(event.target.closest("[data-copy-link]"), bill);
+    return;
+  }
+  if (event.target.closest("[data-save-bill]")) {
+    toggleSaved(bill);
+    return;
+  }
+  if (event.target.closest("[data-mark-seen]")) {
+    markSeen(bill);
+    modalContent.querySelector(".saved-change")?.remove();
+    announceSave(`Marked ${bill.displayId} as seen.`);
+    modalContent.querySelector("[data-save-bill]")?.focus({ preventScroll: true });
+    if (bills.length > 0) renderBills();
+    return;
+  }
+  if (event.target.closest("[data-print]")) {
+    window.print();
+    return;
+  }
+  const sponsor = event.target.closest("[data-sponsor]");
+  if (sponsor) {
+    showSponsorBills(sponsor.dataset.sponsor);
+    return;
+  }
+  const jump = event.target.closest("[data-jump-to]");
+  if (jump) {
+    jumpTo(jump.dataset.jumpTo);
     return;
   }
   const source = event.target.closest("a[data-source-kind]");
@@ -1363,6 +2010,323 @@ function flashButton(button, label) {
     if (button.isConnected) button.textContent = original;
   }, 2400);
 }
+
+/* ------------------------------------------------------------------ *
+ * Saved bills (roadmap I01)
+ *
+ * A private list on this device: localStorage, never sent anywhere, no account.
+ * Each entry keeps the bill's status and last action date from when it was
+ * saved (or last marked as seen), so a later visit can say what moved. Only
+ * the official status and dates count as movement, never a rewritten summary,
+ * and an old saved copy of the data can't mark anything as new. If the browser
+ * blocks storage, saving still works for the open tab, and the page says so.
+ * ------------------------------------------------------------------ */
+const SAVED_KEY = "fiscallens-saved-v1";
+const SAVED_SESSION = "2027R"; // a list belongs to one session: 2029's HB1004 is a different bill
+const SAVED_ID = /^[A-Z]{1,4}\d{1,5}$/;
+const STORAGE_BLOCKED_TEXT = "This browser is blocking storage for this site, so saved bills last only until this tab closes.";
+
+function loadSavedBills() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(SAVED_KEY);
+    savedStorage = "ok";
+  } catch {
+    savedStorage = "blocked";
+    return; // keep whatever this tab has saved
+  }
+  const next = new Map();
+  try {
+    const parsed = JSON.parse(raw || "null");
+    if (parsed?.session === SAVED_SESSION && parsed.bills && typeof parsed.bills === "object") {
+      Object.entries(parsed.bills).forEach(([id, info]) => {
+        if (!SAVED_ID.test(id) || !info || typeof info !== "object") return;
+        next.set(id, {
+          savedAt: Number(info.savedAt) || 0,
+          status: typeof info.status === "string" ? info.status : "",
+          lastActionDate: typeof info.lastActionDate === "string" ? info.lastActionDate : "",
+        });
+      });
+    }
+  } catch {
+    // Unreadable: start empty; the next save replaces it.
+  }
+  savedBills = next;
+}
+
+function persistSavedBills() {
+  try {
+    if (savedBills.size === 0) localStorage.removeItem(SAVED_KEY);
+    else localStorage.setItem(SAVED_KEY, JSON.stringify({ session: SAVED_SESSION, bills: Object.fromEntries(savedBills) }));
+    savedStorage = "ok";
+  } catch {
+    savedStorage = "blocked";
+  }
+}
+
+function savedSnapshotOf(bill) {
+  return { status: String(bill.status ?? ""), lastActionDate: String(bill.last_action_date ?? "") };
+}
+
+/** What moved since the bill was saved (or last marked as seen), or "" if nothing did. */
+function changeSinceSaved(bill) {
+  const saved = savedBills.get(bill.bill_id);
+  if (!saved) return "";
+  const now = savedSnapshotOf(bill);
+  if (saved.status && now.status && saved.status !== now.status) {
+    return `Status changed from ${statusLabel(saved.status)} to ${statusLabel(now.status)}.`;
+  }
+  // YYYY-MM-DD dates compare correctly as text.
+  if (saved.lastActionDate && now.lastActionDate > saved.lastActionDate) {
+    return `New action on ${formatDate(now.lastActionDate)}.`;
+  }
+  return "";
+}
+
+function markSeen(bill) {
+  const saved = savedBills.get(bill.bill_id);
+  if (!saved) return;
+  savedBills.set(bill.bill_id, { ...saved, ...savedSnapshotOf(bill) });
+  persistSavedBills();
+}
+
+function announceSave(message) {
+  const status = modalContent.querySelector("[data-save-status]");
+  if (status) status.textContent = message;
+}
+
+/** Save or remove the open bill, then bring the button, the warning, the list and the switch up to date. */
+function toggleSaved(bill) {
+  const wasSaved = savedBills.has(bill.bill_id);
+  if (wasSaved) savedBills.delete(bill.bill_id);
+  else savedBills.set(bill.bill_id, { savedAt: Date.now(), ...savedSnapshotOf(bill) });
+  persistSavedBills();
+  syncSaveButton();
+  if (wasSaved) modalContent.querySelector(".saved-change")?.remove();
+  announceSave(wasSaved
+    ? `${bill.displayId} removed from your saved bills.`
+    : `${bill.displayId} saved on this device.${savedStorage === "blocked" ? ` ${STORAGE_BLOCKED_TEXT}` : ""}`);
+  updateViewSwitch();
+  if (bills.length > 0) renderBills(); // the card behind gets, or loses, its Saved chip
+}
+
+/** The open bill's Save button and storage warning, after a change here or in another tab. */
+function syncSaveButton() {
+  const button = modalContent.querySelector("[data-save-bill]");
+  if (!button || !currentModalBillId) return;
+  const saved = savedBills.has(currentModalBillId);
+  button.dataset.saved = String(saved);
+  button.querySelector(".save-bill-label").textContent = saved ? "Remove from saved" : "Save bill";
+  const warning = modalContent.querySelector(".save-warning");
+  if (warning) warning.hidden = !(saved && savedStorage === "blocked");
+}
+
+/** "All bills | Saved n" appears once something is saved (or while the Saved view is on). */
+function updateViewSwitch() {
+  viewSwitch.hidden = savedBills.size === 0 && !savedOnly;
+  savedCountBadge.textContent = String(savedBills.size);
+  viewAllButton.setAttribute("aria-pressed", String(!savedOnly));
+  viewSavedButton.setAttribute("aria-pressed", String(savedOnly));
+}
+
+function renderSavedNote() {
+  const parts = [];
+  if (savedOnly) {
+    parts.push("Saved bills stay in this browser on this device. There's no account, and nothing is sent. A private window forgets them when it closes. To remove one, open it and choose Remove from saved, or "
+      + '<a href="./about.html#privacy">clear everything FiscalLens saved</a>.');
+  }
+  if (savedStorage === "blocked" && (savedOnly || savedBills.size > 0)) parts.push(`<strong>${escapeHtml(STORAGE_BLOCKED_TEXT)}</strong>`);
+  savedNote.hidden = parts.length === 0;
+  savedNote.innerHTML = parts.join(" ");
+}
+
+function setSavedView(on) {
+  if (savedOnly === on) return;
+  savedOnly = on;
+  updateViewSwitch();
+  renderBills();
+  if (viewSwitch.hidden) pageHeading.focus({ preventScroll: true }); // the button just pressed is gone
+}
+
+viewAllButton.addEventListener("click", () => setSavedView(false));
+viewSavedButton.addEventListener("click", () => setSavedView(true));
+
+// Saved in another tab: follow along, so two tabs never disagree.
+window.addEventListener("storage", (event) => {
+  if (event.key !== SAVED_KEY && event.key !== null) return;
+  loadSavedBills();
+  updateViewSwitch();
+  syncSaveButton();
+  if (bills.length > 0) renderBills();
+});
+
+/* A sponsor's other bills --------------------------------------------------- */
+function showSponsorBills(name) {
+  closeModal({ restoreFocus: false });
+  afterHistoryBack(() => {
+    activeCategory = "All";
+    [statusFilter, chamberFilter, typeFilter, calculatorFilter].forEach((select) => { select.value = "All"; });
+    savedOnly = false;
+    updateViewSwitch();
+    syncCategoryPills({ animate: false });
+    setQuery(`"${name}"`);
+    const root = document.documentElement;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(0, 0);
+    root.style.scrollBehavior = "";
+    pageHeading.focus({ preventScroll: true });
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * The list in the address (roadmap I03)
+ *
+ * Topic, status, chamber, type, tools, sort and "exact words" are mirrored into
+ * the address as they change (replaceState, no new history entries), so a
+ * reload or a bookmark keeps the list. Search text is never written there on
+ * its own: it goes into a link only when the reader asks for one ("Copy link
+ * to this list"). Saved bills and calculator numbers are never in any link.
+ * Unknown or misspelled values are ignored rather than guessed.
+ * ------------------------------------------------------------------ */
+const TOPIC_SLUGS = {
+  "Taxes & Economy": "taxes-economy",
+  Education: "education",
+  Healthcare: "healthcare",
+  "Tech & Energy": "tech-energy",
+  "Business & Law": "business-law",
+};
+const LIST_PARAM_KEYS = ["topic", "status", "chamber", "type", "tools", "sort", "exact", "q"];
+const MAX_QUERY_LENGTH = 200;
+
+/** The list's settings as [key, value] pairs, in a fixed order, leaving out defaults. */
+function listParamEntries({ includeSearch = false } = {}) {
+  const entries = [];
+  if (TOPIC_SLUGS[activeCategory]) entries.push(["topic", TOPIC_SLUGS[activeCategory]]);
+  if (statusFilter.value !== "All") entries.push(["status", statusFilter.value.toLowerCase()]);
+  if (chamberFilter.value !== "All") entries.push(["chamber", chamberFilter.value]);
+  if (typeFilter.value !== "All") entries.push(["type", typeFilter.value]);
+  if (calculatorFilter.value !== "All") entries.push(["tools", "calculator"]);
+  if (sortFilter.value === "bill") entries.push(["sort", "bill"]);
+  if (exactOnly) entries.push(["exact", "1"]);
+  const query = searchInput.value.trim().slice(0, MAX_QUERY_LENGTH);
+  if (includeSearch && query) entries.push(["q", query]);
+  return entries;
+}
+
+function listStateKey() {
+  return JSON.stringify([activeCategory, statusFilter.value, chamberFilter.value, typeFilter.value,
+    calculatorFilter.value, sortFilter.value, exactOnly, searchInput.value]);
+}
+
+/**
+ * Applies list settings from an address. Returns whether anything changed.
+ * `includeSearch` (a first visit only) also fills the search box from ?q=.
+ */
+function applyListParams(params, { includeSearch = false } = {}) {
+  const before = listStateKey();
+  const value = (key) => String(params.get(key) ?? "").trim().toLowerCase();
+  activeCategory = Object.keys(TOPIC_SLUGS).find((name) => TOPIC_SLUGS[name] === value("topic")) || "All";
+  const status = value("status");
+  const option = status ? [...statusFilter.options].find((item) => item.value !== "All" && item.value.toLowerCase() === status) : null;
+  statusFilter.value = option ? option.value : "All";
+  // Before the list arrives there are no status options yet: buildFilters() applies it then.
+  pendingStatusParam = status && !option && bills.length === 0 ? status : null;
+  chamberFilter.value = ["house", "senate"].includes(value("chamber")) ? value("chamber") : "All";
+  typeFilter.value = ["bills", "resolutions"].includes(value("type")) ? value("type") : "All";
+  calculatorFilter.value = value("tools") === "calculator" ? "Calculator" : "All";
+  sortFilter.value = value("sort") === "bill" ? "bill" : "newest";
+  exactOnly = value("exact") === "1";
+  if (includeSearch) {
+    const query = String(params.get("q") ?? "").slice(0, MAX_QUERY_LENGTH);
+    searchInput.value = query;
+    clearSearch.classList.toggle("visible", query.length > 0);
+  }
+  syncCategoryPills({ animate: false });
+  return listStateKey() !== before;
+}
+
+/** Mirrors the list's settings into the address bar, keeping ?bill= and anything else there. */
+function syncListUrl() {
+  const current = new URLSearchParams(window.location.search);
+  const wanted = listParamEntries();
+  const now = LIST_PARAM_KEYS.filter((key) => current.has(key)).map((key) => [key, current.get(key)]);
+  if (JSON.stringify(now) === JSON.stringify(wanted)) return;
+  const url = new URL(window.location.href);
+  LIST_PARAM_KEYS.forEach((key) => url.searchParams.delete(key));
+  wanted.forEach(([key, val]) => url.searchParams.set(key, val));
+  window.history.replaceState(window.history.state, "", url);
+}
+
+/** A link to this list as it is, search included. Never saved bills, a bill or calculator values. */
+function listShareUrl() {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  listParamEntries({ includeSearch: true }).forEach(([key, val]) => url.searchParams.set(key, val));
+  return url.href;
+}
+
+copyListLinkButton.addEventListener("click", async () => {
+  const copied = await copyText(listShareUrl());
+  flashButton(copyListLinkButton, copied ? "Link copied" : "Couldn't copy");
+  listStatus.textContent = copied
+    ? `Link to this list copied.${savedOnly ? " Saved bills stay on this device, so the link shows every bill that fits the search and filters." : ""}`
+    : "Couldn't copy the link. The address bar has the same filters, but not the search.";
+});
+
+/* ------------------------------------------------------------------ *
+ * Download the list as a spreadsheet file (CSV)
+ *
+ * The bills shown, in the order shown, with the official links and when the
+ * data was checked. Every cell is quoted, and a cell that starts like a
+ * formula (= + - @, tab or return) gets a leading apostrophe, so a spreadsheet
+ * shows it as text instead of running it. No searches, saved bills or
+ * calculator values go in.
+ * ------------------------------------------------------------------ */
+const CSV_SESSION = "2027 Regular Session, 96th General Assembly";
+const CSV_HEADER = ["Session", "Bill", "Official title", "Plain-English headline (written by AI)", "Status",
+  "Latest action", "Latest action chamber", "Latest action date", "Topic", "Sponsors",
+  "Official bill page", "FiscalLens page", "Data checked (UTC)"];
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function billsCsv(list) {
+  const checked = dataMeta?.last_checked || "";
+  const rows = list.map((bill) => [
+    CSV_SESSION, bill.displayId, bill.title, bill.headline, statusLabel(bill.status),
+    bill.last_action || "", bill.last_action_chamber || "", bill.last_action_date || "",
+    categoryLabel(bill.category), Array.isArray(bill.sponsors) ? bill.sponsors.join("; ") : "",
+    safeOfficialUrl(bill), shareUrlFor(bill), checked,
+  ]);
+  // A byte-order mark first, so spreadsheet apps read the file as UTF-8.
+  return `\uFEFF${[CSV_HEADER, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
+/** "fiscallens-ar-bills-2026-12-17.csv": the Arkansas date the data was checked (or today). */
+function csvFileName() {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(checkedAt() || new Date());
+  return `fiscallens-ar-bills-${day}.csv`;
+}
+
+downloadCsvButton.addEventListener("click", () => {
+  if (visibleBills.length === 0) return;
+  const href = URL.createObjectURL(new Blob([billsCsv(visibleBills)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = csvFileName();
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
+  const count = visibleBills.length;
+  listStatus.textContent = `Downloaded ${count} ${count === 1 ? "bill" : "bills"} as a spreadsheet file (CSV).`;
+});
 
 /* Problem reports -----------------------------------------------------------
  * A public GitHub issue, previewed in full before anything is sent. It carries
@@ -1473,9 +2437,9 @@ searchInput.addEventListener("keydown", (event) => {
     searchExpander.collapse();
   }
 });
-statusFilter.addEventListener("change", () => renderBills());
-sortFilter.addEventListener("change", () => renderBills());
-calculatorFilter.addEventListener("change", () => renderBills());
+[statusFilter, sortFilter, calculatorFilter, chamberFilter, typeFilter].forEach((select) => {
+  select.addEventListener("change", () => renderBills());
+});
 // Keep focus in the field while pressing Clear, so it doesn't collapse mid-click.
 clearSearch.addEventListener("mousedown", (event) => event.preventDefault());
 clearSearch.addEventListener("click", () => {
@@ -1499,6 +2463,18 @@ document.addEventListener("keydown", (event) => {
     if (modal.open) closeModal();
     else if (isFilterDrawerOpen()) setFilterDrawer(false);
     else if (isNewsletterOpen()) setNewsletterOpen(false, { returnFocus: true });
+  }
+  // Left and right arrows page through bills, unless focus is somewhere arrows already
+  // mean something (a text field, a slider, a menu, the report's choices).
+  if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && modal.open && currentModalBillId
+    && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+    && !event.target.closest?.("input, textarea, select, summary, [contenteditable], .report-form")) {
+    const button = modalContent.querySelector(event.key === "ArrowLeft" ? "#previous-bill" : "#next-bill");
+    if (!button || button.disabled) return;
+    event.preventDefault();
+    button.click();
+    // Start reading the new bill from its title, rather than from the button at the bottom.
+    modalContent.querySelector("#modal-title")?.focus({ preventScroll: true });
   }
 });
 
@@ -1682,9 +2658,18 @@ function minimumWageImpact(wage, hours, newMinimum) {
  */
 const EMPTY_RESULT = "—";
 
+/**
+ * A comma used as the decimal point ("12,50", as typed in much of the world). Read
+ * as a thousands separator it would silently become $1,250, so it's refused with
+ * a message instead (roadmap E03). "1,250" (three digits after the comma) is fine.
+ */
+const DECIMAL_COMMA = /^\$?\d+,\d{1,2}$/;
+
 /** Parses user-typed money/number text ("$75,000.50", " 40 "). Returns null if incomplete. */
 function parseAmount(raw) {
-  const cleaned = String(raw ?? "").replace(/[$,\s]/g, "");
+  const compact = String(raw ?? "").replace(/\s/g, "");
+  if (DECIMAL_COMMA.test(compact)) return null;
+  const cleaned = compact.replace(/[$,]/g, "");
   if (cleaned === "" || cleaned === "." || !/^\d*\.?\d*$/.test(cleaned)) return null;
   const value = Number(cleaned);
   return Number.isFinite(value) ? value : null;
@@ -1692,11 +2677,23 @@ function parseAmount(raw) {
 
 /**
  * True for text that can never become a valid amount by typing more ("12.5o", "1.2.3",
- * "-5"). Blank text and a lone "." are only unfinished, so they are not flagged.
+ * "-5", "12,50"). Blank text and a lone "." are only unfinished, so they are not flagged.
  */
 function isInvalidAmount(raw) {
-  const cleaned = String(raw ?? "").replace(/[$,\s]/g, "");
+  const compact = String(raw ?? "").replace(/\s/g, "");
+  if (DECIMAL_COMMA.test(compact)) return true;
+  const cleaned = compact.replace(/[$,]/g, "");
   return cleaned !== "" && cleaned !== "." && parseAmount(raw) === null;
+}
+
+function isDecimalComma(raw) {
+  return DECIMAL_COMMA.test(String(raw ?? "").replace(/\s/g, ""));
+}
+
+/** Rounds to cents (or hundredths of an hour). The formula and the tidied field both use this. */
+function roundTo(value, places = 2) {
+  const factor = 10 ** places;
+  return Math.round(value * factor) / factor;
 }
 
 function clamp(value, min, max) {
@@ -1799,15 +2796,21 @@ function renderMinWageCalculator(bill, mountElement) {
     const error = mountElement.querySelector(`#${input.id}-error`);
     input.setAttribute("aria-invalid", String(invalid));
     error.hidden = !invalid;
-    error.textContent = invalid ? message : "";
+    error.textContent = invalid
+      ? (isDecimalComma(input.value) ? "Use a period for the decimal point, like 12.50." : message)
+      : "";
     return invalid;
   };
 
   const update = () => {
     const wageInvalid = checkField(wageText, "Enter the wage as a number, like 12.50.");
     const hoursInvalid = checkField(hoursText, "Enter the hours as a number, like 40.");
-    const wage = parseAmount(wageText.value);
-    const hours = parseAmount(hoursText.value);
+    const typedWage = parseAmount(wageText.value);
+    const typedHours = parseAmount(hoursText.value);
+    // The estimate uses cents and hundredths of an hour, the same values the fields
+    // show once tidied, so what's on screen always matches what was calculated.
+    const wage = typedWage === null ? null : roundTo(typedWage);
+    const hours = typedHours === null ? null : roundTo(typedHours);
 
     if (wage === null || hours === null) {
       ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].forEach((id) => out(id, EMPTY_RESULT));
@@ -1827,6 +2830,8 @@ function renderMinWageCalculator(bill, mountElement) {
     // Explain results that could otherwise look like a broken calculator or a
     // promise the bill doesn't make.
     const messages = [];
+    if (wage !== typedWage) messages.push(`Rounded to ${money(wage)} an hour for this estimate.`);
+    if (hours !== typedHours) messages.push(`Rounded to ${hours} hours for this estimate.`);
     if (wage >= FLOOR) {
       // A $0 result is correct for anyone already at or above the new minimum.
       messages.push(`At ${money(wage)}/hr you already earn at least ${money(FLOOR)}, so this bill would not change your base pay.`);
@@ -1854,17 +2859,19 @@ function renderMinWageCalculator(bill, mountElement) {
       update();
       noteCalculatorUse(bill, key);
     });
-    // Tidy formatting only once the user is done, and only for valid values.
+    // Tidy formatting only once the user is done, and only for valid values, then
+    // recalculate from exactly what the field now shows.
     textInput.addEventListener("blur", () => {
       const value = parseAmount(textInput.value);
       if (value === null) return; // leave empty/incomplete text alone
-      textInput.value = formatOnBlur(value);
+      textInput.value = formatOnBlur(roundTo(value));
       state[key] = textInput.value;
+      update();
     });
   };
 
-  bindPair(wageText, wageRange, "wage", (value) => value.toFixed(2));
-  bindPair(hoursText, hoursRange, "hours", (value) => String(Math.round(value * 100) / 100));
+  bindPair(wageText, wageRange, "wage", (value) => roundTo(value).toFixed(2));
+  bindPair(hoursText, hoursRange, "hours", (value) => String(roundTo(value)));
 
   mountElement.querySelector(".calc-reset").addEventListener("click", () => {
     Object.assign(state, defaults);
@@ -1908,6 +2915,11 @@ function missingBillReportUrl(billId) {
  * Start
  * ------------------------------------------------------------------ */
 (function start() {
+  loadSavedBills();
+  updateViewSwitch();
+  // A shared or bookmarked list: filters, sort and (only from a link) the search.
+  applyListParams(new URLSearchParams(window.location.search), { includeSearch: true });
+  renderSessionBanner();
   const requested = requestedBillParam();
   if (requested) {
     pendingDeepLink = requested;

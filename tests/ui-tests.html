@@ -50,6 +50,7 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
 const frame = document.getElementById("site");
 const SNAPSHOT_KEY = "fiscallens-snapshot-v1";
 const THEME_KEY = "fiscalscan-theme";
+const SAVED_KEY = "fiscallens-saved-v1";
 
 /** Loads a page into the frame and prepares it for testing. */
 function loadSite(src) {
@@ -117,6 +118,7 @@ async function run() {
   // The test page and the site share an origin, so this clears what earlier runs saved.
   localStorage.removeItem(SNAPSHOT_KEY);
   localStorage.removeItem(THEME_KEY);
+  localStorage.removeItem(SAVED_KEY);
 
   let w;
   let d;
@@ -134,7 +136,7 @@ async function run() {
     /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{\s*--motion-fast: 0ms;\s*--motion-base: 0ms;\s*--motion-dialog: 0ms;\s*--motion-exit: 0ms;/.test(css));
   ok("the footer links to the About and privacy page", /<a href="\.\/about\.html">About and privacy<\/a>/.test(indexHtml));
   ok("the privacy notice names every storage key and outside host the page uses",
-    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
+    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
       .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
 
   w = await loadSite("../index.html");
@@ -711,6 +713,7 @@ async function run() {
       }
       if (bill.bill_id === "HB1006") return { ...bill, stale_since: "2027-01-06T12:00:00Z" };
       if (bill.bill_id === "HB1007") { const copy = { ...bill }; delete copy.fiscal_note; return copy; }
+      if (bill.bill_id === "HB1010") return { ...bill, fiscal_note: "No fiscal note filed" };
       if (bill.bill_id === "HB1009") return { ...bill, summary_status: "pending" };
       return bill;
     });
@@ -741,6 +744,8 @@ async function run() {
     ok("its bill view says the summary is pending, makes up no arguments, and keeps the official link",
       /Summary pending\./.test(view.textContent) && !view.querySelector(".support-critics")
       && view.querySelector(".source-link").href.startsWith("https://arkleg.state.ar.us/"));
+    ok("its 'Jump to' list leaves out the arguments it doesn't have",
+      [...view.querySelectorAll(".bill-contents [data-jump-to]")].map((button) => button.dataset.jumpTo).join() === "summary-heading,record-heading");
     await closeOdd();
     view = await openOdd("HB1004");
     ok("the official record explains an unconfirmed status and shows the raw code",
@@ -755,8 +760,12 @@ async function run() {
       /changed after its summary was written/.test(view.querySelector(".record-notice")?.textContent || ""));
     await closeOdd();
     view = await openOdd("HB1007");
+    const noFieldText = view.querySelector(".so-what").textContent;
+    await closeOdd();
+    view = await openOdd("HB1010");
     ok("no fiscal_note at all reads 'Not checked yet', like the old 'No fiscal note filed' does",
-      /Not checked yet/.test(view.querySelector(".so-what").textContent) && byId.HB1014.fiscal_note === "No fiscal note filed");
+      /Not checked yet/.test(noFieldText) && /Not checked yet/.test(view.querySelector(".so-what").textContent)
+      && !/No fiscal note filed/.test(view.textContent));
     await closeOdd();
     w.fetch = realFetch;
     w.loadBills();
@@ -972,6 +981,543 @@ async function run() {
     await wait(80);
   }
 
+  /* ===== This round: chamber and type, aliases, scanning a bill, saved bills, links, history ===== */
+  const change = (select, value) => { select.value = value; select.dispatchEvent(new w.Event("change")); };
+  const currentBill = () => new URL(w.location).searchParams.get("bill");
+  const openCard = async (id) => {
+    $(`.bill-card[data-bill-id="${id}"]`).click();
+    await until(() => $("#bill-modal").open && currentBill() === id);
+    return $("#modal-content");
+  };
+  const closeBill = async () => { $("#modal-close").click(); await wait(60); };
+  /** The text of one row of a bill's official record ("Type", "Status", "Sponsors"...). */
+  const recordRow = (view, term) => spaces([...view.querySelectorAll(".record-list > div")]
+    .find((row) => row.querySelector("dt")?.textContent === term)?.querySelector("dd")?.textContent);
+  const jumpStops = (view) => [...view.querySelectorAll(".bill-contents [data-jump-to]")].map((button) => button.dataset.jumpTo).join();
+  const withSpace = (id) => id.replace(/^([A-Z]+)(\d+)$/, "$1 $2");
+
+  /* --- Chamber and type are separate filters (F04) ------------------------------ */
+  {
+    const chamber = $("#chamber-filter");
+    const kind = $("#type-filter");
+    const houseIds = data.filter((bill) => bill.bill_id.startsWith("H")).map((bill) => bill.bill_id);
+    change(chamber, "house");
+    let shown = cardsShown(d);
+    ok("the House filter includes HJR1001 (a House joint resolution) and every other House measure, and nothing from the Senate",
+      shown.includes("HJR1001") && shown.length === houseIds.length && shown.every((id) => id.startsWith("H")), shown.join(","));
+    change(kind, "bills");
+    shown = cardsShown(d);
+    ok("'Bills only' leaves HJR1001 out", !shown.includes("HJR1001") && shown.length > 0 && shown.every((id) => id.startsWith("HB")), shown.join(","));
+    ok("chamber and type count as two active filters, and both are kept in the address",
+      $("#filter-count").textContent === "2" && /[?&]chamber=house&type=bills(?:&|$)/.test(w.location.search), w.location.search);
+    change(chamber, "All");
+    change(kind, "resolutions");
+    ok("'Resolutions only' shows just the resolutions", JSON.stringify(cardsShown(d)) === '["HJR1001"]', cardsShown(d).join(","));
+    change(chamber, "senate");
+    ok("no Senate resolutions yet: the page says the filters hide everything and offers to loosen each",
+      cardsShown(d).length === 0 && !$("#empty-state").hidden
+      && [...d.querySelectorAll("#empty-state [data-loosen]")].map((button) => button.dataset.loosen).join() === "chamber,type,all");
+    $("#filter-toggle").click();
+    await wait(60);
+    $("#filter-reset").click();
+    ok("on a phone, Reset in the Filters drawer brings every bill back",
+      w.innerWidth < 600 && cardsShown(d).length === data.length && chamber.value === "All" && kind.value === "All" && $("#filter-count").hidden);
+    $("#filter-scrim").click();
+    await wait(40);
+  }
+
+  /* --- Search in everyday words: reviewed aliases, labelled, with a way out (F02) --- */
+  {
+    const searchBox = $("#search");
+    const note = $("#search-note");
+    type(w, searchBox, "ARHOME");
+    const card = $('.bill-card[data-bill-id="SB9"]');
+    ok("searching ARHOME finds SB9, which only uses the program's full name", JSON.stringify(cardsShown(d)) === '["SB9"]', cardsShown(d).join(","));
+    ok("the match is labelled on the card, for screen readers, and above the list",
+      /Says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”/.test(card?.querySelector(".alias-note")?.textContent || "")
+      && /Found because it says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”/.test(card.getAttribute("aria-label"))
+      && !note.hidden && /^Also showing 1 bill that says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”\. Show exact words only$/.test(spaces(note.textContent)),
+      spaces(note.textContent));
+    note.querySelector('[data-exact="on"]').click();
+    ok("'Show exact words only' drops the alias match, keeps that choice in the address, and offers other names again",
+      cardsShown(d).length === 0 && !$("#empty-state").hidden && new URL(w.location).searchParams.get("exact") === "1"
+      && /^Showing exact words only\. Also find other names for “ARHOME”$/.test(spaces(note.textContent)) && d.activeElement?.dataset.exact === "off",
+      spaces(note.textContent));
+    note.querySelector('[data-exact="off"]').click();
+    ok("turning other names back on brings SB9 back", JSON.stringify(cardsShown(d)) === '["SB9"]' && !new URL(w.location).searchParams.has("exact"));
+    type(w, searchBox, "Arkansas Health and Opportunity for Me");
+    ok("the program's full name finds SB9 directly, with no alias label",
+      cardsShown(d).includes("SB9") && !$('.bill-card[data-bill-id="SB9"] .alias-note'), cardsShown(d).join(","));
+    type(w, searchBox, "opportunity arkansas health");
+    ok("words can come in any order", cardsShown(d).includes("SB9"));
+    type(w, searchBox, "“opportunity health”");
+    ok("words in quotes have to appear together, in that order", !cardsShown(d).includes("SB9"));
+    type(w, searchBox, "");
+  }
+
+  /* --- Long bills: jump to a part and back to the title (J02); arrow keys ---------- */
+  {
+    let view = await openCard("HB1008");
+    const jumps = [...view.querySelectorAll(".bill-contents [data-jump-to]")];
+    ok("a 'Jump to' list under the title names this bill's parts: Summary, Arguments, Calculator, Status and sources",
+      jumps.map((button) => button.textContent).join("|") === "Summary|Arguments|Calculator|Status and sources",
+      jumps.map((button) => button.textContent).join("|"));
+    const landed = jumps.map((button) => { button.click(); return d.activeElement?.id; });
+    ok("each moves keyboard focus to its part; the last is the official record, where the sources are",
+      landed.join() === "summary-heading,arguments-heading,calculator-heading,record-heading"
+      && !!d.activeElement?.closest(".record")?.querySelector('a[data-source-kind="bill_page"]'), landed.join());
+    view.querySelector('.back-to-top [data-jump-to="top"]').click();
+    ok("'Back to the top' returns focus to the bill's title", d.activeElement === view.querySelector("#modal-title"));
+    ok("the jump buttons are big enough to tap", jumps.every((button) => boxOf(button).height >= 24),
+      jumps.map((button) => Math.round(boxOf(button).height)).join());
+    await closeBill();
+    view = await openCard("HB1014");
+    ok("a bill without a calculator has no Calculator stop", jumpStops(view) === "summary-heading,arguments-heading,record-heading", jumpStops(view));
+    await closeBill();
+
+    const order = cardsShown(d);
+    view = await openCard(order[1]);
+    const press = (target, key) => target.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press(view.querySelector("#modal-title"), "ArrowRight");
+    ok("→ shows the next bill in the list, read from its title", currentBill() === order[2] && d.activeElement === $("#modal-title"),
+      `${currentBill()} vs ${order[2]}`);
+    press($("#modal-title"), "ArrowLeft");
+    press($("#modal-title"), "ArrowLeft");
+    ok("← goes back the same way", currentBill() === order[0], currentBill());
+    await closeBill();
+    view = await openCard("HB1008");
+    press(view.querySelector("#current-wage"), "ArrowRight");
+    ok("arrow keys typed in a text field (the calculator) stay in the field", currentBill() === "HB1008");
+    await closeBill();
+  }
+
+  /* --- A sponsor's other bills ------------------------------------------------------ */
+  {
+    const vaught = data.filter((bill) => (bill.sponsors || []).includes("Deann Vaught")).map((bill) => bill.bill_id).sort();
+    const view = await openCard(vaught[0]);
+    const sponsor = view.querySelector('.sponsor-link[data-sponsor="Deann Vaught"]');
+    ok("a sponsor with several bills here is a button that says how many",
+      vaught.length >= 2 && !!sponsor && spaces(sponsor.textContent) === `Deann Vaught (${vaught.length} bills)`
+      && sponsor.getAttribute("aria-label") === `Deann Vaught: show all ${vaught.length} bills in FiscalLens with this sponsor`);
+    sponsor.click();
+    await until(() => !$("#bill-modal").open && $("#search").value === '"Deann Vaught"');
+    await wait(40);
+    ok("it closes the bill and lists exactly that sponsor's bills, from the top of the page",
+      JSON.stringify(cardsShown(d).sort()) === JSON.stringify(vaught) && d.activeElement === $(".ledger-heading h1") && w.scrollY < 2
+      && !currentBill() && !new URL(w.location).searchParams.has("q"), `${cardsShown(d).join(",")} / ${d.activeElement?.tagName}`);
+    type(w, $("#search"), "");
+    const lone = await openCard("SB12");
+    ok("a bill with no sponsors in the data says so and points to the official page",
+      /None listed in the data FiscalLens receives\. The official bill page lists its sponsors\./.test(recordRow(lone, "Sponsors")), recordRow(lone, "Sponsors"));
+    await closeBill();
+  }
+
+  /* --- Wage input is never silently inflated (E03) ------------------------------------ */
+  {
+    ok("parse: '12,50' (a decimal comma) is refused rather than read as 1,250, and '1,250' still means 1250",
+      w.parseAmount("12,50") === null && w.isInvalidAmount("12,50") === true && w.parseAmount("1,250") === 1250 && w.isInvalidAmount("1,250") === false);
+    const view = await openCard("HB1008");
+    const wage = view.querySelector("#current-wage");
+    const out = (id) => view.querySelector(`#${id}`).textContent;
+    const error = view.querySelector("#current-wage-error");
+    const note = view.querySelector("#wage-note");
+    type(w, view.querySelector("#hours-worked"), "40");
+    type(w, wage, "12,50");
+    ok("'12,50' is marked, asks for a period, and shows no figure",
+      wage.getAttribute("aria-invalid") === "true" && !error.hidden && error.textContent === "Use a period for the decimal point, like 12.50."
+      && out("weekly-change") === "—" && out("annual-change") === "—", `${error.textContent} / ${out("weekly-change")}`);
+    wage.dispatchEvent(new w.FocusEvent("blur"));
+    ok("...and leaving the field doesn't turn it into 1250", wage.value === "12,50" && out("weekly-change") === "—", wage.value);
+    type(w, wage, "12.349");
+    ok("'12.349' is estimated at $12.35 an hour, and the page says it rounded",
+      out("weekly-change") === "$106.00" && out("annual-change") === "$5,512.00" && /Rounded to \$12\.35 an hour for this estimate\./.test(note.textContent),
+      `${out("weekly-change")} / ${note.textContent}`);
+    wage.dispatchEvent(new w.FocusEvent("blur"));
+    ok("leaving the field shows 12.35, and the figures still match it exactly",
+      wage.value === "12.35" && out("weekly-change") === "$106.00" && out("annual-change") === "$5,512.00" && !/Rounded/.test(note.textContent),
+      `${wage.value} / ${out("weekly-change")} / ${note.textContent}`);
+    view.querySelector(".calc-reset").click();
+    await closeBill();
+  }
+
+  /* --- Resolutions get their own path (C06); the record links the guide (B06) --------- */
+  {
+    let view = await openCard("HJR1001");
+    const typeRow = recordRow(view, "Type");
+    const statusRow = recordRow(view, "Status");
+    ok("HJR1001 is a proposed constitutional amendment that goes to voters, not to the governor",
+      /^House joint resolution \(HJR\)\. A proposed amendment to the Arkansas Constitution\. It doesn't go to the governor: .*it goes to Arkansas voters at the next general election\./.test(typeRow), typeRow);
+    ok("...with no bill-signing language in its type or status",
+      !/\bsign|become law|into law|then go to the governor/i.test(`${typeRow} ${statusRow}`) && /^Introduced Filed and numbered\. It hasn't been adopted\./.test(statusRow), statusRow);
+    ok("its type and status link to the guide's explanations",
+      !!view.querySelector('.record a[href="./guide.html#kinds"]') && !!view.querySelector('.record a[href="./guide.html#steps"]'));
+    await closeBill();
+    view = await openCard("HB1008");
+    ok("an ordinary bill says what has to happen for it to become law, never that it will",
+      /^House bill \(HB\)\. A proposed law\. To become law it must pass the House and the Senate in the same form, then go to the governor\./.test(recordRow(view, "Type"))
+      && /^Introduced Filed and numbered\. It hasn't passed either chamber\./.test(recordRow(view, "Status")), recordRow(view, "Type"));
+    await closeBill();
+  }
+
+  /* --- Latest action in words (C01), other resolutions (C06), the CSV download -------- */
+  {
+    const referral = "Read the first time, rules suspended, read the second time and referred to the Committee on REVENUE & TAXATION- HOUSE";
+    const unfamiliar = "Placed on the calendar for the purpose of amendment";
+    const formulaTitle = '=HYPERLINK("http://example.invalid","click")';
+    const fixture = [
+      ...data.map((bill) => {
+        if (bill.bill_id === "HB1011") return { ...bill, last_action: "Filed", last_action_chamber: "House", last_action_date: "2026-12-17" };
+        if (bill.bill_id === "HB1012") return { ...bill, last_action: referral, last_action_chamber: "House", last_action_date: "2026-12-17" };
+        if (bill.bill_id === "HB1013") return { ...bill, last_action: unfamiliar, last_action_date: "2026-12-17" };
+        if (bill.bill_id === "HB1014") return { ...bill, title: formulaTitle };
+        return bill;
+      }),
+      { ...byId.HB1015, bill_id: "HJR1002", title: "A Joint Resolution To Encourage The Study Of Rural Broadband Access.", official_url: "" },
+      { ...byId.HB1015, bill_id: "SCR1001", title: "A Concurrent Resolution Recognizing Arkansas Teachers.", official_url: "" },
+    ];
+    const nativeFetch = w.fetch;
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, fixture)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    await until(() => cardsShown(d).includes("SCR1001"));
+    const actionOf = (id) => $(`.bill-card[data-bill-id="${id}"] .card-action`)?.textContent;
+    ok("a filing and a referral on the same day read differently on their cards",
+      actionOf("HB1011") === "House: Filed." && actionOf("HB1012") === "House: Sent to a committee: Revenue & Taxation.",
+      `${actionOf("HB1011")} | ${actionOf("HB1012")}`);
+    ok("an unfamiliar action keeps its official wording, and a bill with no recorded action shows no line",
+      actionOf("HB1013") === unfamiliar && !$('.bill-card[data-bill-id="HB1015"] .card-action'), actionOf("HB1013"));
+    ok("screen readers hear the latest action too", /Latest action: House: Filed\./.test($('.bill-card[data-bill-id="HB1011"]').getAttribute("aria-label")));
+    let view = await openCard("HB1012");
+    ok("the bill view gives the date and chamber, the plain line, and the official wording",
+      recordRow(view, "Latest action") === `Dec 17, 2026 · House Sent to a committee: Revenue & Taxation. Official wording: “${referral}”`, recordRow(view, "Latest action"));
+    await closeBill();
+    view = await openCard("HB1013");
+    ok("an action with no plain line shows only its official wording", recordRow(view, "Latest action") === `Dec 17, 2026 “${unfamiliar}”`, recordRow(view, "Latest action"));
+    await closeBill();
+    const say = w.describeAction;
+    ok("plain lines only for actions recognized with certainty",
+      say("Notification that HB1001 is now Act 123") === "Became Act 123."
+      && say("Read the third time and passed and ordered transmitted to the Senate.", "House") === "Passed the House."
+      && say("Received from the Senate.") === "Arrived from the Senate."
+      && say("Returned by the Committee, with the recommendation that it Do Pass as amended") === "A committee recommended it pass, with changes."
+      && say("Returned by the Committee with the recommendation that it do not pass") === "A committee recommended that it not pass."
+      && say("Correctly enrolled and ordered transmitted to the Governor's Office.") === "Sent to the governor."
+      && say("Re-referred to PUBLIC HEALTH, WELFARE AND LABOR COMMITTEE - SENATE", "Senate") === "Sent to another committee: Public Health, Welfare and Labor Committee."
+      && say("Referred to JUDICIARY - SENATE", "House") === "Sent to a committee: Judiciary (Senate).");
+    ok("near misses are left in their own words: a committee withdrawal or an amendment withdrawn isn't the sponsor withdrawing the bill",
+      say("Withdrawn from committee and placed on the calendar") === "" && say("Amendment No. 1 withdrawn by author") === ""
+      && say("Withdrawn by author") === "Withdrawn by its sponsor.");
+
+    view = await openCard("HJR1002");
+    ok("a joint resolution that isn't a constitutional amendment gets no ballot or voter wording",
+      /^House joint resolution \(HJR\)\. A joint resolution: a measure voted on by both chambers\./.test(recordRow(view, "Type"))
+      && !/ballot|voter|election|constitution/i.test(`${recordRow(view, "Type")} ${recordRow(view, "Status")}`), recordRow(view, "Type"));
+    await closeBill();
+    view = await openCard("SCR1001");
+    ok("a concurrent resolution says it doesn't create a law, and is adopted rather than signed",
+      /^Senate concurrent resolution \(SCR\)\. A concurrent resolution: a statement or decision of both chambers\. It doesn't create a law\./.test(recordRow(view, "Type"))
+      && /It hasn't been adopted\./.test(recordRow(view, "Status")) && !/ballot|voter|\bsign/i.test(recordRow(view, "Type")), recordRow(view, "Type"));
+    await closeBill();
+    change($("#chamber-filter"), "senate");
+    change($("#type-filter"), "resolutions");
+    ok("Senate + Resolutions only finds it", JSON.stringify(cardsShown(d)) === '["SCR1001"]', cardsShown(d).join(","));
+    change($("#chamber-filter"), "All");
+    change($("#type-filter"), "All");
+
+    // The spreadsheet download: captured before the browser saves anything.
+    let blob = null;
+    let fileName = "";
+    const createUrl = w.URL.createObjectURL;
+    const revokeUrl = w.URL.revokeObjectURL;
+    w.URL.createObjectURL = (value) => { blob = value; return "blob:fiscallens-test"; };
+    w.URL.revokeObjectURL = () => {};
+    const stopDownload = (event) => {
+      const link = event.target.closest?.("a[download]");
+      if (link) { fileName = link.download; event.preventDefault(); }
+    };
+    w.addEventListener("click", stopDownload, true);
+    $("#download-csv").click();
+    await until(() => blob !== null);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const csvText = new TextDecoder().decode(bytes);
+    const parseCsv = (text) => {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+          if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
+        } else if (c === '"') quoted = true;
+        else if (c === ",") { row.push(cell); cell = ""; }
+        else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+        else if (c !== "\r") cell += c;
+      }
+      return rows;
+    };
+    const rows = parseCsv(csvText);
+    const shown = cardsShown(d);
+    ok("Download CSV saves the bills shown, in the order shown, under a header row, as UTF-8 with a byte-order mark",
+      bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF && rows[0]?.[0] === "Session" && rows[0]?.[1] === "Bill"
+      && rows.length === shown.length + 1 && JSON.stringify(rows.slice(1).map((row) => row[1].replace(" ", ""))) === JSON.stringify(shown),
+      `${rows.length} rows for ${shown.length} cards`);
+    const checkedDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(freshMeta.last_checked));
+    ok("the file is named for the day the data was checked, in Arkansas", fileName === `fiscallens-ar-bills-${checkedDay}.csv`, fileName);
+    const row1014 = rows.find((row) => row[1] === "HB 1014") || [];
+    ok("a cell that starts like a formula is kept as text (a leading apostrophe), and quotation marks survive",
+      row1014[2] === `'${formulaTitle}` && csvText.includes(`"'=HYPERLINK(""http://example.invalid"",""click"")"`), row1014[2]);
+    const row1012 = rows.find((row) => row[1] === "HB 1012") || [];
+    ok("each row has the latest action, both links and when the data was checked",
+      row1012[5] === referral && row1012[6] === "House" && row1012[7] === "2026-12-17"
+      && row1012[10]?.startsWith("https://arkleg.state.ar.us/") && new URL(row1012[11]).search === "?bill=HB1012" && row1012[12] === freshMeta.last_checked,
+      row1012.join(" | "));
+    ok("the download is announced to screen readers", $("#list-status").textContent === `Downloaded ${shown.length} bills as a spreadsheet file (CSV).`,
+      $("#list-status").textContent);
+    type(w, $("#search"), "zzqx unicorn");
+    ok("with no bills shown, Download CSV is disabled", $("#download-csv").disabled);
+    type(w, $("#search"), "");
+    w.removeEventListener("click", stopDownload, true);
+    w.URL.createObjectURL = createUrl;
+    w.URL.revokeObjectURL = revokeUrl;
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => cardsShown(d).length === data.length && !cardsShown(d).includes("SCR1001"));
+  }
+
+  /* --- Session dates: before, during and after (C02) ------------------------------ */
+  {
+    const phase = w.sessionPhase;
+    const before = new Date("2026-12-18T15:00:00Z");
+    const during = new Date("2027-02-15T15:00:00Z");
+    const after = new Date("2027-05-01T15:00:00Z");
+    const adjourned = { ...meta, session: { ...meta.session, sine_die: true } };
+    ok("the session is 'prefile' until noon on January 11, 2027 (Arkansas time), then 'session'; sine_die in meta.json means adjourned",
+      phase(meta, before) === "prefile" && phase(meta, new Date("2027-01-11T17:59:00Z")) === "prefile"
+      && phase(meta, new Date("2027-01-11T18:00:00Z")) === "session" && phase(meta, during) === "session" && phase(adjourned, after) === "adjourned");
+    const banner = (when, at) => { const box = d.createElement("div"); box.innerHTML = w.sessionBannerMarkup(when, at); return box; };
+    const lead = (box) => spaces(box.querySelector(".session-lead").textContent);
+    const pre = banner("prefile", before);
+    const mid = banner("session", during);
+    const end = banner("adjourned", after);
+    ok("before the session: bills so far were prefiled, none can pass yet, and it counts the days to noon on January 11",
+      lead(pre) === "Before the session. The 96th General Assembly convenes at noon on Monday, January 11, 2027 (24 days from now). Every bill here so far was prefiled (filed early), and none can pass until the House and Senate meet.",
+      lead(pre));
+    ok("during the session: bills can move quickly, and deadlines already past are marked as past",
+      /^In session\. .*Bills can move quickly now/.test(lead(mid)) && mid.querySelectorAll("li.is-past").length === 4
+      && /\(past\)/.test(mid.querySelector("li.is-past").textContent) && !mid.querySelector("li:last-child").classList.contains("is-past"), lead(mid));
+    ok("after adjournment: bills that didn't pass have stopped, and acts usually take effect on the 91st day",
+      /^Session adjourned\. .*no longer moving.*91st day/.test(lead(end)) && !/none can pass/.test(lead(end)), lead(end));
+    ok("every version cites the official dates and deadlines and links the legislature's calendars and the guide",
+      [pre, mid, end].every((box) => !!box.querySelector('a[href^="https://arkleg.state.ar.us/"][href*="Session_Important_Dates_2027.pdf"]')
+        && !!box.querySelector('a[href="https://arkleg.state.ar.us/Calendars"]') && !!box.querySelector('a[href="./guide.html"]')));
+    const live = $("#session-banner");
+    ok("the list shows the banner for today's phase", !live.hidden && live.dataset.phase === phase(meta) && !!live.querySelector("details.session-dates"));
+    const nativeFetch = w.fetch;
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, { ...freshMeta, session: { ...meta.session, sine_die: true } })),
+    });
+    w.loadBills();
+    await until(() => live.dataset.phase === "adjourned");
+    ok("once meta.json says the session has adjourned, the banner says so", /^Session adjourned\./.test(lead(live)), lead(live));
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => live.dataset.phase === phase(meta));
+  }
+
+  /* --- The list in the address, and links to it (I03) ----------------------------- */
+  {
+    type(w, $("#search"), "tax");
+    $("#filter-toggle").click();
+    await wait(40);
+    [...d.querySelectorAll(".pill")].find((pill) => pill.dataset.category === "Taxes & Economy").click();
+    $("#filter-scrim").click();
+    await wait(40);
+    change($("#status-filter"), "Introduced");
+    change($("#chamber-filter"), "house");
+    change($("#type-filter"), "bills");
+    change($("#sort-filter"), "bill");
+    const settings = "?topic=taxes-economy&status=introduced&chamber=house&type=bills&sort=bill";
+    const expected = cardsShown(d);
+    ok("topic, status, chamber, type and sort are kept in the address as they change; the search text is not",
+      w.location.search === settings, w.location.search);
+    ok("...and this list is in bill-number order", expected.length >= 2
+      && JSON.stringify(expected) === JSON.stringify([...expected].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))), expected.join(","));
+    let copied = null;
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { copied = text; return w.Promise.resolve(); } } });
+    $("#copy-list-link").click();
+    await until(() => copied !== null && /copied/.test($("#list-status").textContent));
+    ok("'Copy link to this list' copies those settings plus the search, and confirms it",
+      new URL(copied).search === `${settings}&q=tax` && /^Link to this list copied\./.test($("#list-status").textContent), copied);
+    [SNAPSHOT_KEY, THEME_KEY, SAVED_KEY].forEach((key) => localStorage.removeItem(key));
+    w = await loadSite(copied);
+    d = w.document;
+    await until(() => cardsShown(d).length > 0);
+    ok("opened in a clean browser, the link shows the same bills in the same order",
+      JSON.stringify(cardsShown(d)) === JSON.stringify(expected), `${cardsShown(d).join(",")} vs ${expected.join(",")}`);
+    ok("...with the same search, topic, status, chamber, type and sort chosen",
+      $("#search").value === "tax" && w.eval("activeCategory") === "Taxes & Economy" && $("#status-filter").value === "Introduced"
+      && $("#chamber-filter").value === "house" && $("#type-filter").value === "bills" && $("#sort-filter").value === "bill");
+    ok("...and the search text leaves the address once the page has read it", w.location.search === settings, w.location.search);
+
+    w = await loadSite("../index.html?topic=astrology&status=bogus&chamber=moon&type=poems&tools=hammer&sort=sideways&exact=maybe");
+    d = w.document;
+    await until(() => cardsShown(d).length === data.length);
+    ok("unknown or misspelled options are ignored: every bill shows in the usual order, and the address is tidied",
+      cardsShown(d).length === data.length && w.eval("activeCategory") === "All"
+      && ["#status-filter", "#chamber-filter", "#type-filter", "#calculator-filter"].every((selector) => $(selector).value === "All")
+      && $("#sort-filter").value === "newest" && w.location.search === "", w.location.search);
+  }
+
+  /* --- Back closes the bill and returns to the list; Forward reopens it (I04) -------- */
+  {
+    const dialog = $("#bill-modal");
+    change($("#chamber-filter"), "senate");
+    const listSearch = w.location.search;
+    const listOrder = cardsShown(d);
+    await openCard(listOrder[0]);
+    ok("opening a bill from the list gives it its own history entry", w.history.state?.fiscallensBill === true && listSearch === "?chamber=senate");
+    $("#next-bill").click();
+    const lastShown = currentBill();
+    ok("Next replaces that entry rather than adding another", lastShown === listOrder[1] && w.history.state?.fiscallensBill === true, lastShown);
+    w.history.back();
+    await until(() => !dialog.open);
+    await wait(40);
+    ok("Back closes the bill and restores the same filtered list, with focus on the card last shown",
+      !dialog.open && w.location.search === listSearch && $("#chamber-filter").value === "senate"
+      && JSON.stringify(cardsShown(d)) === JSON.stringify(listOrder) && d.activeElement?.dataset?.billId === lastShown,
+      `${w.location.search} / ${d.activeElement?.dataset?.billId || d.activeElement?.tagName}`);
+    w.history.forward();
+    await until(() => dialog.open);
+    ok("Forward reopens the last bill shown",
+      dialog.open && currentBill() === lastShown && $("#modal-content .modal-meta .bill-id")?.textContent === withSpace(lastShown)
+      && eventsOf(w, "bill_opened").at(-1)?.data.source === "history", currentBill());
+    await closeBill();
+    ok("closing it then leaves the list as it was, with no bill in the address", !dialog.open && w.location.search === listSearch, w.location.search);
+    change($("#chamber-filter"), "All");
+  }
+
+  /* --- Saved bills: private, on this device, no account (I01) ------------------------ */
+  {
+    localStorage.removeItem(SAVED_KEY);
+    w = await loadSite("../index.html");
+    d = w.document;
+    await until(() => cardsShown(d).length === data.length);
+    ok("the All/Saved switch stays out of the way until something is saved", $("#view-switch").hidden);
+    let view = await openCard("HB1008");
+    view.querySelector("[data-save-bill]").click();
+    const saveButton = view.querySelector("[data-save-bill]");
+    ok("'Save bill' becomes 'Remove from saved' and tells screen readers it was saved on this device",
+      saveButton.dataset.saved === "true" && spaces(saveButton.textContent) === "Remove from saved"
+      && view.querySelector("[data-save-status]").textContent === "HB 1008 saved on this device." && view.querySelector(".save-warning").hidden);
+    await closeBill();
+    view = await openCard("SB9");
+    view.querySelector("[data-save-bill]").click();
+    await closeBill();
+    const stored = JSON.parse(w.localStorage.getItem(SAVED_KEY) || "{}");
+    ok("two saved bills are kept on this device with only the session and each bill's status and last action date",
+      stored.session === "2027R" && Object.keys(stored.bills || {}).sort().join() === "HB1008,SB9"
+      && Object.values(stored.bills).every((entry) => Object.keys(entry).sort().join() === "lastActionDate,savedAt,status"), JSON.stringify(stored));
+    ok("the switch appears with a count, and only the saved cards say Saved",
+      !$("#view-switch").hidden && $("#saved-count").textContent === "2"
+      && [...d.querySelectorAll(".bill-card .saved-chip")].map((chip) => chip.closest(".bill-card").dataset.billId).sort().join() === "HB1008,SB9");
+
+    w = await loadSite("../index.html");
+    d = w.document;
+    await until(() => cardsShown(d).length === data.length);
+    ok("after a reload both are still saved", $("#saved-count").textContent === "2" && !$("#view-switch").hidden);
+    $("#view-saved").click();
+    ok("the Saved view lists just those two, says so, and explains they stay on this device with no account",
+      JSON.stringify(cardsShown(d).sort()) === '["HB1008","SB9"]' && $("#results-count").textContent === "2 saved bills"
+      && $("#view-saved").getAttribute("aria-pressed") === "true" && !$("#saved-note").hidden
+      && /There's no account, and nothing is sent/.test($("#saved-note").textContent), cardsShown(d).join(","));
+    ok("links never carry saved bills: not the address, not 'Copy link to this list'",
+      !/saved|HB1008|SB9/i.test(w.location.search) && !/saved|HB1008|SB9/i.test(w.listShareUrl()), `${w.location.search} ${w.listShareUrl()}`);
+    view = await openCard("SB9");
+    view.querySelector("[data-save-bill]").click();
+    ok("'Remove from saved' removes it at once",
+      spaces(view.querySelector("[data-save-bill]").textContent) === "Save bill" && $("#saved-count").textContent === "1"
+      && view.querySelector("[data-save-status]").textContent === "SB 9 removed from your saved bills.");
+    await closeBill();
+    ok("...and the Saved view shows the one left, on this device too",
+      JSON.stringify(cardsShown(d)) === '["HB1008"]' && Object.keys(JSON.parse(w.localStorage.getItem(SAVED_KEY) || "{}").bills || {}).join() === "HB1008");
+
+    const nativeFetch = w.fetch;
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1008" ? { ...bill, status: "Engrossed" } : bill)))),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    await until(() => !!$('.bill-card[data-bill-id="HB1008"] .new-chip'));
+    ok("a saved bill that moved says so on its card",
+      /New since you saved it: Status changed from Introduced to Engrossed\./.test($('.bill-card[data-bill-id="HB1008"]').getAttribute("aria-label")));
+    view = await openCard("HB1008");
+    ok("...and in the bill view, with a way to mark it as seen",
+      /^New since you saved HB 1008: Status changed from Introduced to Engrossed\. Mark as seen$/.test(spaces(view.querySelector(".saved-change")?.textContent)),
+      spaces(view.querySelector(".saved-change")?.textContent));
+    view.querySelector("[data-mark-seen]").click();
+    ok("'Mark as seen' clears it, here and on the card",
+      !view.querySelector(".saved-change") && !$('.bill-card[data-bill-id="HB1008"] .new-chip')
+      && JSON.parse(w.localStorage.getItem(SAVED_KEY)).bills.HB1008.status === "Engrossed");
+    view.querySelector("[data-save-bill]").click();
+    await closeBill();
+    ok("with nothing saved, the Saved view says how to save a bill and offers every bill",
+      cardsShown(d).length === 0 && /No saved bills yet/.test($("#empty-state").textContent) && !!$('#empty-state [data-loosen="saved"]')
+      && w.localStorage.getItem(SAVED_KEY) === null);
+    $('#empty-state [data-loosen="saved"]').click();
+    ok("'Show all bills' leaves the Saved view, and the switch goes away", cardsShown(d).length === data.length && $("#view-switch").hidden);
+
+    // Storage blocked (a strict privacy setting): saving works for this tab, and says it won't last.
+    const storage = w.Storage.prototype;
+    const working = { getItem: storage.getItem, setItem: storage.setItem, removeItem: storage.removeItem };
+    const refuse = () => { throw new w.DOMException("The operation is insecure.", "SecurityError"); };
+    Object.assign(storage, { getItem: refuse, setItem: refuse, removeItem: refuse });
+    w.eval("loadSavedBills(); updateViewSwitch();");
+    view = await openCard("SB9");
+    view.querySelector("[data-save-bill]").click();
+    const warning = view.querySelector(".save-warning");
+    ok("with storage blocked, Save still works for this tab, and a visible warning says it lasts only until the tab closes",
+      !warning.hidden && w.getComputedStyle(warning).display !== "none" && /blocking storage for this site/.test(warning.textContent)
+      && /^SB 9 saved on this device\. This browser is blocking storage/.test(view.querySelector("[data-save-status]").textContent)
+      && $("#saved-count").textContent === "1");
+    await closeBill();
+    $("#view-saved").click();
+    ok("...the Saved view lists it with the same warning, and nothing asks for an account",
+      JSON.stringify(cardsShown(d)) === '["SB9"]' && /blocking storage/.test($("#saved-note").textContent)
+      && !d.querySelector('input[type="email"], input[type="password"]'));
+    $("#view-all").click();
+    Object.assign(storage, working);
+    // Back to the published list, so the copy kept on this device is the real one again.
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => cardsShown(d).length === data.length && !d.querySelector('.status-badge[data-tone="moving"]'));
+  }
+  localStorage.removeItem(SAVED_KEY);
+
+  /* --- The guide: Arkansas terms, reachable by keyboard and touch (B06) --------------- */
+  {
+    const guideHtml = await fetchText("../guide.html");
+    const guide = new DOMParser().parseFromString(guideHtml, "text/html");
+    const terms = [...guide.querySelectorAll("dl.glossary dt[id]")].filter((dt) => dt.querySelector("dfn"));
+    ok("the guide defines at least twelve terms, each with its own address (guide.html#term)",
+      terms.length >= 12 && new Set(terms.map((dt) => dt.id)).size === terms.length, `${terms.length} terms`);
+    const definitions = [...guide.querySelectorAll("dl.glossary dd")].map((dd) => dd.textContent).join(" ");
+    ok("no definition says a bill will pass, be signed or take effect",
+      definitions.length > 0 && !/\bwill (?:pass|be (?:signed|adopted|enacted|approved)|become (?:law|an act)|take effect)\b/i.test(definitions));
+    ok("the list page and the About page link to the guide",
+      /<a href="\.\/guide\.html">How Arkansas bills work<\/a>/.test(indexHtml) && /<a href="\.\/guide\.html">How Arkansas bills work<\/a>/.test(aboutHtml));
+    w = await loadSite("../guide.html#veto");
+    d = w.document;
+    const contents = [...d.querySelectorAll(".guide-contents a")];
+    ok("its contents list reaches every section by keyboard or touch (links at least 24px tall)",
+      contents.length >= 7 && contents.every((link) => link.tabIndex === 0 && !!d.querySelector(link.getAttribute("href")) && boxOf(link).height >= 24),
+      contents.map((link) => `${link.getAttribute("href")}:${Math.round(boxOf(link).height)}`).join(" "));
+    ok("a link to a term lands on it", d.querySelector(":target")?.id === "veto", d.querySelector(":target")?.id);
+  }
+
   /* ===== A fresh visit: where panels grow from, and the five events ===== */
   w = await loadSite("../index.html");
   d = w.document;
@@ -1163,8 +1709,8 @@ async function run() {
     ok("this whole visit (search, calculator, copy, reports) only contacted the hosts the privacy notice lists",
       hosts.every((host) => allowedHosts.has(host)), hosts.join(", "));
     const keys = Object.keys(w.localStorage);
-    ok("the only things saved on the device are the theme choice and the copy of the bill list",
-      keys.every((key) => [SNAPSHOT_KEY, THEME_KEY].includes(key)), keys.join(", "));
+    ok("the only things saved on the device are the theme choice, the copy of the bill list and saved bills",
+      keys.every((key) => [SNAPSHOT_KEY, THEME_KEY, SAVED_KEY].includes(key)), keys.join(", "));
   }
 
   ok("no JavaScript errors on the page", pageErrors.length === 0, pageErrors.join("; "));

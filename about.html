@@ -28,7 +28,7 @@
         <span class="brand-mark">AR</span>
         <span>FiscalLens</span>
       </a>
-      <div class="session-label">AR 96th GA · 2027</div>
+      <div class="session-label">96th General Assembly · 2027</div>
       <div class="topbar-actions">
         <a class="newsletter-trigger topbar-link" href="./">← Back to the bills</a>
       </div>
@@ -94,7 +94,7 @@
     </p>
 
     <h3>Saved on your device</h3>
-    <p>Two items, in your browser's local storage. They are never sent anywhere.</p>
+    <p>Up to three items, in your browser's local storage. They are never sent anywhere.</p>
     <ul>
       <li>
         <code>fiscalscan-theme</code>: your light or dark choice, saved only if you change it.
@@ -105,6 +105,13 @@
         date instead of a blank page. Copies older than 14 days are ignored. It holds public bill data only, never your searches
         or calculator numbers.
       </li>
+      <li>
+        <code>fiscallens-saved-v1</code>: the bills you choose to save, saved only if you press "Save bill". For each one it
+        keeps the bill number, when you saved it, and the bill's status and last action date at that time, so the list can say
+        when a saved bill moves. It belongs to the 2027 session. To remove one bill, open it and choose "Remove from saved".
+        A private or incognito window forgets saved bills when it closes, and if your browser blocks storage, they last only
+        until the tab closes.
+      </li>
     </ul>
     <div class="storage-now">
       <p id="storage-status" role="status">Checking what's saved on this device…</p>
@@ -114,8 +121,12 @@
 
     <h3>Never saved or sent</h3>
     <ul>
-      <li>What you type into search.</li>
+      <li>
+        What you type into search. It stays in the open page. It goes into a link only if you press "Copy link to this list",
+        and then only to your clipboard. Filters and sort order do show in the address bar, so a reload keeps your list.
+      </li>
       <li>The wage and hours you enter in the calculator. They stay in the open page and are gone when you close it.</li>
+      <li>Your saved bills. Links you copy never include them.</li>
       <li>A problem report, unless you choose to post or copy it yourself.</li>
     </ul>
 
@@ -157,7 +168,7 @@
       tracking emails come from a separate site with its own account, and FiscalLens never sees that address.
     </p>
 
-    <p class="about-small">This notice describes the site as of December 17, 2026.</p>
+    <p class="about-small">This notice describes the site as of December 18, 2026.</p>
   </main>
 
   <footer class="site-footer">
@@ -171,6 +182,7 @@
     <p class="footer-about">
       FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
       <a href="./">Back to the bills</a> ·
+      <a href="./guide.html">How Arkansas bills work</a> ·
       <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">Source code on GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
     </p>
   </footer>
@@ -178,7 +190,11 @@
   <script>
     /* Shows exactly what FiscalLens has saved on this device, and clears it on request. */
     (function () {
-      const KEYS = { "fiscalscan-theme": "your theme choice", "fiscallens-snapshot-v1": "a copy of the bill list" };
+      const KEYS = {
+        "fiscalscan-theme": "your theme choice",
+        "fiscallens-snapshot-v1": "a copy of the bill list",
+        "fiscallens-saved-v1": "your saved bills",
+      };
       const status = document.getElementById("storage-status");
       const button = document.getElementById("clear-storage");
 
@@ -188,7 +204,7 @@
           button.disabled = saved.length === 0;
           status.textContent = saved.length === 0
             ? "Nothing from FiscalLens is saved on this device right now."
-            : `Saved on this device right now: ${saved.map((key) => KEYS[key]).join(" and ")}.`;
+            : `Saved on this device right now: ${new Intl.ListFormat("en", { type: "conjunction" }).format(saved.map((key) => KEYS[key]))}.`;
         } catch (error) {
           button.disabled = true;
           status.textContent = "Your browser blocks this site's storage, so FiscalLens can't save anything on this device.";
