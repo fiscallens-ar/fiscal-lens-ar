@@ -79,6 +79,23 @@ class ValidateBillsTest(unittest.TestCase):
     def test_bad_bill_id_is_rejected(self):
         self.assert_error([bill(bill_id="HB 1008")], "does not look like")
 
+    def test_a_latest_action_with_its_chamber_passes(self):
+        """Roadmap C01."""
+        errors, _ = validate_bills.validate([bill(last_action="Filed", last_action_chamber="House")])
+        self.assertEqual(errors, [])
+
+    def test_the_action_chamber_must_be_house_or_senate(self):
+        self.assert_error([bill(last_action="Filed", last_action_chamber="H")], "last_action_chamber")
+
+    def test_a_chamber_without_an_action_is_rejected(self):
+        self.assert_error([bill(last_action_chamber="Senate")], "last_action is missing")
+
+    def test_an_overlong_action_is_rejected(self):
+        self.assert_error([bill(last_action="x" * 301)], "longer than 300")
+
+    def test_a_non_text_action_is_rejected(self):
+        self.assert_error([bill(last_action=["Filed"])], "'last_action' must be a string")
+
     def test_bad_date_is_rejected(self):
         self.assert_error([bill(last_action_date="11/20/2026")], "YYYY-MM-DD")
 

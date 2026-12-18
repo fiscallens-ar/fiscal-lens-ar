@@ -290,6 +290,66 @@ class IsolationAndBudgetTest(SyncTestCase):
         self.assertEqual(self.meta_json()["deferred_to_next_run"], 1)
 
 
+class LatestActionTest(SyncTestCase):
+    """Roadmap C01: the official wording of the latest action, and where it happened."""
+
+    REFERRAL = "Read first time, rules suspended, read second time, referred to REVENUE &amp; TAXATION- HOUSE"
+    REFERRAL_CLEAN = "Read first time, rules suspended, read second time, referred to REVENUE & TAXATION- HOUSE"
+
+    def with_history(self, fake, history):
+        def answer(op, key, **params):
+            payload = fake(op, key, **params)
+            if op == "getBill":
+                payload["bill"]["history"] = history
+            return payload
+        answer.bill_fetches = fake.bill_fetches
+        return answer
+
+    def test_the_action_and_its_chamber_are_kept_when_the_history_agrees(self):
+        master = {"0": dict(master_entry("HB1", "h1"), last_action=self.REFERRAL)}
+        history = [
+            {"date": "2026-12-01", "action": "Filed", "chamber": "H"},
+            {"date": "2026-12-01", "action": self.REFERRAL, "chamber": "H"},
+        ]
+        self.run_sync(self.with_history(FakeLegiScan([SESSION], master), history))
+        record = self.bills()["HB1"]
+        self.assertEqual(record["last_action"], self.REFERRAL_CLEAN)
+        self.assertEqual(record["last_action_chamber"], "House")
+
+    def test_no_chamber_is_guessed_when_the_history_disagrees(self):
+        master = {"0": dict(master_entry("SB2", "h1"), last_action="Filed")}
+        history = [{"date": "2026-11-30", "action": "Filed", "chamber": "S"}]  # another day
+        self.run_sync(self.with_history(FakeLegiScan([SESSION], master), history))
+        record = self.bills()["SB2"]
+        self.assertEqual(record["last_action"], "Filed")
+        self.assertNotIn("last_action_chamber", record)
+
+    def test_older_records_get_the_wording_without_spending_a_request(self):
+        master = {"0": master_entry("HB1", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master), now="2027-01-05T12:00:00Z")
+        self.assertNotIn("last_action", self.bills()["HB1"])
+        with_action = {"0": dict(master_entry("HB1", "h1"), last_action="  Filed\n")}
+        fake = FakeLegiScan([SESSION], with_action)
+        self.run_sync(fake, now="2027-01-05T18:00:00Z")
+        record = self.bills()["HB1"]
+        self.assertEqual(record["last_action"], "Filed")
+        self.assertEqual(fake.bill_fetches(), [], "filling in the wording must not spend LegiScan calls")
+
+    def test_a_record_that_could_not_be_refreshed_keeps_its_old_action(self):
+        master = {"0": dict(master_entry("HB1", "h1"), last_action="Filed")}
+        self.run_sync(FakeLegiScan([SESSION], master), now="2027-01-05T12:00:00Z")
+        moved = {"0": dict(master_entry("HB1", "h2", "2027-01-12"), last_action=self.REFERRAL)}
+        self.run_sync(FakeLegiScan([SESSION], moved, failing={"HB1"}), now="2027-01-12T12:00:00Z")
+        record = self.bills()["HB1"]
+        self.assertEqual((record["last_action"], record["last_action_date"]), ("Filed", "2026-12-01"),
+                         "the wording and the date must describe the same action")
+
+    def test_wording_is_tidied_but_never_reworded(self):
+        self.assertEqual(fetch_bills.clean_action("  Do  Pass &amp;\n amended "), "Do Pass & amended")
+        self.assertEqual(len(fetch_bills.clean_action("x" * 500)), fetch_bills.ACTION_MAX_LENGTH)
+        self.assertEqual(fetch_bills.clean_action(None), "")
+
+
 class LegiScanRequestTest(unittest.TestCase):
     def test_errors_never_include_the_api_key(self):
         secret = "SECRET-KEY-123"
