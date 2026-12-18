@@ -105,7 +105,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** On two bills a reader can get to the right passage in one click or use printed page and section labels if PDF page anchors fail.
   - **Needs** A02
 
-- [ ] **B06** · #15 · D2 · 3–6k · **Explain Arkansas legislative terms in place**
+- [x] **B06** · #15 · D2 · 3–6k · **Explain Arkansas legislative terms in place**
   - Write a short, sourced glossary for terms such as engrossed, referred, fiscal impact, appropriation and emergency clause. Explain HB, SB and HJR on first encounter.
   - **Complete when** At least twelve definitions are reachable by keyboard and touch. No definition implies a particular bill must pass or take effect.
 
@@ -119,11 +119,11 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## C. Bill progress and amendments
 
-- [ ] **C01** · #09 · D2 · 3–6k · **Put the latest action in words**
+- [x] **C01** · #09 · D2 · 3–6k · **Put the latest action in words**
   - Place the official action and its chamber next to the card date. Add a short translation for common actions so two Introduced measures can be distinguished.
   - **Complete when** A referral and a filing on the same day read differently. An unfamiliar action keeps its original wording.
 
-- [ ] **C02** · #10 · D1 · 1–3k · **Explain prefiling and session dates**
+- [x] **C02** · #10 · D1 · 1–3k · **Explain prefiling and session dates**
   - Expand the 96th GA label. Link to the 2027 session calendar and explain why filings from late 2026 are present. Use a session-aware message.
   - **Complete when** Fixtures before opening, during session and after adjournment show appropriate language and the official date source.
 
@@ -141,7 +141,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** Test a bill passed by one chamber, a veto, a confirmed act and a later start date. Each answers whether the change is law yet, or says what is unknown.
   - **Needs** C03, C04
 
-- [ ] **C06** · #27 · D3 · 6–12k · **Give resolutions their own path**
+- [x] **C06** · #27 · D3 · 6–12k · **Give resolutions their own path**
   - Classify measures by type and purpose before showing next steps. Explain proposed constitutional amendments using Arkansas sources relevant to referrals.
   - **Complete when** HJR1001 does not inherit ordinary bill-signing language. An unrelated resolution does not acquire a ballot date merely from its prefix.
   - **Needs** C04
@@ -208,7 +208,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** An amendment or missing fingerprint hides the tool and removes it from the calculator filter. An action-only change leaves a matching tool available.
   - **Needs** A02
 
-- [ ] **E03** · #35 · D2 · 3–6k · **Prevent misleading wage input conversions**
+- [x] **E03** · #35 · D2 · 3–6k · **Prevent misleading wage input conversions**
   - Handle decimal commas, excessive precision and out-of-range values explicitly. Recompute on blur from the same displayed inputs used by the formula.
   - **Complete when** Try 12,50 and 12.349, then change focus. Values are clarified or rejected and never silently inflated or inconsistent with the output.
 
@@ -243,7 +243,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Normalize dots, spaces, case and hyphens in measure IDs while preserving ordinary phrase searches. Rank exact numbers ahead of partial matches.
   - **Complete when** HB1008, HB 1008 and H.B. 1008 lead to the same record. SB 1 does not silently open SB10.
 
-- [ ] **F02** · #45 · D3 · 3–6k · **Search in residents’ vocabulary**
+- [x] **F02** · #45 · D3 · 3–6k · **Search in residents’ vocabulary**
   - Build a small reviewed Arkansas synonym list for program names, common abbreviations and everyday terms. Show which synonym produced a match.
   - **Complete when** ARHOME and the expanded program name both surface SB9. A resident can tell when a match comes from an alias and limit to literal results.
 
@@ -251,7 +251,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Retain a primary category while adding reviewed secondary tags. Define whether multiple selected topics mean any or all.
   - **Complete when** HB1017 is findable under both insurance and health when verified. Overlap never duplicates a result or inflates the total.
 
-- [ ] **F04** · #46 · D2 · 3–6k · **Separate chamber and measure type**
+- [x] **F04** · #46 · D2 · 3–6k · **Separate chamber and measure type**
   - Offer House, Senate and measure-type filtering alongside existing category controls. Reflect selections in the mobile count and reset action.
   - **Complete when** A House filter includes HJR1001. A bills-only filter excludes it. Reset restores every eligible item on a narrow screen.
 
@@ -356,7 +356,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## I. Following and sharing
 
-- [ ] **I01** · #54 · D3 · 6–12k · **Save bills privately on this device**
+- [x] **I01** · #54 · D3 · 6–12k · **Save bills privately on this device**
   - Add a session-scoped watchlist with a saved-only view. Explain where it lives, how to clear it and what happens in private browsing.
   - **Complete when** Save two bills, reload and remove one. When storage is blocked, the list works for the tab with a visible warning and requires no signup.
 
@@ -365,11 +365,11 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A second visit identifies only changed items and the reason. A failed sync cannot mark everything as changed or read.
   - **Needs** I01, C03, A02
 
-- [ ] **I03** · #56 · D2 · 6–12k · **Keep searches and filters when sharing**
+- [x] **I03** · #56 · D2 · 6–12k · **Keep searches and filters when sharing**
   - Encode public search terms, sort and filters in a copyable URL. Keep private watchlists and calculator inputs out of shared links.
   - **Complete when** Opening the link in a clean browser reproduces the same ordered list against the same data. Unknown options degrade safely.
 
-- [ ] **I04** · #57 · D2 · 3–6k · **Make Back return to the list**
+- [x] **I04** · #57 · D2 · 3–6k · **Make Back return to the list**
   - Extend the existing bill query links with browser history, list scroll and focus restoration. Group previous/next browsing into one visit.
   - **Complete when** Open a result, move to another bill, press Back and then Forward. The first action restores the filtered list and the second reopens the last bill.
   - **Needs** I03
@@ -399,7 +399,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A two-page sample prints without clipped dialog content, browser controls or dark backgrounds. A paper reader can locate the original bill.
   - **Needs** A08
 
-- [ ] **J02** · #80 · D2 · 3–6k · **Make long bills easy to scan**
+- [x] **J02** · #80 · D2 · 3–6k · **Make long bills easy to scan**
   - Add a short contents list for longer detail views, linking directly to impact, history and sources. Keep headings meaningful for screen readers.
   - **Complete when** Keyboard and touch users can jump to the source and return to the title. Short records omit empty destinations.
 

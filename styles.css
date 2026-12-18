@@ -2029,6 +2029,8 @@ svg {
 }
 
 .copy-link,
+.save-bill,
+.print-bill,
 .report-preview-button,
 .report-copy,
 .calc-reset,
@@ -2051,6 +2053,8 @@ svg {
 }
 
 .copy-link:hover,
+.save-bill:hover,
+.print-bill:hover,
 .report-preview-button:hover,
 .report-copy:hover,
 .calc-reset:hover,
@@ -2478,6 +2482,422 @@ svg {
 .storage-now button:disabled {
   opacity: .55;
   cursor: default;
+}
+
+/* ---- Guide page (guide.html): steps, kinds of measures, glossary ----------- */
+.guide-contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 18px 0 0 !important;
+  padding: 0 !important;
+  list-style: none;
+  font-size: .9rem;
+}
+
+.guide-contents li + li {
+  margin-top: 0 !important;
+}
+
+/* A comfortable tap target (at least 24px tall) without changing how the row looks. */
+.guide-contents a {
+  display: inline-block;
+  padding: 4px 0;
+}
+
+.about-page ol {
+  margin: 0 0 12px;
+  padding-left: 1.4rem;
+}
+
+.guide-steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.glossary {
+  margin: 0 0 12px;
+}
+
+.glossary div {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+
+.glossary dt {
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.glossary dfn {
+  font-style: normal;
+}
+
+.glossary dd {
+  margin: 4px 0 0;
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+/* A term opened from a link (guide.html#veto) is marked, so it's easy to find. */
+.glossary dt:target {
+  margin: 0 -8px;
+  border-radius: var(--r-sm);
+  padding: 2px 8px;
+  background: var(--navy-tint);
+}
+
+/* ---- Session dates (roadmap C02) -------------------------------------------
+   One line on where the session stands, with the official dates folded away. */
+.session-banner {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--navy);
+  border-radius: var(--r-md);
+  padding: 10px 16px 9px;
+  background: var(--surface-raised);
+  font-size: .86rem;
+  line-height: 1.55;
+}
+
+.session-lead {
+  margin: 0;
+}
+
+.session-lead strong {
+  color: var(--navy);
+}
+
+.session-dates {
+  margin-top: 3px;
+}
+
+.session-dates > summary {
+  width: fit-content;
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  font-size: .8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.session-dates p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.session-dates ul {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-dates li {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  gap: 12px;
+}
+
+.session-dates time {
+  padding-top: 2px;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .7rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A deadline that has passed stays listed, quieter. */
+.session-dates li.is-past {
+  color: var(--muted);
+}
+
+.session-dates .session-source {
+  font-size: .78rem;
+}
+
+.session-banner a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* ---- List toolbar: the Saved view, a link to this list, a CSV download ----- */
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+
+.view-switch {
+  display: inline-flex;
+  gap: 2px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r);
+  padding: 2px;
+  background: var(--surface-raised);
+}
+
+.view-switch button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  /* Concentric: 2px of padding inside the switch's 7px corner. */
+  border-radius: calc(var(--r) - 3px);
+  padding: 0 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 600;
+  transition: background-color .2s var(--ease-flow), color .2s var(--ease-flow);
+}
+
+.view-switch button:hover {
+  color: var(--ink);
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--navy);
+  color: var(--navy-foreground);
+}
+
+.saved-count {
+  display: inline-grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: var(--r-sm);
+  padding: 0 5px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: .66rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.view-switch button[aria-pressed="true"] .saved-count {
+  background: color-mix(in srgb, var(--navy-foreground) 24%, transparent);
+  color: inherit;
+}
+
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.list-action {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 0 11px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: .76rem;
+  font-weight: 600;
+  transition: background-color .2s var(--ease-flow), border-color .2s var(--ease-flow);
+}
+
+.list-action:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-soft);
+}
+
+.list-action:disabled {
+  color: var(--muted);
+  cursor: default;
+  opacity: .55;
+}
+
+.saved-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.55;
+}
+
+.saved-note strong {
+  color: var(--tone-pending-ink);
+}
+
+.saved-note a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* ---- Cards: latest action, saved state, and matches by another name -------- */
+.card-action {
+  display: -webkit-box;
+  margin: 10px 0 -4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .74rem;
+  line-height: 1.45;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.alias-note {
+  margin: -8px 0 14px;
+  color: var(--navy);
+  font-size: .72rem;
+  line-height: 1.45;
+}
+
+.saved-chip,
+.new-chip {
+  display: inline-flex;
+  border-radius: var(--r-chip);
+  padding: 4px 9px;
+  font-size: .68rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.saved-chip {
+  border: 1px solid color-mix(in srgb, var(--navy) 42%, transparent);
+  color: var(--navy);
+}
+
+.new-chip {
+  border: 1px solid var(--tone-moving-line);
+  background: var(--tone-moving-bg);
+  color: var(--tone-moving-ink);
+}
+
+/* ---- Bill view: save, print, contents, record explanations ---------------- */
+.save-bill[data-saved="true"] {
+  border-color: color-mix(in srgb, var(--navy) 45%, var(--line));
+  background: var(--navy-tint);
+  color: var(--navy);
+}
+
+.save-bill[data-saved="true"] .icon path {
+  fill: currentColor;
+}
+
+.save-warning {
+  margin: 10px 0 0;
+  color: var(--tone-pending-ink);
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.bill-contents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 14px;
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 12px;
+}
+
+.bill-contents-label {
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .62rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.bill-contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bill-contents button {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: .74rem;
+  font-weight: 600;
+  transition: background-color .2s var(--ease-flow), border-color .2s var(--ease-flow);
+}
+
+.bill-contents button:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-soft);
+}
+
+/* Headings the contents list (and Back to the top) move focus to. They clear the
+   sticky close button, and show a ring only for keyboard users. */
+.modal-content [tabindex="-1"] {
+  scroll-margin-top: 64px;
+}
+
+.modal-content [tabindex="-1"]:focus {
+  outline: none;
+}
+
+.modal-content [tabindex="-1"]:focus-visible {
+  border-radius: var(--r-sm);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.back-to-top {
+  margin: 18px 0 0;
+  font-size: .82rem;
+}
+
+.record-explainer {
+  color: var(--muted);
+}
+
+.record-more,
+.record-list dd a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.record-more {
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.official-wording {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.official-wording--only {
+  color: var(--ink);
+  font-size: inherit;
+}
+
+.sponsor-link {
+  text-align: left;
+}
+
+.sponsor-count {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Paper only: where the bill lives online (see the print rules at the end). */
+.print-only {
+  display: none;
 }
 
 @media (max-width: 1080px) {
@@ -3015,5 +3435,219 @@ svg {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+  }
+}
+
+/* ---- Small phones: the new list and bill-view pieces ----------------------- */
+@media (max-width: 520px) {
+  .session-banner {
+    padding: 9px 13px 8px;
+    font-size: .84rem;
+  }
+
+  .session-dates li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .list-toolbar {
+    margin-top: 12px;
+  }
+
+  .list-action {
+    padding: 0 9px;
+    font-size: .74rem;
+  }
+}
+
+/* ---- Print: a bill brief on paper (roadmap J01) ----------------------------
+   Light colours whatever the theme, no controls, and nothing clipped. With a
+   bill open, only the bill prints, as one flowing document: the dialog leaves
+   its fixed, scrolling box. Calculator values stay off paper; the official and
+   FiscalLens addresses are printed so a reader can find the bill again. */
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  body[data-theme="dark"] {
+    color-scheme: light;
+    --surface-base: #fff;
+    --surface-raised: #fff;
+    --surface-overlay: #fff;
+    --surface-soft: #f2f2f2;
+    --surface-tint: #f7eded;
+    --ink: #111;
+    --muted: #4a4a4a;
+    --accent: #8f1d2c;
+    --accent-foreground: #fff;
+    --navy: #22386b;
+    --navy-tint: #eef1f7;
+    --navy-foreground: #fff;
+    --line: #c4c4c4;
+    --line-strong: #8c8c8c;
+    --tone-neutral-ink: #4a4a4a;
+    --tone-neutral-bg: #f4f4f4;
+    --tone-neutral-line: #bdbdbd;
+    --tone-moving-ink: #24477f;
+    --tone-moving-bg: #eef2f9;
+    --tone-moving-line: #a9b7d3;
+    --tone-pending-ink: #6b4a12;
+    --tone-pending-bg: #faf4e8;
+    --tone-pending-line: #cdb88f;
+    --tone-passed-ink: #1f5a32;
+    --tone-passed-bg: #edf6ef;
+    --tone-passed-line: #a5c7ad;
+    --tone-stopped-ink: #7d2222;
+    --tone-stopped-bg: #f9eded;
+    --tone-stopped-line: #d1a5a5;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body {
+    min-height: 0;
+  }
+
+  /* Paper doesn't move. Parts that appear only in print (.print-only) would
+     otherwise start the bill view's fade-in at print time and come out blank. */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* The dialog's scrolling box has keyboard focus when it opens; no ring on paper. */
+  :focus,
+  :focus-visible {
+    outline: none !important;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .skip-link,
+  .topbar,
+  .control-bar,
+  .filter-scrim,
+  .newsletter,
+  #session-banner,
+  .list-toolbar,
+  .saved-note,
+  .notice,
+  .search-note,
+  .site-footer {
+    display: none !important;
+  }
+
+  .bill-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  /* A bill is open: print the bill alone. */
+  html.page-locked {
+    overflow: visible !important;
+    padding-right: 0 !important;
+  }
+
+  html.page-locked body > :not(#bill-modal) {
+    display: none !important;
+  }
+
+  .modal[open] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .modal::backdrop {
+    background: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .modal-shell {
+    max-height: none !important;
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  .modal-content {
+    padding: 0;
+  }
+
+  .modal-header {
+    padding-right: 0;
+  }
+
+  .modal-close,
+  .copy-link,
+  .save-bill,
+  .print-bill,
+  .save-warning,
+  .bill-contents,
+  .calculator-block,
+  .state-alerts,
+  .report,
+  .record-more,
+  .back-to-top,
+  .bill-nav,
+  .link-button[data-jump="calculator"] {
+    display: none !important;
+  }
+
+  .source-link {
+    min-height: 0;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+  }
+
+  .detail-grid,
+  .support-critics {
+    display: block;
+  }
+
+  .detail-section {
+    margin-bottom: 10px;
+    background: #fff;
+    break-inside: avoid;
+  }
+
+  .record-list div {
+    break-inside: avoid;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .print-source {
+    margin-top: 18px;
+    border-top: 1px solid var(--line-strong);
+    padding-top: 10px;
+    font-size: .8rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .print-source p {
+    margin: 0 0 4px;
   }
 }

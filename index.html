@@ -35,7 +35,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <!-- Without JavaScript the loading placeholders would never go away. -->
-  <noscript><style>.skeleton-card, #results-count, #data-freshness { display: none !important; }</style></noscript>
+  <noscript><style>.skeleton-card, #results-count, #data-freshness, #session-banner, .list-toolbar { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to the bill list</a>
@@ -46,7 +46,7 @@
         <span class="brand-mark">AR</span>
         <span>FiscalLens</span>
       </a>
-      <div class="session-label">AR 96th GA · 2027</div>
+      <div class="session-label">96th General Assembly · 2027</div>
       <div class="topbar-actions">
         <button id="newsletter-trigger" class="newsletter-trigger" type="button" aria-expanded="false" aria-controls="newsletter">Sunday Brief</button>
         <!-- CSS shows the sun in light mode and the moon in dark mode; app.js only updates the label. -->
@@ -128,10 +128,19 @@
             <select id="status-filter" aria-label="Filter by status"><option value="All">Status: All</option></select>
           </div>
           <div class="select-field">
-            <span class="select-label" aria-hidden="true">Sort</span>
-            <select id="sort-filter" aria-label="Sort bills">
-              <option value="newest">Newest action</option>
-              <option value="bill">Bill number</option>
+            <span class="select-label" aria-hidden="true">Chamber</span>
+            <select id="chamber-filter" aria-label="Filter by chamber where it was filed">
+              <option value="All">Both chambers</option>
+              <option value="house">House</option>
+              <option value="senate">Senate</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <span class="select-label" aria-hidden="true">Type</span>
+            <select id="type-filter" aria-label="Filter by type of measure">
+              <option value="All">Bills and resolutions</option>
+              <option value="bills">Bills only</option>
+              <option value="resolutions">Resolutions only</option>
             </select>
           </div>
           <div class="select-field">
@@ -139,6 +148,13 @@
             <select id="calculator-filter" aria-label="Filter by calculator">
               <option value="All">All bills</option>
               <option value="Calculator">Has calculator</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <span class="select-label" aria-hidden="true">Sort</span>
+            <select id="sort-filter" aria-label="Sort bills">
+              <option value="newest">Newest action</option>
+              <option value="bill">Bill number</option>
             </select>
           </div>
         </div>
@@ -164,6 +180,9 @@
       </div>
     </section>
 
+    <!-- Where the session stands and its key dates (app.js, sessionBannerMarkup). -->
+    <section id="session-banner" class="session-banner" aria-label="The 2027 session" hidden></section>
+
     <!-- A saved copy shown because the latest list didn't load, or data older than two update cycles. -->
     <div id="data-notice" class="notice notice--data" role="status" hidden>
       <p id="data-notice-text"></p>
@@ -184,7 +203,21 @@
       <noscript>
         <p class="noscript-note">FiscalLens needs JavaScript to load and search the bill list. Turn it on, then reload the page.</p>
       </noscript>
-      <!-- A typed bill number with no exact match ("SB 1" when only SB10-SB13 exist). -->
+      <!-- The Saved view (shown once a bill is saved on this device), a link to this list, and a CSV download. -->
+      <div class="list-toolbar">
+        <div id="view-switch" class="view-switch" role="group" aria-label="Which bills to show" hidden>
+          <button id="view-all" type="button" aria-pressed="true">All bills</button>
+          <button id="view-saved" type="button" aria-pressed="false">Saved <span id="saved-count" class="saved-count">0</span></button>
+        </div>
+        <div class="list-actions">
+          <button id="copy-list-link" class="list-action" type="button">Copy link to this list</button>
+          <button id="download-csv" class="list-action" type="button">Download CSV</button>
+          <span id="list-status" class="sr-only" role="status"></span>
+        </div>
+      </div>
+      <p id="saved-note" class="saved-note" hidden></p>
+      <!-- A typed bill number with no exact match ("SB 1" when only SB10-SB13 exist),
+           or bills found through another name for the search ("ARHOME"). -->
       <p id="search-note" class="search-note" hidden></p>
       <!-- Placeholders for the first paint, shaped like bill cards so the swap doesn't jump.
            app.js replaces them (SKELETON_CARD there must match). -->
@@ -233,6 +266,7 @@
     </p>
     <p class="footer-about">
       FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
+      <a href="./guide.html">How Arkansas bills work</a> ·
       <a href="./about.html">About and privacy</a> ·
       <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">Source code on GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
     </p>

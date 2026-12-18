@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Arkansas bills work · FiscalLens AR</title>
+  <meta name="description" content="How a bill moves through the Arkansas General Assembly, what HB, SB and HJR mean, a short glossary of legislative terms, and how to find your legislators.">
+  <!-- Same saved-theme check as index.html, before the first paint. -->
+  <script>
+    try {
+      if (localStorage.getItem("fiscalscan-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch (error) {
+      // Storage blocked: stay on the light theme.
+    }
+  </script>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to the guide</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="FiscalLens AR, back to the bill list">
+        <span class="brand-mark">AR</span>
+        <span>FiscalLens</span>
+      </a>
+      <div class="session-label">96th General Assembly · 2027</div>
+      <div class="topbar-actions">
+        <a class="newsletter-trigger topbar-link" href="./">← Back to the bills</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="about-page guide-page" tabindex="-1">
+    <p class="section-kicker">Guide</p>
+    <h1>How Arkansas bills work</h1>
+    <p class="about-lead">
+      What happens to a bill after it's filed, what the letters in front of its number mean, and the words you'll see on
+      FiscalLens and on the legislature's own pages. This guide explains the process. It never predicts what a particular
+      bill will do, and it isn't legal advice.
+    </p>
+    <nav aria-label="On this page">
+      <ul class="guide-contents">
+        <li><a href="#session">The 2027 session</a></li>
+        <li><a href="#steps">How a bill moves</a></li>
+        <li><a href="#kinds">Kinds of measures</a></li>
+        <li><a href="#terms">Glossary</a></li>
+        <li><a href="#legislators">Find your legislators</a></li>
+        <li><a href="#following">Following a bill</a></li>
+        <li><a href="#sources">Sources</a></li>
+      </ul>
+    </nav>
+
+    <h2 id="session">The 2027 session</h2>
+    <p>
+      Arkansas's legislature, the General Assembly, has two chambers: the House of Representatives, with 100 members, and
+      the Senate, with 35. The 96th General Assembly meets in 2027 and 2028. Its regular session convenes at noon on
+      Monday, January 11, 2027. Regular sessions start on the second Monday in January of odd-numbered years.
+    </p>
+    <p>
+      Legislators could file bills for that session from November 16, 2026. Filing early is called prefiling, which is why
+      FiscalLens lists bills before the session has begun. A prefiled bill can't pass until the House and Senate meet. The
+      session's filing deadlines are listed on the bill list under "Key dates for 2027".
+    </p>
+
+    <h2 id="steps">How a bill moves</h2>
+    <p>A bill has to clear each of these steps. Many bills stop at one of them, often in committee.</p>
+    <ol class="guide-steps">
+      <li>
+        <strong>Filed.</strong> A legislator files the bill, and it gets a number: HB for a House bill, SB for a Senate bill.
+        On FiscalLens its status is <em>Introduced</em>.
+      </li>
+      <li>
+        <strong>Referred to a committee.</strong> The chamber sends the bill to a committee, which can hold a hearing and vote.
+        A <em>do pass</em> recommendation sends it back to the whole chamber; <em>do pass as amended</em> means with changes.
+      </li>
+      <li>
+        <strong>Passed by the first chamber.</strong> The bill is read a third time and voted on. Once it passes the chamber
+        where it was filed, FiscalLens shows it as <em>Engrossed</em>.
+      </li>
+      <li>
+        <strong>The other chamber.</strong> The bill goes through a committee and a vote again. If this chamber changes it,
+        the first chamber has to agree to the changes, so both pass the same text.
+      </li>
+      <li>
+        <strong>Sent to the governor.</strong> The final copy passed by both chambers is the <em>enrolled</em> bill. The
+        governor can sign it, veto it, or let it become law without signing. While the legislature is in session the
+        governor has five days (Sundays don't count) to act; after it adjourns, twenty days.
+      </li>
+      <li>
+        <strong>A veto can be overridden.</strong> A majority of the members elected to each chamber (51 in the House,
+        18 in the Senate) can pass a vetoed bill again, and it becomes law.
+      </li>
+      <li>
+        <strong>An act.</strong> A bill that becomes law gets an act number, such as Act 1 of 2027. An act with an emergency
+        clause can take effect right away. Most others take effect on the 91st day after the session ends, unless the act
+        sets a later date.
+      </li>
+    </ol>
+    <p>
+      Proposed constitutional amendments take a different path: see House and Senate joint resolutions below.
+    </p>
+
+    <h2 id="kinds">Kinds of measures</h2>
+    <p>The letters before a number say which chamber a measure started in and what kind it is.</p>
+    <dl class="glossary">
+      <div>
+        <dt id="hb-sb"><dfn>HB and SB</dfn>: House bill and Senate bill</dt>
+        <dd>A proposed law. To become law it must pass both chambers in the same form and then go to the governor.</dd>
+      </div>
+      <div>
+        <dt id="hjr-sjr"><dfn>HJR and SJR</dfn>: House and Senate joint resolutions</dt>
+        <dd>
+          A measure voted on by both chambers. The legislature uses joint resolutions to propose amendments to the Arkansas
+          Constitution. A proposed amendment doesn't go to the governor: if a majority of the members elected to each
+          chamber adopt it, it goes to the voters at the next general election. The legislature can propose no more than
+          three at a time. A joint resolution that isn't a proposed amendment doesn't go on the ballot.
+        </dd>
+      </div>
+      <div>
+        <dt id="hcr-scr"><dfn>HCR and SCR</dfn>: House and Senate concurrent resolutions</dt>
+        <dd>A statement or decision of both chambers. It doesn't create a law.</dd>
+      </div>
+      <div>
+        <dt id="hmr-smr"><dfn>HMR and SMR</dfn>: House and Senate memorial resolutions</dt>
+        <dd>A formal message from a chamber, such as a request to Congress. It doesn't create a law.</dd>
+      </div>
+      <div>
+        <dt id="hr-sr"><dfn>HR and SR</dfn>: House and Senate resolutions</dt>
+        <dd>A resolution of one chamber alone, about its own business or to recognize someone. It doesn't create a law.</dd>
+      </div>
+    </dl>
+
+    <h2 id="terms">Glossary</h2>
+    <dl class="glossary">
+      <div>
+        <dt id="act"><dfn>Act</dfn></dt>
+        <dd>A bill that has become law. Acts are numbered in order through the session.</dd>
+      </div>
+      <div>
+        <dt id="amendment"><dfn>Amendment (to a bill)</dfn></dt>
+        <dd>
+          A change to a bill's text, adopted by a committee or a chamber. Not the same as a constitutional amendment, which
+          changes the Arkansas Constitution and needs the voters' approval.
+        </dd>
+      </div>
+      <div>
+        <dt id="appropriation"><dfn>Appropriation</dfn></dt>
+        <dd>
+          A bill that lets the state spend money for a purpose, up to a set amount. Arkansas passes its budget as many
+          separate appropriation bills. The 2027 deadline to file them is March 1, unless two-thirds of each chamber agree to
+          a later one.
+        </dd>
+      </div>
+      <div>
+        <dt id="chamber"><dfn>Chamber</dfn></dt>
+        <dd>Either half of the legislature: the House of Representatives or the Senate.</dd>
+      </div>
+      <div>
+        <dt id="committee"><dfn>Committee</dfn></dt>
+        <dd>
+          A smaller group of legislators that studies bills on one subject, can hold public hearings, and recommends what the
+          whole chamber should do with them.
+        </dd>
+      </div>
+      <div>
+        <dt id="do-pass"><dfn>Do pass</dfn></dt>
+        <dd>
+          A committee's recommendation that the chamber pass a bill. "Do pass as amended" means with the committee's changes;
+          "do not pass" recommends against it.
+        </dd>
+      </div>
+      <div>
+        <dt id="emergency-clause"><dfn>Emergency clause</dfn></dt>
+        <dd>
+          A section that lets an act take effect without waiting for the usual date, because the legislature declares it
+          necessary for public peace, health and safety. It needs a separate vote of two-thirds of the members elected to each
+          chamber.
+        </dd>
+      </div>
+      <div>
+        <dt id="engrossed"><dfn>Engrossed</dfn></dt>
+        <dd>
+          As a FiscalLens status: the bill passed the chamber where it was filed. On the legislature's site, "engrossed" also
+          describes a copy of a bill with its adopted amendments written in.
+        </dd>
+      </div>
+      <div>
+        <dt id="enrolled"><dfn>Enrolled</dfn></dt>
+        <dd>Passed by both chambers in the same form. The enrolled copy is the one sent to the governor.</dd>
+      </div>
+      <div>
+        <dt id="fiscal-impact"><dfn>Fiscal impact statement</dfn></dt>
+        <dd>
+          An official estimate of what a bill would cost or save. When one has been prepared, it is attached to the bill's
+          official page. FiscalLens says who gains, who pays and how much only for bills it has checked against the bill text.
+        </dd>
+      </div>
+      <div>
+        <dt id="fiscal-session"><dfn>Fiscal session</dfn></dt>
+        <dd>A shorter session in even-numbered years, mainly for the state budget.</dd>
+      </div>
+      <div>
+        <dt id="general-assembly"><dfn>General Assembly</dfn></dt>
+        <dd>
+          Arkansas's legislature: the House of Representatives (100 members) and the Senate (35 members). Each one is numbered;
+          the 96th meets in 2027 and 2028.
+        </dd>
+      </div>
+      <div>
+        <dt id="interim"><dfn>Interim</dfn></dt>
+        <dd>The time between sessions. Committees can still meet to study issues, but bills aren't passed.</dd>
+      </div>
+      <div>
+        <dt id="introduced"><dfn>Introduced</dfn></dt>
+        <dd>Filed and given a number. An introduced bill hasn't passed either chamber.</dd>
+      </div>
+      <div>
+        <dt id="prefiling"><dfn>Prefiling</dfn></dt>
+        <dd>Filing a bill before the regular session begins. For 2027, legislators could prefile from November 16, 2026.</dd>
+      </div>
+      <div>
+        <dt id="referred"><dfn>Referred</dfn></dt>
+        <dd>Sent to a committee. "Re-referred" means moved to a different committee.</dd>
+      </div>
+      <div>
+        <dt id="regular-session"><dfn>Regular session</dfn></dt>
+        <dd>The main session, in odd-numbered years, starting on the second Monday in January. In 2027 that is January 11.</dd>
+      </div>
+      <div>
+        <dt id="sine-die"><dfn>Sine die</dfn></dt>
+        <dd>Latin for "without a day": the formal end of a session, with no day set to meet again.</dd>
+      </div>
+      <div>
+        <dt id="sponsor"><dfn>Sponsor</dfn></dt>
+        <dd>
+          A legislator who files or backs a bill. FiscalLens lists the names in the data it receives and doesn't yet separate
+          the lead sponsor from cosponsors; the official bill page does.
+        </dd>
+      </div>
+      <div>
+        <dt id="veto"><dfn>Veto</dfn></dt>
+        <dd>
+          The governor's rejection of a bill. A majority of the members elected to each chamber can override it, and the bill
+          becomes law anyway.
+        </dd>
+      </div>
+    </dl>
+
+    <h2 id="legislators">Find your legislators</h2>
+    <p>
+      You have one state representative and one state senator, each chosen by the district you live in. The legislature's
+      own sites find them from your home address:
+    </p>
+    <ul>
+      <li>
+        House: the <a href="https://arkansashouse.org/learn/district-map" target="_blank" rel="noopener noreferrer">Arkansas House of Representatives district map&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+        (arkansashouse.org).
+      </li>
+      <li>
+        Senate: the <a href="https://senate.arkansas.gov/senators/senator-search/" target="_blank" rel="noopener noreferrer">Arkansas Senate's senator search&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+        (senate.arkansas.gov).
+      </li>
+    </ul>
+    <p>
+      A ZIP code can cover parts of more than one district, so a full street address gives the right answer more often.
+      FiscalLens doesn't see anything you type on those sites, and it never asks for your address.
+    </p>
+
+    <h2 id="following">Following a bill</h2>
+    <ul>
+      <li>
+        Each bill's official page on
+        <a href="https://arkleg.state.ar.us/Bills/Search" target="_blank" rel="noopener noreferrer">arkleg.state.ar.us&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+        has its full text, its history, votes and amendments. It is the official record; every FiscalLens bill view links to it.
+      </li>
+      <li>
+        The legislature's own
+        <a href="https://arkleg.state.ar.us/Bills/TrackingLogin" target="_blank" rel="noopener noreferrer">bill tracking&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+        can email you when a bill moves. It's a separate site with its own free account.
+      </li>
+      <li>
+        Committee meetings and floor schedules are on the legislature's
+        <a href="https://arkleg.state.ar.us/Calendars" target="_blank" rel="noopener noreferrer">calendars page&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.
+      </li>
+      <li>
+        On FiscalLens, <strong>Save bill</strong> keeps a bill in a list on this device, and the list says when a saved bill's
+        status or latest action changes. Nothing is sent anywhere; the <a href="./about.html#privacy">privacy notice</a> says how to clear it.
+      </li>
+    </ul>
+
+    <h2 id="sources">Sources</h2>
+    <ul>
+      <li>
+        Bureau of Legislative Research,
+        <a href="https://arkleg.state.ar.us/Home/FTPDocument?path=%2Fassembly%2F2027%2FDocuments%2FSession_Important_Dates_2027.pdf" target="_blank" rel="noopener noreferrer">2027 Regular Session Important Dates and Deadlines (PDF)&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>:
+        prefiling, the convening date and the filing deadlines.
+      </li>
+      <li>Arkansas Code § 10-2-101: regular sessions convene at noon on the second Monday in January of odd-numbered years.</li>
+      <li>Arkansas Constitution, article 6, section 15: the governor's time to act on bills, and overriding a veto.</li>
+      <li>Arkansas Constitution, article 5, section 1: emergency clauses and their two-thirds vote.</li>
+      <li>Arkansas Constitution, article 19, section 22: amendments proposed by the legislature, and the limit of three.</li>
+      <li>
+        Arkansas Senate,
+        <a href="https://senate.arkansas.gov/?p=4276" target="_blank" rel="noopener noreferrer">Many Bills Take Effect on 91st Day After Regular Session&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.
+      </li>
+      <li>
+        Statuses (Introduced, Engrossed, Enrolled, Passed, Vetoed, Failed) are LegiScan's, as published by
+        <a href="https://legiscan.com/" target="_blank" rel="noopener noreferrer">LegiScan&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.
+      </li>
+    </ul>
+    <p class="about-small">
+      Spotted a mistake? Report it on <a href="https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new" target="_blank" rel="noopener noreferrer">GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>.
+      This guide was last reviewed on December 18, 2026.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Legislative data provided by
+      <a href="https://legiscan.com/" target="_blank" rel="noopener noreferrer">LegiScan</a>
+      under
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
+      Bill summaries are written by AI and can contain mistakes, so check the official bill page before relying on one.
+    </p>
+    <p class="footer-about">
+      FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
+      <a href="./">Back to the bills</a> ·
+      <a href="./about.html">About and privacy</a> ·
+      <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">Source code on GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
+    </p>
+  </footer>
+</body>
+</html>

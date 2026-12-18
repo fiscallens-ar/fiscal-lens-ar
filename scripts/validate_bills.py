@@ -38,9 +38,11 @@ UNCATEGORIZED = "Uncategorized"  # only while a summary is pending
 REQUIRED_TEXT_FIELDS = ("bill_id", "title", "status", "category")
 OPTIONAL_TEXT_FIELDS = (
     "what_it_does", "supporters_argue", "critics_argue", "fiscal_note", "change_hash",
-    "status_raw", "summary_status", "stale_since",
+    "status_raw", "summary_status", "stale_since", "last_action", "last_action_chamber",
 )
 SUMMARY_STATUSES = {"pending"}
+ACTION_CHAMBERS = {"House", "Senate"}  # last_action_chamber, from the bill's LegiScan history
+ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
 
 
 def is_iso_date(value):
@@ -107,6 +109,14 @@ def validate(bills, previous=None):
         date = bill.get("last_action_date")
         if date not in (None, "") and not is_iso_date(date):
             errors.append(f"{where}: last_action_date {date!r} is not a YYYY-MM-DD date")
+        action = bill.get("last_action")
+        if isinstance(action, str) and len(action) > ACTION_MAX_LENGTH:
+            errors.append(f"{where}: last_action is longer than {ACTION_MAX_LENGTH} characters")
+        chamber = bill.get("last_action_chamber")
+        if chamber is not None and chamber not in ACTION_CHAMBERS:
+            errors.append(f"{where}: last_action_chamber {chamber!r} must be 'House' or 'Senate'")
+        elif chamber is not None and not action:
+            errors.append(f"{where}: last_action_chamber is set but last_action is missing")
 
         url = bill.get("official_url")
         if not is_allowed_url(url):

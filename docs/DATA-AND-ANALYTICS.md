@@ -34,6 +34,14 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 - A failed summary is published as `summary_status: "pending"` with empty text, not filler, and is retried on the next run even if the bill didn't change.
 - At most `MAX_SUMMARY_CALLS` summaries are written per run (default 150).
 
+### The latest action (`last_action`, `last_action_chamber`)
+
+- `last_action` is the official wording of the bill's most recent action, taken from the master list, so it costs no extra request. HTML entities are decoded and spaces collapsed. Nothing is reworded, and it's capped at 300 characters.
+- Bills that didn't change keep their record, but get `last_action` filled in from the master list. That's how records written before this field existed catch up.
+- `last_action_chamber` (`House` or `Senate`) is set only when the bill's history, fetched with its details, has an entry with the same date and the same wording. If the wording later changes without a details call, the chamber is dropped instead of being left to describe a different action.
+- The page adds a short plain-English line only for actions it recognizes with certainty ("Sent to a committee: Revenue & Taxation."), and always shows the official wording too. Anything else is shown exactly as written.
+- The validator rejects an action over 300 characters, a chamber other than House or Senate, and a chamber without an action.
+
 ### The publishing gate
 
 - `scripts/validate_bills.py` checks the new `data/bills.json`, and `data/meta.json` with `--meta`, before anything is committed.
@@ -73,8 +81,49 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 - It is not saved at all if it would exceed 2,000,000 characters. A truncated copy would be worse than none.
 - A copy dated in the future, or older than 14 days, is ignored.
 - If storage is full or blocked, the site works without a saved copy.
-- The only other thing saved is the theme choice (`fiscalscan-theme`).
-- The About page (`about.html`) lists both keys, shows what is saved on the device, and has a button that clears it.
+- The only other things saved are the theme choice (`fiscalscan-theme`) and the reader's saved bills (`fiscallens-saved-v1`, below).
+- The About page (`about.html`) lists all three keys, shows what is saved on the device, and has a button that clears it.
+
+### Saved bills (`fiscallens-saved-v1`)
+
+```json
+{ "session": "2027R", "bills": { "HB1008": { "savedAt": 1797000000000, "status": "Introduced", "lastActionDate": "2026-11-20" } } }
+```
+
+- Saved bills stay on the device. They're never sent anywhere, never put in a link, and need no account.
+- Each entry keeps the bill's status and last action date from when it was saved, or last marked as seen. A later list where either moved shows "New activity" on the card and "New since you saved…" in the bill view, until the reader chooses "Mark as seen". Only the official status and dates count as movement, never a rewritten summary.
+- A list belongs to one session (`2027R`): in 2029, HB1004 will be a different bill.
+- If storage is blocked, saving still works until the tab closes, and the page says so next to the Save button and above the Saved list.
+- Another tab's changes are picked up through the `storage` event, so two open tabs never disagree.
+
+### The list in the address
+
+The list's settings are mirrored into the address as they change (`history.replaceState`, so no extra history entries). A reload or a bookmark keeps them.
+
+| Parameter | Values |
+|---|---|
+| `topic` | `taxes-economy`, `education`, `healthcare`, `tech-energy`, `business-law` |
+| `status` | a status in the data, in lower case (`introduced`, `engrossed`…) |
+| `chamber` | `house`, `senate` |
+| `type` | `bills`, `resolutions` |
+| `tools` | `calculator` |
+| `sort` | `bill` (newest action is the default) |
+| `exact` | `1`: exact words only, no other names |
+| `q` | the search text, only in links made with "Copy link to this list"; read once on arrival, then removed from the address |
+| `bill` | the open bill |
+
+- Unknown or misspelled values are ignored rather than guessed, and are tidied out of the address.
+- The search text is never written to the address bar on its own; it goes into a link only when the reader asks for one. Saved bills and calculator numbers are never in any link.
+- **History:** a bill opened from the list gets its own history entry, so Back closes it and returns to the same list, scroll position and card, and Forward reopens it. Previous and Next replace that entry instead of adding more.
+
+### Download as CSV
+
+"Download CSV" saves the bills shown, in the order shown, as `fiscallens-ar-bills-YYYY-MM-DD.csv` (the Arkansas date of the data check).
+
+- Columns: session, bill, official title, plain-English headline (marked as AI-written), status, latest action, its chamber and date, topic, sponsors, official bill page, FiscalLens page, and when the data was checked (UTC).
+- UTF-8 with a byte-order mark, so spreadsheet apps read accents and curly quotes correctly. Every cell is quoted.
+- A cell that starts like a formula (`=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe, so a spreadsheet shows it as text instead of running it.
+- No searches, saved bills or calculator values go in.
 
 ### What the reader sees in each state
 
@@ -90,7 +139,7 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 | `?bill=` link | The bill view opens straight away, with placeholders until the data arrives |
 | `?bill=` for a bill that doesn't exist | The bill view closes; a notice says no bill matches |
 
-Every bill view shows the official arkleg.state.ar.us link, "Copy link" and "Data checked … ".
+Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save bill", "Print" and "Data checked … ". Printing hides the page's controls and adds the official link, this page's link and the data's check time, on a white page in either theme.
 
 ## 3. Usage events (privacy-first)
 
@@ -98,7 +147,7 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link" and "Dat
 
 | Event | When | Fields |
 |---|---|---|
-| `bill_opened` | A bill view opens | `bill_id`, `category`, `source` (`list`, `link` or `nav`) |
+| `bill_opened` | A bill view opens | `bill_id`, `category`, `source` (`list`, `link`, `nav`, or `history` for the browser's Back or Forward) |
 | `calc_used` | The calculator changed. Recorded once after a 1.2 s pause, or when the view closes. | `bill_id`, `calculator`, `field` (which input, not its value) |
 | `link_copied` | "Copy link" worked | `bill_id`, `category` |
 | `source_clicked` | An official link was opened | `bill_id`, `kind` (`bill_page` or `bill_text`) |
@@ -134,14 +183,14 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link" and "Dat
 | A scheduled run is skipped by GitHub | `last_checked` stops moving; after 12 h readers see the "out of date" notice. |
 | The reader goes offline or the request hangs | After 15 s at most: the saved copy with a dated notice, or a clear error with "Try again". |
 | `meta.json` is missing or malformed | The list still loads. The "Data checked" line above the list is hidden, bill views say the check time isn't recorded yet, and no staleness notice can be shown. |
-| localStorage is full, blocked or cleared | No saved copy: the page works, just without the offline fallback. |
+| localStorage is full, blocked or cleared | No saved copy: the page works, just without the offline fallback. Saved bills last until the tab closes, and the page says so. |
 | An analytics script is blocked | Nothing. Events stay in memory only. |
 | Clipboard access is blocked | "Copy link" says to copy the address bar instead, and no event is recorded. |
 
 ## 5. Tests
 
 - `python -m unittest discover -s tests`:
-  - `test_fetch_bills.py`: session matching, status codes, pending summaries and their retry, `last_checked` and `last_changed`, a bad master list, one bill failing (`stale_since`), 429 handling, the call budget, and that errors never include the API key.
-  - `test_validate_bills.py`: the publishing gate.
+  - `test_fetch_bills.py`: session matching, status codes, pending summaries and their retry, `last_checked` and `last_changed`, a bad master list, one bill failing (`stale_since`), 429 handling, the call budget, the latest action and its chamber, and that errors never include the API key.
+  - `test_validate_bills.py`: the publishing gate, including the latest-action fields.
   - `test_roadmap.py`: the roadmap tracker.
-- `python tests/run_browser_tests.py`: the loading states, saved-copy fallback, overlapping loads, freshness notices, deep links, empty states and every event above. It also checks that a full visit only contacts the hosts the privacy notice lists, and saves only the two listed keys.
+- `python tests/run_browser_tests.py`: the loading states, saved-copy fallback, overlapping loads, freshness notices, deep links, empty states and every event above. It also covers the chamber and type filters, search aliases, the list in the address, Back and Forward, saved bills (including blocked storage), the CSV download, the latest-action lines, the session banner, resolutions, the "Jump to" list and the guide. It checks that a full visit only contacts the hosts the privacy notice lists, and saves only the three listed keys.

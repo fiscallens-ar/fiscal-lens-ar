@@ -212,6 +212,49 @@ def map_status(raw_status):
     return UNCONFIRMED_STATUS, "missing" if raw_status in (None, "") else str(raw_status)
 
 
+ACTION_MAX_LENGTH = 300  # keep in step with scripts/validate_bills.py
+ACTION_CHAMBERS = {"H": "House", "S": "Senate"}
+
+
+def clean_action(value):
+    """The official wording of an action, tidied for display (roadmap C01).
+
+    Entities are decoded and runs of spaces collapsed; nothing is reworded. The
+    site adds its own plain-English line beside it and always keeps this text.
+    """
+    return " ".join(html.unescape(str(value or "")).split())[:ACTION_MAX_LENGTH]
+
+
+def action_chamber(bill, last_action, last_action_date):
+    """'House' or 'Senate' where the latest action happened, or None if unsure.
+
+    Taken only from a history entry with the same date and the same wording as
+    the master list's latest action, so it always describes that action.
+    """
+    if not last_action:
+        return None
+    history = bill.get("history") if isinstance(bill.get("history"), list) else []
+    for event in reversed(history):
+        if not isinstance(event, dict):
+            continue
+        if str(event.get("date") or "")[:10] == last_action_date and clean_action(event.get("action")) == last_action:
+            return ACTION_CHAMBERS.get(str(event.get("chamber") or "").strip().upper())
+    return None
+
+
+def with_latest_action(record, last_action):
+    """A kept record with the master list's latest action added (it fills in older records).
+
+    The chamber stays only while the wording is unchanged, since it described that wording.
+    """
+    if not last_action or record.get("last_action") == last_action:
+        return record
+    record = dict(record)
+    record["last_action"] = last_action
+    record.pop("last_action_chamber", None)
+    return record
+
+
 def decode_bill_text(legiscan_key, bill):
     texts = bill.get("texts")
     if not isinstance(texts, list) or not texts:
@@ -453,9 +496,14 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         bill_id = metadata.get("number")
         change_hash = metadata.get("change_hash")
         last_action_date = (metadata.get("last_action_date") or "")[:10]
+        last_action = clean_action(metadata.get("last_action"))
         previous = existing_by_id.get(bill_id)
         unchanged = bool(previous) and previous.get("change_hash") == change_hash \
             and previous.get("last_action_date") == last_action_date
+        if unchanged:
+            # Same bill, same date: the master list's wording fills in records
+            # written before last_action was kept. Costs no extra request.
+            previous = with_latest_action(previous, last_action)
 
         if unchanged and previous.get("summary_status") != "pending":
             updated.append(previous)
@@ -520,6 +568,11 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             "calculator_id": previous.get("calculator_id") if previous else None,
             "change_hash": change_hash,
         }
+        if last_action:
+            record["last_action"] = last_action
+            chamber = action_chamber(bill, last_action, last_action_date)
+            if chamber:
+                record["last_action_chamber"] = chamber
         if status_raw is not None:
             record["status_raw"] = status_raw
         updated.append(apply_summary(record, summary, previous))
