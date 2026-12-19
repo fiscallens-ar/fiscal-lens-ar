@@ -17,8 +17,19 @@ let savedOnly = false;
 let exactOnly = false;
 /** A ?status= from the address, applied once the data says which statuses exist. */
 let pendingStatusParam = null;
-/** How many bills each sponsor name appears on, for "see their other bills". */
+/** A ?committee= or ?sponsor= from the address, applied once the list has loaded. */
+let pendingCommitteeParam = null;
+let pendingSponsorParam = null;
+/** How many bills each sponsor name appears on, for "see their other bills" (older data, names only). */
 let sponsorBillCounts = new Map();
+/** Sponsors by LegiScan ID (roadmap H02): id -> { id, name, party, district, committee, count, leadCount }. */
+let sponsorIndex = new Map();
+/** "Bills sponsored by ...": a LegiScan ID, or null. Lead sponsor only when leadOnly. */
+let sponsorFilter = null;
+let leadOnly = false;
+/** How many of visibleBills have a card on the page (roadmap L05), and for which list. */
+let cardsRendered = 0;
+let renderedListKey = "";
 /** Bills saved on this device (roadmap I01): bill_id -> { savedAt, status, lastActionDate }. */
 let savedBills = new Map();
 /** "ok", or "blocked" when the browser refuses storage: saved bills then last for this tab only. */
@@ -64,6 +75,13 @@ const sortFilter = document.querySelector("#sort-filter");
 const calculatorFilter = document.querySelector("#calculator-filter");
 const chamberFilter = document.querySelector("#chamber-filter");
 const typeFilter = document.querySelector("#type-filter");
+const committeeFilter = document.querySelector("#committee-filter");
+const committeeField = document.querySelector("#committee-field");
+const sponsorNote = document.querySelector("#sponsor-note");
+const listMore = document.querySelector("#list-more");
+const listMoreStatus = document.querySelector("#list-more-status");
+const showMoreButton = document.querySelector("#show-more");
+const showAllButton = document.querySelector("#show-all");
 const sessionBanner = document.querySelector("#session-banner");
 const viewSwitch = document.querySelector("#view-switch");
 const viewAllButton = document.querySelector("#view-all");
@@ -311,6 +329,8 @@ function applySnapshot(data, meta, source) {
       const displayId = formatBillId(bill.bill_id);
       const sponsorsText = Array.isArray(bill.sponsors) ? bill.sponsors.join(" ") : "";
       const measure = measureInfo(bill.bill_id);
+      const sponsorRefs = readSponsorRefs(bill.sponsor_refs);
+      const committee = readCommittee(bill.committee);
       return {
         ...bill,
         displayId,
@@ -320,9 +340,16 @@ function applySnapshot(data, meta, source) {
         chamber: measure.chamber,
         isBill: measure.isBill,
         isConstitutionalAmendment: isConstitutionalAmendment(bill),
+        numberKey: billNumberKey(bill.bill_id),
+        sponsorRefs,
+        sponsorIds: new Set((sponsorRefs || []).filter((ref) => ref.id).map((ref) => ref.id)),
+        leadIds: new Set((sponsorRefs || []).filter((ref) => ref.id && ref.type === "primary").map((ref) => ref.id)),
+        // undefined: not recorded yet; null: not in a committee now; else { id, name, chamber }.
+        committeeInfo: committee,
+        committeeKey: committeeKeyOf(committee),
         // displayId lets "HB 1004" (with a space) match as well as "HB1004". Folded
         // (lower case, no punctuation) so "homeowners association" finds "Homeowners' Associations".
-        haystack: ` ${foldText(`${bill.bill_id} ${displayId} ${bill.title} ${bill.what_it_does || ""} ${sponsorsText} ${bill.last_action || ""}`)} `,
+        haystack: ` ${foldText(`${bill.bill_id} ${displayId} ${bill.title} ${bill.what_it_does || ""} ${sponsorsText} ${bill.last_action || ""} ${committee?.name || ""}`)} `,
       };
     });
   linkSameTitleBills(bills);
@@ -330,6 +357,17 @@ function applySnapshot(data, meta, source) {
   bills.forEach((bill) => (Array.isArray(bill.sponsors) ? bill.sponsors : []).forEach((name) => {
     sponsorBillCounts.set(name, (sponsorBillCounts.get(name) || 0) + 1);
   }));
+  sponsorIndex = buildSponsorIndex(bills);
+  // A ?sponsor= link waited for the list; an ID nobody in the list has is ignored.
+  if (pendingSponsorParam !== null) {
+    sponsorFilter = sponsorIndex.has(pendingSponsorParam) ? pendingSponsorParam : null;
+    if (sponsorFilter === null) leadOnly = false;
+    pendingSponsorParam = null;
+  } else if (sponsorFilter !== null && !sponsorIndex.has(sponsorFilter)) {
+    sponsorFilter = null;
+    leadOnly = false;
+  }
+  detailCache.clear(); // details are matched to this list's change_hash values
   dataMeta = isUsableMeta(meta) ? meta : null;
   dataSource = source;
 
@@ -350,6 +388,7 @@ function showLoading() {
   emptyState.hidden = true;
   loadError.hidden = true;
   searchNote.hidden = true;
+  listMore.hidden = true;
   grid.setAttribute("aria-busy", "true");
   resultsCount.textContent = "Loading bills…";
   if (!grid.querySelector(".skeleton-card") || grid.querySelector(".bill-card")) {
@@ -361,6 +400,7 @@ function showLoadError(error) {
   grid.innerHTML = "";
   emptyState.hidden = true;
   searchNote.hidden = true;
+  listMore.hidden = true;
   resultsCount.textContent = "";
   // Un-hide first, then fill in: a live region announces text that changes while it is shown.
   loadError.hidden = false;
@@ -825,6 +865,91 @@ function linkSameTitleBills(list) {
   });
 }
 
+/** "HB1008" -> "HB  001008": sorts by prefix, then by number (SB9 before SB10), as plain text. */
+function billNumberKey(billId) {
+  const match = String(billId ?? "").toUpperCase().match(/^([A-Z]+)(\d+)$/);
+  return match ? `${match[1].padEnd(4, " ")}${match[2].padStart(6, "0")}` : String(billId ?? "");
+}
+
+/* Committees and sponsors (roadmaps G01, H02) ----------------------------
+ * From LegiScan, through the sync bot: the committee a bill is waiting in, and
+ * its sponsors with LegiScan's IDs and roles. Read defensively: anything odd is
+ * left out, and older records without these fields say "not recorded yet".
+ * ---------------------------------------------------------------------- */
+const SPONSOR_ROLES = ["primary", "joint", "cosponsor", "sponsor"];
+const PARTY_NAMES = { R: "Republican", D: "Democrat", I: "Independent", L: "Libertarian", G: "Green" };
+
+/** undefined (not recorded yet), null (not in a committee now) or { id, name, chamber }. */
+function readCommittee(raw) {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object") return null;
+  const id = Number.isInteger(raw.id) && raw.id > 0 ? raw.id : null;
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (!id && !name) return null;
+  const chamber = raw.chamber === "House" || raw.chamber === "Senate" ? raw.chamber : "";
+  return { id, name, chamber };
+}
+
+/** The committee filter's value for a bill: its LegiScan ID, or chamber and name when there is none. */
+function committeeKeyOf(committee) {
+  if (!committee) return "";
+  if (committee.id) return String(committee.id);
+  return committee.name ? `${committee.chamber}:${committee.name}` : "";
+}
+
+/** "Judiciary (Senate)": the committee's name tidied, with its chamber once (never "(Senate) (Senate)"). */
+function committeeLabel(committee) {
+  const name = committeeName(committee.name, committee.chamber);
+  return committee.chamber ? `${name} (${committee.chamber})` : name;
+}
+
+/** Sponsors with an ID and a known role, in LegiScan's order; null when the record has none (older data). */
+function readSponsorRefs(raw) {
+  if (!Array.isArray(raw)) return null;
+  return raw
+    .filter((ref) => ref && typeof ref.name === "string" && ref.name.trim())
+    .map((ref) => ({
+      id: Number.isInteger(ref.id) && ref.id > 0 ? ref.id : null,
+      name: ref.name.trim(),
+      type: SPONSOR_ROLES.includes(ref.type) ? ref.type : "sponsor",
+      party: typeof ref.party === "string" ? ref.party.trim() : "",
+      district: typeof ref.district === "string" ? ref.district.trim() : "",
+      committee: ref.committee === true,
+    }));
+}
+
+function buildSponsorIndex(list) {
+  const index = new Map();
+  list.forEach((bill) => (bill.sponsorRefs || []).forEach((ref) => {
+    if (!ref.id) return;
+    const entry = index.get(ref.id) || { ...ref, count: 0, leadCount: 0, bills: new Set() };
+    if (entry.bills.has(bill.bill_id)) return; // listed twice on one bill: count it once
+    entry.bills.add(bill.bill_id);
+    entry.count += 1;
+    if (ref.type === "primary") entry.leadCount += 1;
+    index.set(ref.id, entry);
+  }));
+  return index;
+}
+
+/** "HD-012" -> "House District 12"; anything else is shown as LegiScan sent it. */
+function districtLabel(district) {
+  const match = String(district || "").match(/^([HS])D-?0*(\d+)$/i);
+  if (!match) return String(district || "");
+  return `${match[1].toUpperCase() === "H" ? "House" : "Senate"} District ${match[2]}`;
+}
+
+/** "Republican, House District 12", "a committee", or "" when LegiScan gave neither. */
+function sponsorDetails(ref) {
+  if (ref.committee) return "a committee";
+  return [PARTY_NAMES[ref.party] || ref.party, districtLabel(ref.district)].filter(Boolean).join(", ");
+}
+
+function sponsorDisplayName(ref) {
+  const details = sponsorDetails(ref);
+  return details ? `${ref.name} (${details})` : ref.name;
+}
+
 /* ------------------------------------------------------------------ *
  * Filters
  *
@@ -869,6 +994,44 @@ function buildFilters() {
     if (wanted) statusFilter.value = wanted;
     pendingStatusParam = null;
   }
+  buildCommitteeFilter();
+}
+
+/**
+ * The committee each bill is waiting in now, grouped by chamber (roadmap G01). It
+ * filters by the current committee only: a bill sent on to another committee
+ * leaves the old one's list, and its history keeps the old referral. Hidden
+ * until a bill in the data has a committee.
+ */
+function buildCommitteeFilter() {
+  const previous = committeeFilter.value;
+  const committees = new Map();
+  bills.forEach((bill) => {
+    if (bill.committeeKey && bill.committeeInfo?.name) committees.set(bill.committeeKey, bill.committeeInfo);
+  });
+  committeeFilter.innerHTML = '<option value="All">Any committee</option>';
+  ["House", "Senate", ""].forEach((chamber) => {
+    // Within a chamber's group the chamber goes unsaid ("Judiciary", not "Judiciary (Senate)").
+    const label = (committee) => committeeName(committee.name, committee.chamber);
+    const members = [...committees.entries()].filter(([, committee]) => committee.chamber === chamber)
+      .sort(([, a], [, b]) => label(a).localeCompare(label(b)));
+    if (members.length === 0) return;
+    const group = document.createElement("optgroup");
+    group.label = chamber ? `${chamber} committees` : "Other committees";
+    members.forEach(([key, committee]) => {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = label(committee);
+      group.appendChild(option);
+    });
+    committeeFilter.appendChild(group);
+  });
+  committeeField.hidden = committees.size === 0;
+  committeeFilter.value = committees.has(previous) ? previous : "All";
+  if (pendingCommitteeParam !== null) {
+    if (committees.has(pendingCommitteeParam)) committeeFilter.value = pendingCommitteeParam;
+    pendingCommitteeParam = null;
+  }
 }
 
 function syncCategoryPills({ animate = true } = {}) {
@@ -901,7 +1064,8 @@ if (motion) {
 /** Number of narrowing filters in effect (sort order and the Saved view are not filters). */
 function countActiveFilters() {
   return [activeCategory !== "All", statusFilter.value !== "All", chamberFilter.value !== "All",
-    typeFilter.value !== "All", calculatorFilter.value !== "All"].filter(Boolean).length;
+    typeFilter.value !== "All", calculatorFilter.value !== "All", committeeFilter.value !== "All",
+    sponsorFilter !== null].filter(Boolean).length;
 }
 
 /** Updates the mobile "Filters" badge, the Reset button and the Done label. */
@@ -912,12 +1076,14 @@ function updateFilterSummary() {
   filterToggle.classList.toggle("has-active", count > 0);
   filterToggle.setAttribute("aria-label", count > 0 ? `Filters, ${count} active` : "Filters");
   filterReset.disabled = count === 0;
-  filterDone.textContent = `Show ${visibleBills.length} ${visibleBills.length === 1 ? "bill" : "bills"}`;
+  filterDone.textContent = `Show ${visibleBills.length.toLocaleString("en-US")} ${visibleBills.length === 1 ? "bill" : "bills"}`;
 }
 
 function resetFilters() {
   activeCategory = "All";
-  [statusFilter, chamberFilter, typeFilter, calculatorFilter].forEach((select) => { select.value = "All"; });
+  [statusFilter, chamberFilter, typeFilter, calculatorFilter, committeeFilter].forEach((select) => { select.value = "All"; });
+  sponsorFilter = null;
+  leadOnly = false;
   syncCategoryPills();
   renderBills();
 }
@@ -1018,10 +1184,102 @@ function passesFilters(bill) {
     && (chamber === "All" || bill.chamber === chamber)
     && (type === "All" || (type === "bills" ? bill.isBill : !bill.isBill))
     && (calculatorFilter.value === "All" || Boolean(bill.calculator))
+    && (committeeFilter.value === "All" || bill.committeeKey === committeeFilter.value)
+    && (sponsorFilter === null || (leadOnly ? bill.leadIds : bill.sponsorIds).has(sponsorFilter))
     && (!savedOnly || savedBills.has(bill.bill_id));
 }
 
 let handoffTimer = 0;
+
+/**
+ * Cards are drawn in batches (roadmap L05). With 2,000 bills, building every card
+ * on each keystroke would make typing lag on a slow phone. The count, Previous and
+ * Next, and the CSV download always use the whole list; "Show more" and "Show all"
+ * add cards, and keyboard focus moves to the first new one.
+ */
+const CARD_BATCH = 48;
+
+/** Anything that changes which bills are listed, or their order. */
+function currentListKey() {
+  return `${listStateKey()}|${savedOnly}`;
+}
+
+/**
+ * A bill's card, built once and kept while nothing on it changes (its Saved state,
+ * or the other name it was found by), so a card that comes back when a search is
+ * undone or a filter cleared isn't built again. A reloaded list brings new bill
+ * objects, and with them new cards.
+ */
+let cardCache = new WeakMap(); // bill -> { key, card }
+
+function cardFor(bill) {
+  const alias = aliasMatches.get(bill.bill_id);
+  const key = `${savedBills.has(bill.bill_id) ? `saved:${changeSinceSaved(bill)}` : ""}|${alias ? `${alias.typed}|${alias.other}` : ""}`;
+  const cached = cardCache.get(bill);
+  if (cached?.key === key) return cached.card;
+  const card = createBillCard(bill);
+  cardCache.set(bill, { key, card });
+  return card;
+}
+
+/**
+ * Makes the list hold exactly these cards, in this order, touching only what
+ * differs. A card already in its place stays put: a redraw that changes one card
+ * (a bill saved) leaves the rest of the page, its scroll position and focus alone.
+ */
+function placeCards(cards) {
+  let current = grid.firstElementChild;
+  cards.forEach((card) => {
+    if (card === current) current = current.nextElementSibling;
+    else grid.insertBefore(card, current);
+  });
+  while (current) {
+    const next = current.nextElementSibling;
+    current.remove();
+    current = next;
+  }
+}
+
+/** Adds cards up to `upTo` bills into the list. Returns the index of the first new card. */
+function appendCards(upTo) {
+  const first = cardsRendered;
+  const end = Math.min(visibleBills.length, upTo);
+  if (end > first) {
+    const fragment = document.createDocumentFragment();
+    for (let i = first; i < end; i++) fragment.appendChild(cardFor(visibleBills[i]));
+    grid.appendChild(fragment);
+    cardsRendered = end;
+  }
+  updateListMore();
+  return first;
+}
+
+function updateListMore() {
+  const total = visibleBills.length;
+  const remaining = total - cardsRendered;
+  listMore.hidden = remaining <= 0;
+  if (remaining <= 0) return;
+  listMoreStatus.textContent = `Showing ${cardsRendered.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${savedOnly ? "saved bills" : "bills"}.`;
+  showMoreButton.textContent = `Show ${Math.min(CARD_BATCH, remaining)} more`;
+  showAllButton.hidden = remaining <= CARD_BATCH;
+  showAllButton.textContent = `Show all ${total.toLocaleString("en-US")}`;
+}
+
+/** Puts a bill's card on the page if the list has it, adding batches as needed (closing a bill, Back). */
+function ensureCardRendered(billId) {
+  if (!billId) return;
+  const index = visibleBills.findIndex((bill) => bill.bill_id === billId);
+  if (index >= cardsRendered) appendCards(Math.ceil((index + 1) / CARD_BATCH) * CARD_BATCH);
+}
+
+function showMoreCards(upTo) {
+  const first = appendCards(upTo);
+  // Continue from the first new card, so keyboard and screen reader users don't start over.
+  grid.querySelectorAll(".bill-card")[first]?.focus();
+}
+
+showMoreButton.addEventListener("click", () => showMoreCards(cardsRendered + CARD_BATCH));
+showAllButton.addEventListener("click", () => showMoreCards(visibleBills.length));
 
 function renderBills({ handoff = false } = {}) {
   const search = interpretQuery(searchInput.value);
@@ -1037,28 +1295,39 @@ function renderBills({ handoff = false } = {}) {
   const queryMatches = bills.filter((bill) => literal.has(bill) || aliasMatches.has(bill.bill_id));
   visibleBills = queryMatches.filter(passesFilters);
 
-  const byNumber = (a, b) => a.bill_id.localeCompare(b.bill_id, undefined, { numeric: true });
+  // Plain text comparisons of precomputed keys: quick enough for thousands of bills.
+  const byNumber = (a, b) => (a.numberKey < b.numberKey ? -1 : a.numberKey > b.numberKey ? 1 : 0);
   if (search.billNumber) {
     const exact = (bill) => (bill.bill_id.toUpperCase() === search.billNumber ? 0 : 1);
     visibleBills.sort((a, b) => exact(a) - exact(b) || byNumber(a, b));
+  } else if (sortFilter.value === "bill") {
+    visibleBills.sort(byNumber);
   } else {
-    visibleBills.sort((a, b) => sortFilter.value === "bill"
-      ? byNumber(a, b)
-      : (b.last_action_date || "").localeCompare(a.last_action_date || ""));
+    visibleBills.sort((a, b) => {
+      const dateA = a.last_action_date || "";
+      const dateB = b.last_action_date || "";
+      return dateA < dateB ? 1 : dateA > dateB ? -1 : 0;
+    });
   }
 
-  grid.innerHTML = "";
   const count = visibleBills.length;
+  const shown = count.toLocaleString("en-US");
   resultsCount.textContent = savedOnly
-    ? `${count} saved ${count === 1 ? "bill" : "bills"}`
-    : `${count} ${count === 1 ? "bill" : "bills"} found`;
+    ? `${shown} saved ${count === 1 ? "bill" : "bills"}`
+    : `${shown} ${count === 1 ? "bill" : "bills"} found`;
   renderSearchNote(search);
   renderEmptyState(search, queryMatches);
   renderSavedNote();
+  renderSponsorNote();
 
-  const fragment = document.createDocumentFragment();
-  visibleBills.forEach((bill) => fragment.appendChild(createBillCard(bill)));
-  grid.appendChild(fragment);
+  // The same list redrawn (a bill saved, marked as seen) keeps the cards already
+  // shown, so the page doesn't shrink under the reader. A new search or filter starts over.
+  const listKey = currentListKey();
+  const keep = listKey === renderedListKey ? cardsRendered : 0;
+  renderedListKey = listKey;
+  cardsRendered = Math.min(count, Math.max(CARD_BATCH, keep));
+  placeCards(visibleBills.slice(0, cardsRendered).map(cardFor));
+  updateListMore();
 
   // Skeleton handoff: the first real cards fade in where the placeholders were.
   // Content is clickable at once; nothing waits for the animation.
@@ -1140,6 +1409,8 @@ function renderEmptyState(search, queryMatches) {
   if (chamberFilter.value !== "All") buttons.push(["chamber", "Show both chambers"]);
   if (typeFilter.value !== "All") buttons.push(["type", "Show every type"]);
   if (calculatorFilter.value !== "All") buttons.push(["calculator", "Include bills without a calculator"]);
+  if (committeeFilter.value !== "All") buttons.push(["committee", "Show every committee"]);
+  if (sponsorFilter !== null) buttons.push(["sponsor", leadOnly ? "Include bills they cosponsor" : "Show every sponsor's bills"]);
   const exactButton = search.aliasesOff
     ? `<button type="button" class="empty-action" data-exact="off">Also find other names for “${escapeHtml(search.variants[0].typed)}”</button>`
     : "";
@@ -1147,11 +1418,12 @@ function renderEmptyState(search, queryMatches) {
   let html;
   if (queryMatches.length > 0 && buttons.length > 0) {
     const count = queryMatches.length;
+    const shown = count.toLocaleString("en-US");
     const onlySaved = savedOnly && buttons.length === 1;
     const hider = onlySaved ? "your saved list doesn't include" : "your filters hide";
     const lead = search.text
-      ? `${count} ${count === 1 ? "bill matches" : "bills match"} ${quoted}, but ${hider} ${count === 1 ? "it" : "them"}.`
-      : `${onlySaved ? "Your saved list doesn't include" : "Your filters hide"} all ${count} bills.`;
+      ? `${shown} ${count === 1 ? "bill matches" : "bills match"} ${quoted}, but ${hider} ${count === 1 ? "it" : "them"}.`
+      : `${onlySaved ? "Your saved list doesn't include" : "Your filters hide"} all ${shown} bills.`;
     if (buttons.length > 1) buttons.push(["all", "Clear all filters"]);
     html = `<h2>${onlySaved ? "No saved bills match" : "No bills with these filters"}</h2><p>${lead}</p>
       <div class="empty-actions">${buttons.map(([kind, label]) => `<button type="button" class="empty-action" data-loosen="${kind}">${label}</button>`).join("")}${exactButton}</div>`;
@@ -1164,7 +1436,7 @@ function renderEmptyState(search, queryMatches) {
       ? `<p class="empty-report">Think FiscalLens should have it? <a href="${escapeAttribute(missingBillReportUrl(number))}" target="_blank" rel="noopener noreferrer" data-report-missing="${escapeAttribute(number)}">Report ${billRef(formatBillId(number))} as missing on GitHub${NEW_TAB_MARK}</a></p>`
       : "";
     html = `<h2>No bills found</h2>
-      <p>Nothing in FiscalLens matches ${quoted || "that search"}${savedOnly ? " among your saved bills" : ""}. FiscalLens has ${bills.length} ${bills.length === 1 ? "bill" : "bills"} so far, and the legislature's site has every one that has been filed.</p>
+      <p>Nothing in FiscalLens matches ${quoted || "that search"}${savedOnly ? " among your saved bills" : ""}. FiscalLens has ${bills.length.toLocaleString("en-US")} ${bills.length === 1 ? "bill" : "bills"} so far, and the legislature's site has every one that has been filed.</p>
       <div class="empty-actions">${exactButton}${official}</div>${missing}`;
   }
   emptyState.innerHTML = html;
@@ -1184,6 +1456,12 @@ emptyState.addEventListener("click", (event) => {
     if (loosen === "chamber" || loosen === "all") chamberFilter.value = "All";
     if (loosen === "type" || loosen === "all") typeFilter.value = "All";
     if (loosen === "calculator" || loosen === "all") calculatorFilter.value = "All";
+    if (loosen === "committee" || loosen === "all") committeeFilter.value = "All";
+    if (loosen === "sponsor" && leadOnly) leadOnly = false;
+    else if (loosen === "sponsor" || loosen === "all") {
+      sponsorFilter = null;
+      leadOnly = false;
+    }
     if (loosen === "saved" || loosen === "all") {
       savedOnly = false;
       updateViewSwitch();
@@ -1235,11 +1513,20 @@ function categoryLabel(category) {
   return category === "Uncategorized" || !category ? "Topic not set yet" : category;
 }
 
+// One formatter, and each date formatted once: building an Intl formatter per card
+// was most of the cost of drawing a card on a slow phone (roadmap L05).
+const DAY_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+const formattedDays = new Map();
+
 function formatDate(isoDate) {
   if (!isoDate) return "Pending";
-  const parsed = new Date(`${isoDate}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) return isoDate;
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(parsed);
+  let text = formattedDays.get(isoDate);
+  if (text === undefined) {
+    const parsed = new Date(`${isoDate}T12:00:00`);
+    text = Number.isNaN(parsed.getTime()) ? String(isoDate) : DAY_FORMAT.format(parsed);
+    formattedDays.set(isoDate, text);
+  }
+  return text;
 }
 
 /*
@@ -1415,7 +1702,7 @@ function hasTextSelectionIn(element) {
  * then the summary and arguments. The official record (legal title, sponsors,
  * status, dates) and the problem report come after.
  * ------------------------------------------------------------------ */
-function openBill(bill, { fromNav = null, source = "list", originRect = null, fromHistory = false } = {}) {
+function openBill(bill, { fromNav = null, source = "list", originRect = null, fromHistory = false, track = true } = {}) {
   flushCalculatorUse();
   clearTimeout(copyResetTimer);
   const wasOpen = modal.open;
@@ -1448,6 +1735,7 @@ function openBill(bill, { fromNav = null, source = "list", originRect = null, fr
   if (bill.calculator) {
     renderCalculator(bill, modalContent.querySelector("#calculator-mount"));
   }
+  loadHistory(bill);
 
   const navList = visibleBills.length > 0 ? visibleBills : bills;
   const index = navList.findIndex((item) => item.bill_id === bill.bill_id);
@@ -1469,7 +1757,7 @@ function openBill(bill, { fromNav = null, source = "list", originRect = null, fr
       ?.focus({ preventScroll: true });
   }
 
-  trackEvent("bill_opened", { bill_id: bill.bill_id, category: bill.category, source: fromNav ? "nav" : source });
+  if (track) trackEvent("bill_opened", { bill_id: bill.bill_id, category: bill.category, source: fromNav ? "nav" : source });
 }
 
 /* ------------------------------------------------------------------ *
@@ -1602,6 +1890,7 @@ function contentsNav(bill, pendingWithoutText) {
     pendingWithoutText ? null : ["arguments-heading", "Arguments"],
     bill.calculator ? ["calculator-heading", "Calculator"] : null,
     ["record-heading", "Status and sources"],
+    ["history-heading", "History"],
   ].filter(Boolean);
   return `<nav class="bill-contents" aria-label="On this page">
       <span class="bill-contents-label" aria-hidden="true">Jump to</span>
@@ -1714,10 +2003,6 @@ const SENATE_FINDER_URL = "https://senate.arkansas.gov/senators/senator-search/"
  * this kind of measure (roadmaps B06, C06), and never whether it will pass.
  */
 function recordSection(bill) {
-  const sponsors = Array.isArray(bill.sponsors) ? bill.sponsors.filter(Boolean) : [];
-  const sponsorsList = sponsors.length > 0
-    ? sponsors.map(sponsorMarkup).join(", ")
-    : "None listed in the data FiscalLens receives. The official bill page lists its sponsors.";
   const unconfirmed = isUnconfirmed(bill.status);
   const status = unconfirmed
     ? `Not confirmed. LegiScan reported ${bill.status_raw && bill.status_raw !== "missing" ? `an unfamiliar status code (${escapeHtml(bill.status_raw)})` : "no status"}, so check the official bill page.`
@@ -1732,13 +2017,17 @@ function recordSection(bill) {
         <div><dt>Official title</dt><dd class="modal-legal-title">${escapeHtml(bill.title)}</dd></div>
         <div><dt>Type</dt><dd>${escapeHtml(typeName)} (${escapeHtml(prefix)}). <span class="record-explainer">${escapeHtml(measureExplainer(bill))}</span>
           <a class="record-more" href="./guide.html#kinds">Kinds of measures</a></dd></div>
-        <div><dt>Sponsors</dt><dd>${sponsorsList}</dd></div>
+        <div><dt>Sponsors</dt><dd>${sponsorsMarkup(bill)}</dd></div>
         <div><dt>Status</dt><dd>${status}${statusNote ? ` <span class="record-explainer">${escapeHtml(statusNote)}</span>
           <a class="record-more" href="./guide.html#steps">How a bill moves</a>` : ""}</dd></div>
         ${latestActionRow(bill)}
+        ${committeeRow(bill)}
         <div><dt>Sources</dt><dd><a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page on arkleg.state.ar.us${NEW_TAB_MARK}</a>.
           Bill data from LegiScan. ${escapeHtml(billFreshnessText())}.</dd></div>
       </dl>
+    </section>
+    ${historySection(bill)}
+    <section class="record-follow" aria-label="Following ${escapeAttribute(bill.displayId)}">
       <p class="state-alerts"><strong>Want an email when ${billRef(bill.displayId)} moves?</strong>
         The Arkansas Legislature's own site can send one. It's a separate site with its own free account, and FiscalLens never sees your email address.
         <a href="${STATE_TRACKING_URL}" target="_blank" rel="noopener noreferrer">Set up tracking for ${billRef(bill.displayId)} on arkleg.state.ar.us${NEW_TAB_MARK}</a></p>
@@ -1751,7 +2040,61 @@ function recordSection(bill) {
     </section>`;
 }
 
-/** A sponsor with more than one bill here becomes a button that lists them all. */
+/**
+ * Sponsors grouped by role (roadmap H02): lead sponsors first, each with party and
+ * district when LegiScan gives them, so two members with the same name read
+ * differently. Older data lists names only. No list at all says so, with the source.
+ */
+function sponsorsMarkup(bill) {
+  const refs = bill.sponsorRefs;
+  if (refs?.length) {
+    const groups = [["primary", "Lead sponsor", "Lead sponsors"], ["joint", "Joint sponsor", "Joint sponsors"],
+      ["cosponsor", "Cosponsor", "Cosponsors"], ["sponsor", "Sponsor", "Sponsors"]];
+    return groups.map(([type, one, many]) => {
+      const members = refs.filter((ref) => ref.type === type);
+      if (members.length === 0) return "";
+      return `<span class="sponsor-group"><span class="sponsor-role">${members.length === 1 ? one : many}:</span> ${members.map(sponsorRefMarkup).join(", ")}</span>`;
+    }).join(" ");
+  }
+  const names = Array.isArray(bill.sponsors) ? bill.sponsors.filter(Boolean) : [];
+  if (names.length > 0) return names.map(sponsorMarkup).join(", ");
+  return `None listed in the data FiscalLens receives. The official bill page lists its sponsors.
+    <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Check the sponsors of ${billRef(bill.displayId)} on arkleg.state.ar.us${NEW_TAB_MARK}</a>`;
+}
+
+/** One sponsor by LegiScan ID: a button to their other bills when they have more than one here. */
+function sponsorRefMarkup(ref) {
+  const details = sponsorDetails(ref);
+  const about = details ? ` <span class="sponsor-details">(${escapeHtml(details)})</span>` : "";
+  const entry = ref.id ? sponsorIndex.get(ref.id) : null;
+  if (!entry || entry.count < 2) return `<span class="sponsor-name">${escapeHtml(ref.name)}${about}</span>`;
+  const spoken = `${ref.name}${details ? `, ${details}` : ""}: show all ${entry.count} bills in FiscalLens with this sponsor`;
+  return `<button type="button" class="link-button sponsor-link sponsor-link--member" data-sponsor-id="${ref.id}" aria-label="${escapeAttribute(spoken)}"><span class="sponsor-link-name">${escapeHtml(ref.name)}</span>${about}<span class="sponsor-count"> · ${entry.count} bills</span></button>`;
+}
+
+/**
+ * The committee the bill is waiting in, as LegiScan reports it (roadmap G01).
+ * Every case is said plainly: a named committee, one LegiScan doesn't name, none
+ * now, or not recorded yet (a record from before FiscalLens kept committees).
+ */
+function committeeRow(bill) {
+  const committee = bill.committeeInfo;
+  const official = `<a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">official bill page${NEW_TAB_MARK}</a>`;
+  let text;
+  if (committee === undefined) {
+    text = `Not recorded yet. FiscalLens adds committees at its next data update; the ${official} shows the current one.`;
+  } else if (committee === null) {
+    text = `Not waiting in a committee now, according to LegiScan. <span class="record-explainer">The ${official} has every referral.</span>`;
+  } else if (!committee.name) {
+    text = `In a committee LegiScan doesn't name. The ${official} shows which one.`;
+  } else {
+    text = `${escapeHtml(committeeLabel(committee))}. <span class="record-explainer">LegiScan lists ${billRef(bill.displayId)} as waiting in this committee.
+      Meeting times and agendas are on the <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">legislature's calendar${NEW_TAB_MARK}</a>.</span>`;
+  }
+  return `<div><dt>Committee</dt><dd>${text}</dd></div>`;
+}
+
+/** A sponsor with more than one bill here becomes a button that lists them all (older data: names only). */
 function sponsorMarkup(name) {
   const count = sponsorBillCounts.get(name) || 0;
   if (count < 2) return escapeHtml(name);
@@ -1770,6 +2113,212 @@ function latestActionRow(bill) {
     : `<span class="official-wording official-wording--only">“${escapeHtml(bill.last_action)}”</span>`;
   // The space after <br> keeps the two lines apart in copied text; on screen it collapses.
   return `<div><dt>Latest action</dt><dd>${date}${escapeHtml(chamber)}<br> ${wording}</dd></div>`;
+}
+
+/* ------------------------------------------------------------------ *
+ * History (roadmap C03)
+ *
+ * Every action LegiScan reports for the bill, oldest first, with its chamber,
+ * a plain line where one is known and the official wording; then roll calls,
+ * text versions, amendments and other filed documents. They live in a small
+ * file per bill (data/details/<BILL>.json), loaded when the bill is opened, so
+ * the list itself stays small. A file is shown only when its change_hash
+ * matches the list's record of the bill, so an older list never sits beside
+ * newer details (or the reverse) and the latest entry agrees with the card.
+ * ------------------------------------------------------------------ */
+const detailCache = new Map(); // bill_id -> { status: "ok" | "missing", data }; emptied when the list reloads
+const HISTORY_RECENT_DAYS = 5; // dates shown at first; earlier ones wait behind a button
+
+function historySection(bill) {
+  return `<section class="history" aria-labelledby="history-heading" data-history-for="${escapeAttribute(bill.bill_id)}">
+      <h3 id="history-heading" tabindex="-1">History</h3>
+      <div class="history-body" aria-busy="true">
+        <p class="history-status">Loading the history of ${billRef(bill.displayId)}…</p>
+      </div>
+    </section>`;
+}
+
+/** The bill's detail file: { status: "ok", data }, { status: "missing" } (not published yet) or { status: "error", detail }. */
+async function fetchDetails(billId) {
+  const cached = detailCache.get(billId);
+  if (cached) return cached;
+  let result;
+  try {
+    const response = await fetch(`./data/details/${encodeURIComponent(billId)}.json`, { cache: "no-cache" });
+    if (response.status === 404) {
+      result = { status: "missing" };
+    } else if (!response.ok) {
+      result = { status: "error", detail: `HTTP ${response.status}` };
+    } else {
+      const data = await response.json().catch(() => null);
+      result = data && typeof data === "object" && data.bill_id === billId
+        ? { status: "ok", data }
+        : { status: "error", detail: "the file couldn't be read" };
+    }
+  } catch {
+    result = { status: "error", detail: "the network request failed" };
+  }
+  if (result.status !== "error") detailCache.set(billId, result);
+  return result;
+}
+
+function historyBody(billId) {
+  return modalContent.querySelector(`.history[data-history-for="${CSS.escape(billId)}"] .history-body`);
+}
+
+/** Loads and shows the open bill's history. An answer for a bill that is no longer open is dropped. */
+async function loadHistory(bill) {
+  const waiting = historyBody(bill.bill_id);
+  if (!waiting) return;
+  waiting.setAttribute("aria-busy", "true");
+  const result = await fetchDetails(bill.bill_id);
+  const body = historyBody(bill.bill_id);
+  if (!body || currentModalBillId !== bill.bill_id) return;
+  body.innerHTML = historyMarkup(bill, result);
+  body.removeAttribute("aria-busy");
+}
+
+/** An https link to the legislature or LegiScan, or "" for anything else. */
+function safeLink(value) {
+  try {
+    const url = new URL(String(value ?? ""));
+    if (url.protocol === "https:" && OFFICIAL_LINK_HOSTS.has(url.hostname)) return url.href;
+  } catch {
+    // Not a parseable URL.
+  }
+  return "";
+}
+
+const isDay = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+const entriesOf = (details, field, keep) => (Array.isArray(details[field]) ? details[field] : []).filter((entry) => entry && typeof entry === "object" && keep(entry));
+const documentLink = (url, label) => (safeLink(url) ? ` <a href="${escapeAttribute(safeLink(url))}" target="_blank" rel="noopener noreferrer">${label}${NEW_TAB_MARK}</a>` : "");
+const dayOf = (entry) => (isDay(entry.date) ? `<time datetime="${entry.date}">${escapeHtml(formatDate(entry.date))}</time>` : "");
+const datedLabel = (entry) => (isDay(entry.date) ? `, ${dayOf(entry)}` : "");
+
+function historyMarkup(bill, result) {
+  const official = `<a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">See the history on arkleg.state.ar.us${NEW_TAB_MARK}</a>`;
+  if (result.status === "missing") {
+    return `<p class="history-status">The full history of ${billRef(bill.displayId)} isn't in FiscalLens yet. It's added at the next data update. ${official}</p>`;
+  }
+  if (result.status === "error") {
+    return `<p class="history-status">The history didn't load (${escapeHtml(result.detail)}). <button type="button" class="link-button" data-history-retry>Try again</button> ${official}</p>`;
+  }
+  const details = result.data;
+  if ((details.change_hash ?? null) !== (bill.change_hash ?? null)) {
+    return `<p class="history-status">This history and the rest of the page come from different updates, so it isn't shown here.
+      <button type="button" class="link-button" data-history-refresh>Load the latest list</button> ${official}</p>`;
+  }
+
+  const history = entriesOf(details, "history", (entry) => isDay(entry.date) && isText(entry.action));
+  const parts = [timelineMarkup(bill, history)];
+
+  const votes = entriesOf(details, "votes", (vote) => isDay(vote.date) && isText(vote.description));
+  if (votes.length > 0) {
+    parts.push(`<h4 class="history-subhead">Recorded votes</h4>
+      <p class="history-note">Each vote is on the motion named, such as an amendment or a committee's recommendation, which isn't always the bill's final passage.</p>
+      <ul class="history-list">${votes.map(voteMarkup).join("")}</ul>`);
+  }
+  const texts = entriesOf(details, "texts", (text) => isText(text.type));
+  if (texts.length > 0) {
+    parts.push(`<h4 class="history-subhead">Versions of the bill text</h4>
+      <ul class="history-list">${texts.map((text) => `<li>${escapeHtml(text.type)}${datedLabel(text)}.${documentLink(text.url, "Read this version")}</li>`).join("")}</ul>`);
+  }
+  const amendments = entriesOf(details, "amendments", (item) => isText(item.title) || isText(item.description));
+  if (amendments.length > 0) {
+    parts.push(`<h4 class="history-subhead">Amendments</h4>
+      <ul class="history-list">${amendments.map(amendmentMarkup).join("")}</ul>`);
+  }
+  const documents = entriesOf(details, "supplements", (item) => isText(item.type) || isText(item.title));
+  if (documents.length > 0) {
+    parts.push(`<h4 class="history-subhead">Other documents filed with it</h4>
+      <ul class="history-list">${documents.map((item) => {
+        const label = [item.type, item.title].filter(isText).filter((text, index, all) => all.indexOf(text) === index).join(": ");
+        return `<li>${escapeHtml(label)}${datedLabel(item)}.${documentLink(item.url, "Open it")}</li>`;
+      }).join("")}</ul>`);
+  }
+  const fetched = typeof details.fetched === "string" && !Number.isNaN(Date.parse(details.fetched))
+    ? `, fetched ${formatArkansasTime(new Date(details.fetched))}, after the bill's latest change` : "";
+  parts.push(`<p class="provenance">From LegiScan's copy of the official record${escapeHtml(fetched)}. Actions on the same day are in the order LegiScan reports them. The official bill page is the record. ${official}</p>`);
+  return parts.join("");
+}
+
+/** Actions grouped by date, oldest first; the latest marked. Long histories start with the recent dates. */
+function timelineMarkup(bill, history) {
+  if (history.length === 0) return `<p class="history-status">LegiScan lists no actions for ${billRef(bill.displayId)} yet.</p>`;
+  const days = [];
+  history.forEach((entry) => {
+    const day = days[days.length - 1];
+    if (day && day.date === entry.date) day.entries.push(entry);
+    else days.push({ date: entry.date, entries: [entry] });
+  });
+  const hiddenDays = days.length > HISTORY_RECENT_DAYS + 1 ? days.length - HISTORY_RECENT_DAYS : 0;
+  const hiddenActions = days.slice(0, hiddenDays).reduce((sum, day) => sum + day.entries.length, 0);
+  const latest = history[history.length - 1];
+  const items = days.map((day, index) => `<li class="timeline-day"${index < hiddenDays ? " hidden" : ""}>
+      <p class="timeline-date" tabindex="-1"><time datetime="${day.date}">${escapeHtml(formatDate(day.date))}</time></p>
+      <ol class="timeline-events">${day.entries.map((entry) => timelineEvent(entry, entry === latest)).join("")}</ol>
+    </li>`).join("");
+  const earlier = hiddenDays
+    ? `<button type="button" class="link-button timeline-earlier" data-history-earlier>Show ${hiddenDays} earlier ${hiddenDays === 1 ? "date" : "dates"} (${hiddenActions} ${hiddenActions === 1 ? "action" : "actions"})</button>`
+    : "";
+  // The card's latest action comes from LegiScan's list, the timeline from the bill itself.
+  // They should agree; if they ever don't, say so instead of letting them silently differ.
+  const agrees = !bill.last_action
+    || (latest.date === bill.last_action_date && foldText(latest.action) === foldText(bill.last_action));
+  const mismatch = agrees ? ""
+    : `<p class="history-status">The latest action shown on the list (${escapeHtml(formatDate(bill.last_action_date))}) isn't the last entry here yet. The official bill page is the record.</p>`;
+  return `${earlier}<ol class="timeline" aria-label="Actions on ${escapeAttribute(bill.displayId)}, oldest first">${items}</ol>${mismatch}`;
+}
+
+function timelineEvent(entry, isLatest) {
+  const chamber = entry.chamber === "House" || entry.chamber === "Senate" ? entry.chamber : "";
+  const plain = describeAction(entry.action, chamber);
+  const wording = plain
+    ? `${escapeHtml(plain)} <span class="official-wording">Official wording: “${escapeHtml(entry.action)}”</span>`
+    : `<span class="official-wording official-wording--only">“${escapeHtml(entry.action)}”</span>`;
+  return `<li${isLatest ? ' class="is-latest"' : ""}>${isLatest ? '<span class="timeline-latest">Latest</span> ' : ""}${chamber ? `<span class="timeline-chamber">${chamber}</span> ` : ""}${wording}</li>`;
+}
+
+/** One roll call: what it was on, the totals LegiScan gives, and the result reported for that motion. */
+function voteMarkup(vote) {
+  const counts = [["yea", "yes"], ["nay", "no"], ["not_voting", "not voting"], ["absent", "absent"]]
+    .filter(([key]) => Number.isInteger(vote[key]) && vote[key] >= 0)
+    .map(([key, label]) => `${vote[key]} ${label}`).join(", ");
+  const result = vote.passed === true ? " Reported result: passed." : vote.passed === false ? " Reported result: failed." : "";
+  const where = vote.chamber === "House" || vote.chamber === "Senate" ? ` · ${vote.chamber}` : "";
+  return `<li>${dayOf(vote)}${escapeHtml(where)} · <strong>${escapeHtml(vote.description)}</strong>${counts ? `: ${escapeHtml(counts)}.` : "."}${escapeHtml(result)}${documentLink(vote.url, "Roll call")}</li>`;
+}
+
+function amendmentMarkup(item) {
+  const label = isText(item.title) ? item.title : item.description;
+  const where = item.chamber === "House" || item.chamber === "Senate" ? ` (${item.chamber})` : "";
+  const state = item.adopted === true ? " Adopted." : item.adopted === false ? " Not adopted." : "";
+  const about = isText(item.title) && isText(item.description) ? ` <span class="record-explainer">${escapeHtml(item.description)}</span>` : "";
+  return `<li>${escapeHtml(label)}${escapeHtml(where)}${datedLabel(item)}.${escapeHtml(state)}${about}${documentLink(item.url, "Read it")}</li>`;
+}
+
+/** Shows the dates hidden at first, and moves focus to the earliest. */
+function showEarlierHistory(button) {
+  const body = button.closest(".history-body");
+  const revealed = [...body.querySelectorAll(".timeline-day[hidden]")];
+  revealed.forEach((day) => { day.hidden = false; });
+  button.remove();
+  revealed[0]?.querySelector(".timeline-date")?.focus({ preventScroll: false });
+}
+
+/** "Load the latest list": fetches the list again, then redraws the open bill with it. */
+async function refreshForHistory(billId) {
+  const body = historyBody(billId);
+  if (body) {
+    body.setAttribute("aria-busy", "true");
+    body.innerHTML = '<p class="history-status">Loading the latest list…</p>';
+  }
+  await loadBills();
+  const fresh = findBill(billId);
+  if (!fresh || !modal.open || currentModalBillId !== billId) return;
+  openBill(fresh, { source: "refresh", track: false });
+  jumpTo("history-heading");
 }
 
 function detailSection(title, text, note = "", modifier = "", headingId = "") {
@@ -1800,13 +2349,7 @@ function summaryProvenance(bill) {
 const OFFICIAL_LINK_HOSTS = new Set(["arkleg.state.ar.us", "www.arkleg.state.ar.us", "legiscan.com"]);
 
 function safeOfficialUrl(bill) {
-  try {
-    const url = new URL(String(bill.official_url ?? ""));
-    if (url.protocol === "https:" && OFFICIAL_LINK_HOSTS.has(url.hostname)) return url.href;
-  } catch {
-    // Not a parseable URL; fall through to the constructed link.
-  }
-  return officialBillUrl(bill.bill_id);
+  return safeLink(bill.official_url) || officialBillUrl(bill.bill_id);
 }
 
 /** The legislature's page for a bill number, the same address its own quick search opens. */
@@ -1835,6 +2378,8 @@ function shareUrlFor(bill) {
 function closeModal({ keepDeepLink = false, history: historyMode = "auto", restoreFocus = true } = {}) {
   if (modal.open) {
     flushCalculatorUse();
+    // Previous/Next may have gone past the cards on the page: add them, so focus can return there.
+    ensureCardRendered(currentModalBillId);
     // Shrink back toward the card of the bill being closed, if it's on the page.
     const card = currentModalBillId
       && grid.querySelector(`.bill-card[data-bill-id="${CSS.escape(currentModalBillId)}"]`);
@@ -1923,14 +2468,31 @@ modalContent.addEventListener("click", (event) => {
     window.print();
     return;
   }
-  const sponsor = event.target.closest("[data-sponsor]");
+  const sponsor = event.target.closest("[data-sponsor-id], [data-sponsor]");
   if (sponsor) {
-    showSponsorBills(sponsor.dataset.sponsor);
+    showSponsorBills({ id: Number(sponsor.dataset.sponsorId) || null, name: sponsor.dataset.sponsor || "" });
     return;
   }
   const jump = event.target.closest("[data-jump-to]");
   if (jump) {
     jumpTo(jump.dataset.jumpTo);
+    return;
+  }
+  const earlier = event.target.closest("[data-history-earlier]");
+  if (earlier) {
+    showEarlierHistory(earlier);
+    return;
+  }
+  if (event.target.closest("[data-history-retry]")) {
+    // The pressed button is about to be replaced: keep focus just above, on the heading.
+    const body = historyBody(bill.bill_id);
+    if (body) body.innerHTML = `<p class="history-status">Loading the history of ${billRef(bill.displayId)}…</p>`;
+    modalContent.querySelector("#history-heading")?.focus({ preventScroll: true });
+    loadHistory(bill);
+    return;
+  }
+  if (event.target.closest("[data-history-refresh]")) {
+    refreshForHistory(bill.bill_id);
     return;
   }
   const source = event.target.closest("a[data-source-kind]");
@@ -2160,16 +2722,27 @@ window.addEventListener("storage", (event) => {
   if (bills.length > 0) renderBills();
 });
 
-/* A sponsor's other bills --------------------------------------------------- */
-function showSponsorBills(name) {
+/* A sponsor's other bills (roadmap H02) ---------------------------------------
+ * By LegiScan's ID when the data has one, so two members with the same name
+ * never share a list; the list can be narrowed to bills they lead. Older data
+ * (names only) falls back to searching for the name in quotes.
+ * ------------------------------------------------------------------------- */
+function showSponsorBills({ id = null, name = "" }) {
   closeModal({ restoreFocus: false });
   afterHistoryBack(() => {
     activeCategory = "All";
-    [statusFilter, chamberFilter, typeFilter, calculatorFilter].forEach((select) => { select.value = "All"; });
+    [statusFilter, chamberFilter, typeFilter, calculatorFilter, committeeFilter].forEach((select) => { select.value = "All"; });
     savedOnly = false;
     updateViewSwitch();
     syncCategoryPills({ animate: false });
-    setQuery(`"${name}"`);
+    if (id && sponsorIndex.has(id)) {
+      sponsorFilter = id;
+      leadOnly = false;
+      setQuery("");
+    } else {
+      sponsorFilter = null;
+      setQuery(`"${name}"`);
+    }
     const root = document.documentElement;
     root.style.scrollBehavior = "auto";
     window.scrollTo(0, 0);
@@ -2177,6 +2750,45 @@ function showSponsorBills(name) {
     pageHeading.focus({ preventScroll: true });
   });
 }
+
+/** The line above a sponsor's list: who, how many, "Lead sponsor only" and a way back to every bill. */
+function renderSponsorNote() {
+  const sponsor = sponsorFilter === null ? null : sponsorIndex.get(sponsorFilter);
+  if (!sponsor) {
+    sponsorNote.hidden = true;
+    sponsorNote.innerHTML = "";
+    delete sponsorNote.dataset.sponsor;
+    return;
+  }
+  const summary = `${sponsor.count} ${sponsor.count === 1 ? "bill" : "bills"} in FiscalLens, ${sponsor.leadCount} as lead sponsor.`;
+  // Redrawn only for another sponsor, so the checkbox keeps focus while it filters.
+  if (sponsorNote.dataset.sponsor !== String(sponsor.id)) {
+    sponsorNote.innerHTML = `<p><strong>Bills sponsored by ${escapeHtml(sponsorDisplayName(sponsor))}</strong>
+        <span class="sponsor-note-summary">${escapeHtml(summary)}</span></p>
+      <div class="sponsor-note-actions">
+        <label class="sponsor-lead"><input type="checkbox" data-lead-only> Lead sponsor only</label>
+        <button type="button" class="link-button" data-clear-sponsor>Show every sponsor's bills</button>
+      </div>`;
+    sponsorNote.dataset.sponsor = String(sponsor.id);
+  } else {
+    sponsorNote.querySelector(".sponsor-note-summary").textContent = summary;
+  }
+  sponsorNote.querySelector("[data-lead-only]").checked = leadOnly;
+  sponsorNote.hidden = false;
+}
+
+sponsorNote.addEventListener("change", (event) => {
+  if (!event.target.matches?.("[data-lead-only]")) return;
+  leadOnly = event.target.checked;
+  renderBills();
+});
+sponsorNote.addEventListener("click", (event) => {
+  if (!event.target.closest("[data-clear-sponsor]")) return;
+  sponsorFilter = null;
+  leadOnly = false;
+  renderBills();
+  pageHeading.focus({ preventScroll: true }); // the button just pressed is gone
+});
 
 /* ------------------------------------------------------------------ *
  * The list in the address (roadmap I03)
@@ -2195,7 +2807,7 @@ const TOPIC_SLUGS = {
   "Tech & Energy": "tech-energy",
   "Business & Law": "business-law",
 };
-const LIST_PARAM_KEYS = ["topic", "status", "chamber", "type", "tools", "sort", "exact", "q"];
+const LIST_PARAM_KEYS = ["topic", "status", "chamber", "type", "committee", "sponsor", "lead", "tools", "sort", "exact", "q"];
 const MAX_QUERY_LENGTH = 200;
 
 /** The list's settings as [key, value] pairs, in a fixed order, leaving out defaults. */
@@ -2205,6 +2817,9 @@ function listParamEntries({ includeSearch = false } = {}) {
   if (statusFilter.value !== "All") entries.push(["status", statusFilter.value.toLowerCase()]);
   if (chamberFilter.value !== "All") entries.push(["chamber", chamberFilter.value]);
   if (typeFilter.value !== "All") entries.push(["type", typeFilter.value]);
+  if (committeeFilter.value !== "All") entries.push(["committee", committeeFilter.value]);
+  if (sponsorFilter !== null) entries.push(["sponsor", String(sponsorFilter)]);
+  if (sponsorFilter !== null && leadOnly) entries.push(["lead", "1"]);
   if (calculatorFilter.value !== "All") entries.push(["tools", "calculator"]);
   if (sortFilter.value === "bill") entries.push(["sort", "bill"]);
   if (exactOnly) entries.push(["exact", "1"]);
@@ -2215,7 +2830,7 @@ function listParamEntries({ includeSearch = false } = {}) {
 
 function listStateKey() {
   return JSON.stringify([activeCategory, statusFilter.value, chamberFilter.value, typeFilter.value,
-    calculatorFilter.value, sortFilter.value, exactOnly, searchInput.value]);
+    committeeFilter.value, sponsorFilter, leadOnly, calculatorFilter.value, sortFilter.value, exactOnly, searchInput.value]);
 }
 
 /**
@@ -2233,6 +2848,21 @@ function applyListParams(params, { includeSearch = false } = {}) {
   pendingStatusParam = status && !option && bills.length === 0 ? status : null;
   chamberFilter.value = ["house", "senate"].includes(value("chamber")) ? value("chamber") : "All";
   typeFilter.value = ["bills", "resolutions"].includes(value("type")) ? value("type") : "All";
+  // Committee and sponsor options come from the data: before it arrives, they wait (see
+  // buildCommitteeFilter and applySnapshot); after, an unknown value is ignored.
+  const committee = String(params.get("committee") ?? "").trim().slice(0, 120);
+  const knownCommittee = committee && [...committeeFilter.options].some((option) => option.value === committee);
+  committeeFilter.value = knownCommittee ? committee : "All";
+  pendingCommitteeParam = committee && !knownCommittee && bills.length === 0 ? committee : null;
+  const sponsorId = /^\d{1,9}$/.test(value("sponsor")) ? Number(value("sponsor")) : null;
+  if (sponsorId !== null && bills.length === 0) {
+    pendingSponsorParam = sponsorId;
+    sponsorFilter = null;
+  } else {
+    pendingSponsorParam = null;
+    sponsorFilter = sponsorId !== null && sponsorIndex.has(sponsorId) ? sponsorId : null;
+  }
+  leadOnly = (sponsorFilter !== null || pendingSponsorParam !== null) && value("lead") === "1";
   calculatorFilter.value = value("tools") === "calculator" ? "Calculator" : "All";
   sortFilter.value = value("sort") === "bill" ? "bill" : "newest";
   exactOnly = value("exact") === "1";
@@ -2285,8 +2915,16 @@ copyListLinkButton.addEventListener("click", async () => {
  * ------------------------------------------------------------------ */
 const CSV_SESSION = "2027 Regular Session, 96th General Assembly";
 const CSV_HEADER = ["Session", "Bill", "Official title", "Plain-English headline (written by AI)", "Status",
-  "Latest action", "Latest action chamber", "Latest action date", "Topic", "Sponsors",
+  "Latest action", "Latest action chamber", "Latest action date", "Committee now", "Topic", "Sponsors",
   "Official bill page", "FiscalLens page", "Data checked (UTC)"];
+
+/** The committee column, saying plainly when there is none or it isn't known. */
+function committeeCsvText(bill) {
+  const committee = bill.committeeInfo;
+  if (committee === undefined) return "Not recorded yet";
+  if (committee === null) return "None now";
+  return committee.name ? committeeLabel(committee) : "Not named by LegiScan";
+}
 
 function csvCell(value) {
   let text = String(value ?? "");
@@ -2298,7 +2936,7 @@ function billsCsv(list) {
   const checked = dataMeta?.last_checked || "";
   const rows = list.map((bill) => [
     CSV_SESSION, bill.displayId, bill.title, bill.headline, statusLabel(bill.status),
-    bill.last_action || "", bill.last_action_chamber || "", bill.last_action_date || "",
+    bill.last_action || "", bill.last_action_chamber || "", bill.last_action_date || "", committeeCsvText(bill),
     categoryLabel(bill.category), Array.isArray(bill.sponsors) ? bill.sponsors.join("; ") : "",
     safeOfficialUrl(bill), shareUrlFor(bill), checked,
   ]);
@@ -2437,7 +3075,7 @@ searchInput.addEventListener("keydown", (event) => {
     searchExpander.collapse();
   }
 });
-[statusFilter, sortFilter, calculatorFilter, chamberFilter, typeFilter].forEach((select) => {
+[statusFilter, sortFilter, calculatorFilter, chamberFilter, typeFilter, committeeFilter].forEach((select) => {
   select.addEventListener("change", () => renderBills());
 });
 // Keep focus in the field while pressing Clear, so it doesn't collapse mid-click.

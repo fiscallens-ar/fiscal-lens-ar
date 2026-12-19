@@ -793,6 +793,20 @@ main {
     background-color .22s var(--ease-flow);
 }
 
+/* Long lists (roadmap L05): past the first twelve, a card far off screen skips layout
+   and paint until it scrolls near, so a keystroke redraws only what can be seen. It
+   keeps its last measured height, and until it has one it takes a typical card's:
+   measured with the real list, with and without a latest-action line, 270-300px in
+   two or three columns and 240-260px in one. The value is the height inside the
+   padding and border, so 240px here makes a 282px card, and 216px in the 520px
+   block a 248px one; a browser test compares it with real cards. It stays in the
+   page for find-in-page, screen readers and keyboard focus. The first twelve are
+   always laid out in full, so the top of a fresh list is never an estimate. */
+.bill-card:nth-child(n+13) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 240px;
+}
+
 /* Hover: the card stays put; a flag-red rule draws across its top edge. */
 .bill-card::before {
   position: absolute;
@@ -2104,13 +2118,15 @@ svg {
   margin-top: 12px;
 }
 
-.record {
+.record,
+.history {
   margin-top: 26px;
   border-top: 1px solid var(--line-strong);
   padding-top: 18px;
 }
 
-.record > h3 {
+.record > h3,
+.history > h3 {
   margin: 0 0 8px;
   font-family: "Instrument Serif", Georgia, serif;
   font-size: 1.4rem;
@@ -2895,6 +2911,272 @@ svg {
   font-weight: 500;
 }
 
+/* Sponsors by role (roadmap H02): one line per role, party and district in grey. */
+.sponsor-group {
+  display: block;
+}
+
+.sponsor-group + .sponsor-group {
+  margin-top: 3px;
+}
+
+.sponsor-role,
+.sponsor-details {
+  color: var(--muted);
+}
+
+.sponsor-role {
+  font-weight: 600;
+}
+
+/* A member's button: the name is the link; party, district and count stay grey. */
+.sponsor-link--member {
+  text-decoration: none;
+}
+
+.sponsor-link-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sponsor-link .sponsor-details {
+  font-weight: 500;
+}
+
+/* ---- One sponsor's bills, above the list (roadmap H02) --------------------- */
+.sponsor-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+  margin: 12px 0 0;
+  border: 1px solid var(--tone-moving-line);
+  border-radius: var(--r-md);
+  padding: 9px 14px;
+  background: var(--tone-moving-bg);
+  font-size: .84rem;
+  line-height: 1.5;
+}
+
+.sponsor-note p {
+  margin: 0;
+}
+
+.sponsor-note-summary {
+  display: block;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.sponsor-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+
+.sponsor-lead {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sponsor-lead input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ---- More cards (roadmap L05) ---------------------------------------------- */
+.list-more {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 24px 0 0;
+  text-align: center;
+}
+
+.list-more-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 18px;
+}
+
+.list-more .list-action {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: .82rem;
+}
+
+.list-more .link-button {
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: .82rem;
+}
+
+/* ---- History (roadmap C03): every action, oldest first, then votes and documents ---- */
+.history-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .86rem;
+  line-height: 1.55;
+}
+
+.history-status a,
+.history-list a,
+.history .provenance a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.timeline {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A line down the left joins the dates; each date has a dot. */
+.timeline-day {
+  position: relative;
+  margin-left: 5px;
+  border-left: 2px solid var(--line);
+  padding: 0 0 12px 18px;
+}
+
+.timeline-day::before {
+  position: absolute;
+  top: 4px;
+  left: -7px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface-overlay);
+  border-radius: 50%;
+  background: var(--line-strong);
+  content: "";
+}
+
+.timeline-day:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.timeline-day:has(.is-latest)::before {
+  background: var(--navy);
+}
+
+.timeline-date {
+  margin: 0;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .66rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.timeline-events {
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-events li {
+  margin: 0 0 6px;
+  font-size: .86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.timeline-events li:last-child {
+  margin-bottom: 0;
+}
+
+/* Wording with no plain line stays beside its chamber, not under it. */
+.timeline-events .official-wording--only {
+  display: inline;
+}
+
+.timeline-chamber,
+.timeline-latest {
+  display: inline-block;
+  margin-right: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 650;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+.timeline-latest {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--navy-foreground);
+}
+
+.timeline-earlier {
+  margin: 4px 0 12px;
+  font-size: .84rem;
+}
+
+.history-subhead {
+  margin: 20px 0 6px;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.history-note {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.history-list {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.history-list li {
+  margin: 0 0 6px;
+  font-size: .86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.history .provenance {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+/* Alerts, legislators and the problem report: after the record and its history. */
+.record-follow {
+  margin-top: 26px;
+  border-top: 1px solid var(--line-strong);
+}
+
 /* Paper only: where the bill lives online (see the print rules at the end). */
 .print-only {
   display: none;
@@ -3319,6 +3601,10 @@ svg {
     padding: 16px 16px 14px;
   }
 
+  .bill-card:nth-child(n+13) {
+    contain-intrinsic-block-size: auto 216px;
+  }
+
   .card-headline {
     margin: 12px 0 6px;
     font-size: 1.04rem;
@@ -3538,10 +3824,19 @@ svg {
   #session-banner,
   .list-toolbar,
   .saved-note,
+  .sponsor-note-actions,
+  .list-more-actions,
   .notice,
   .search-note,
   .site-footer {
     display: none !important;
+  }
+
+  /* A sponsor's list stays labelled on paper; a partial list says so ("Showing 48 of 2,000"). */
+  .sponsor-note {
+    border: 0;
+    padding: 0;
+    background: none;
   }
 
   .bill-card {
@@ -3604,11 +3899,25 @@ svg {
   .calculator-block,
   .state-alerts,
   .report,
+  .record-follow,
   .record-more,
   .back-to-top,
   .bill-nav,
+  .timeline-earlier,
+  .link-button[data-history-retry],
+  .link-button[data-history-refresh],
   .link-button[data-jump="calculator"] {
     display: none !important;
+  }
+
+  /* Paper gets the whole history, including the dates folded away on screen. */
+  .timeline .timeline-day[hidden] {
+    display: block !important;
+  }
+
+  .timeline-day,
+  .history-list li {
+    break-inside: avoid;
   }
 
   .source-link {
