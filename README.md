@@ -7,11 +7,12 @@ Live site: https://fiscallens-ar.github.io/fiscal-lens-ar/
 ## What readers can do
 
 - **Search in everyday words.** Every word typed has to appear, in any order, and "quoted words" have to appear together. Bill numbers work however they're typed ("H.B. 1008", "hb1008"). A short, reviewed list of other names (ARHOME, APRN, HOA and a few more) also finds bills that use the full name. Those matches are labelled, and "Show exact words only" turns them off.
-- **Filter and sort** by topic, status, chamber (House or Senate), type (bills or resolutions) and bills with a calculator, by newest action or by bill number.
+- **Filter and sort** by topic, status, chamber (House or Senate), type (bills or resolutions), the committee a bill is waiting in now, and bills with a calculator, by newest action or by bill number. A long list shows 48 bills at a time, with "Show more" and "Show all".
+- **See a sponsor's bills.** Each sponsor in a bill view shows their role, party and district, and links to every bill they sponsor in FiscalLens, with "Lead sponsor only". Two members with the same name stay apart.
 - **Keep or share a list.** Filters and sort stay in the address, so a reload or a bookmark keeps them. "Copy link to this list" adds the search too.
 - **Save bills on this device**, with no account and nothing sent. A saved bill that moved since it was saved says so.
 - **Download the list as a spreadsheet file (CSV)**, with official links and when the data was checked.
-- **Read a bill:** a plain-English summary; who gains and who pays, where FiscalLens has checked; and the official record (type, sponsors, status and latest action, each explained). A "Jump to" list moves through the parts. Previous and Next (or the ← and → keys) page through the list, and the browser's Back and Forward buttons work as expected. Printing gives a short brief with the official link.
+- **Read a bill:** a plain-English summary; who gains and who pays, where FiscalLens has checked; the official record (type, sponsors, status, latest action and the committee it's in now, each explained); and its history: every action by date, recorded votes, versions of the text, amendments and filed documents. A "Jump to" list moves through the parts. Previous and Next (or the ← and → keys) page through the list, and the browser's Back and Forward buttons work as expected. Printing gives a short brief with the official link.
 - **Learn how it works:** `guide.html` covers the 2027 session, how a bill moves, the kinds of measures and a glossary of Arkansas legislative terms.
 
 ## How it works
@@ -19,18 +20,20 @@ Live site: https://fiscallens-ar.github.io/fiscal-lens-ar/
 ```
 LegiScan API ──> scripts/fetch_bills.py ──> Gemini (AI summary) ──> data/bills.json ──> GitHub Pages ──> browser
                  (GitHub Actions, every 6 h)                       data/meta.json            (keeps a saved copy
-                                                                   (validated before commit)  for 14 days)
+                                                                   data/details/             of the list for
+                                                                   (validated before commit)  14 days)
 ```
 
-- **No backend, no database.** `data/bills.json` is the data store, and git history is its backup and audit trail.
+- **No backend, no database.** `data/bills.json` is the data store, and git history is its backup and audit trail. Each bill's full history is in its own small file, `data/details/HB1008.json`, which the page loads only when that bill is opened.
 - **Front end:** `index.html` + `app.js` + `styles.css`, plus `interactions.js` (the four small motions) and `analytics.js` (five privacy-first usage events, not sent anywhere yet). Plain HTML, CSS and JavaScript, with no build step. `about.html` explains where the information comes from and what the site stores and sends. `guide.html` explains how Arkansas bills work. `404.html` is the page GitHub Pages shows for a missing address; `favicon.svg` and `og-image.png` are the tab icon and the link-preview image.
 - **Design tokens:** colours, corners and icon strokes are CSS variables at the top of `styles.css`. Colours are OKLCH, checked against WCAG AA in both themes; change them there, not in individual rules.
-- **Sync:** `.github/workflows/update_bills.yml` runs `scripts/fetch_bills.py`, then `scripts/validate_bills.py`. It commits only if the new data is valid and no published bill went missing. `data/meta.json` records when the data was last checked, so the page can say how fresh it is.
+- **Sync:** `.github/workflows/update_bills.yml` runs `scripts/fetch_bills.py`, then `scripts/validate_bills.py`. It commits only if the new data is valid and no published bill went missing. `data/meta.json` records when the data was last checked, so the page can say how fresh it is. A summary is written again only when what the AI would be asked changes, so a bill's new action doesn't cost an AI call.
 - **Official source:** every bill links to its page on arkleg.state.ar.us. LegiScan is a third-party copy of that data.
 
 More detail:
 - [docs/DATA-AND-ANALYTICS.md](docs/DATA-AND-ANALYTICS.md): the sync and its LegiScan budget, the saved copy in the browser, every loading and error state, and the usage events.
 - [docs/MICRO-INTERACTIONS.md](docs/MICRO-INTERACTIONS.md): how the motions work, their edge cases, and how to reuse them.
+- [docs/PERFORMANCE.md](docs/PERFORMANCE.md): how the list stays responsive with 2,000 bills on a slowed phone, and how to measure it.
 - [docs/AUDIT-2026-12-15.md](docs/AUDIT-2026-12-15.md): the full technical audit (December 2026).
 
 ## Run locally
@@ -48,10 +51,12 @@ Then open http://localhost:8000.
 No packages to install: the tests use only Python's standard library and a browser you already have (Chrome or Edge).
 
 ```bash
-python scripts/validate_bills.py               # is data/bills.json safe to publish?
-python -m unittest discover -s tests -v        # unit tests: sync script, validator, roadmap tool
-python tests/run_browser_tests.py              # ~310 checks against the real page in headless Chrome/Edge
+python scripts/validate_bills.py --details data/details   # is the data safe to publish?
+python -m unittest discover -s tests -v                    # unit tests: sync script, validator, roadmap tool
+python tests/run_browser_tests.py                          # ~360 checks against the real page in headless Chrome/Edge
 ```
+
+`python tests/perf_list.py` times the list with 2,000 bills on a slowed phone. It isn't one of the regular checks, because its times depend on the computer; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 You can also watch the browser tests run: start the local server above and open http://localhost:8000/tests/ui-tests.html.
 
@@ -64,7 +69,7 @@ Set `LEGISCAN_API_KEY` and `LLM_API_KEY` in your environment, then run:
 ```bash
 pip install -r requirements.txt
 python scripts/fetch_bills.py
-python scripts/validate_bills.py
+python scripts/validate_bills.py --details data/details
 ```
 
 GitHub Actions does the same thing on a schedule, using repository secrets with those two names. Never put either key in a file in this repository.
