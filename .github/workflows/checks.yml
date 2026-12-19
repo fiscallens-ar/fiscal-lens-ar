@@ -28,7 +28,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Validate bill data
-        run: python scripts/validate_bills.py data/bills.json --meta data/meta.json
+        run: python scripts/validate_bills.py data/bills.json --meta data/meta.json --details data/details
 
       - name: Python unit tests
         run: python -m unittest discover -s tests -v

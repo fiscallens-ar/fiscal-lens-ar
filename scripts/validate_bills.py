@@ -15,6 +15,12 @@ silently delete bills from the site.
 --meta checks data/meta.json, the record of the last successful sync, which
 the site shows as "Bill data checked ...".
 
+--details checks the folder of per-bill detail files (data/details/HB1008.json:
+action history, referrals, text versions, amendments, roll calls, documents).
+A missing folder is fine: it only appears once the sync has written one. A
+detail file that describes another version of a bill than the list is only a
+warning, because the site doesn't show it until the two agree.
+
 The sync workflow runs this before every bot commit. If it fails, nothing is
 committed, the site keeps the last good data, and GitHub emails a failure
 notice. Standard library only.
@@ -39,10 +45,18 @@ REQUIRED_TEXT_FIELDS = ("bill_id", "title", "status", "category")
 OPTIONAL_TEXT_FIELDS = (
     "what_it_does", "supporters_argue", "critics_argue", "fiscal_note", "change_hash",
     "status_raw", "summary_status", "stale_since", "last_action", "last_action_chamber",
+    "summary_input_hash",
 )
 SUMMARY_STATUSES = {"pending"}
 ACTION_CHAMBERS = {"House", "Senate"}  # last_action_chamber, from the bill's LegiScan history
 ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
+# Keep these in step with SPONSOR_TYPES, NAME_MAX_LENGTH and DETAIL_VERSION in scripts/fetch_bills.py.
+SPONSOR_TYPES = {"primary", "cosponsor", "joint", "sponsor"}
+NAME_MAX_LENGTH = 160
+DETAIL_VERSION = 1
+DETAIL_LISTS = ("history", "referrals", "texts", "amendments", "votes", "supplements")
+DETAIL_MAX_BYTES = 512 * 1024
+VOTE_COUNTS = ("yea", "nay", "not_voting", "absent", "total")
 
 
 def is_iso_date(value):
@@ -69,6 +83,58 @@ def is_iso_datetime(value):
     except ValueError:
         return False
     return True
+
+
+def is_count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def is_positive_id(value):
+    return is_count(value) and value > 0
+
+
+def is_short_text(value, limit):
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= limit
+
+
+def committee_problems(committee):
+    """What is wrong with one committee object ({id, name, chamber}, plus a date in a referral)."""
+    if not isinstance(committee, dict):
+        return ["must be an object"]
+    problems = []
+    if "name" in committee and not is_short_text(committee["name"], NAME_MAX_LENGTH):
+        problems.append(f"name must be text of at most {NAME_MAX_LENGTH} characters")
+    if "id" in committee and not is_positive_id(committee["id"]):
+        problems.append("id must be a positive whole number")
+    if "name" not in committee and "id" not in committee:
+        problems.append("needs a name or an id")
+    if committee.get("chamber") is not None and committee["chamber"] not in ACTION_CHAMBERS:
+        problems.append(f"chamber {committee['chamber']!r} must be 'House' or 'Senate'")
+    return problems
+
+
+def sponsor_ref_problems(refs, sponsors):
+    """What is wrong with sponsor_refs: sponsors with LegiScan's IDs and roles (roadmap H02)."""
+    if not isinstance(refs, list):
+        return ["sponsor_refs must be a list"]
+    problems = []
+    for index, ref in enumerate(refs):
+        where = f"sponsor_refs[{index}]"
+        if not isinstance(ref, dict) or not is_short_text(ref.get("name"), 120):
+            problems.append(f"{where} needs a name of at most 120 characters")
+            continue
+        if "id" in ref and not is_positive_id(ref["id"]):
+            problems.append(f"{where}: id must be a positive whole number")
+        if ref.get("type") not in SPONSOR_TYPES:
+            problems.append(f"{where}: type {ref.get('type')!r} must be one of {', '.join(sorted(SPONSOR_TYPES))}")
+        for key, limit in (("party", 3), ("district", 12)):
+            if key in ref and not is_short_text(ref[key], limit):
+                problems.append(f"{where}: {key} must be text of at most {limit} characters")
+        if "committee" in ref and ref["committee"] is not True:
+            problems.append(f"{where}: committee must be true when present")
+    if not problems and isinstance(sponsors, list) and [ref["name"] for ref in refs] != sponsors:
+        problems.append("sponsor_refs names don't match 'sponsors'")
+    return problems
 
 
 def validate(bills, previous=None):
@@ -105,6 +171,12 @@ def validate(bills, previous=None):
         sponsors = bill.get("sponsors", [])
         if not isinstance(sponsors, list) or not all(isinstance(name, str) for name in sponsors):
             errors.append(f"{where}: 'sponsors' must be a list of names")
+        if bill.get("sponsor_refs") is not None:
+            errors.extend(f"{where}: {problem}" for problem in sponsor_ref_problems(bill["sponsor_refs"], sponsors))
+        # The committee the bill is waiting in (roadmap G01): an object, or null for
+        # "none now". A record without the key predates it: "not known yet".
+        if bill.get("committee") is not None:
+            errors.extend(f"{where}: committee {problem}" for problem in committee_problems(bill["committee"]))
 
         date = bill.get("last_action_date")
         if date not in (None, "") and not is_iso_date(date):
@@ -183,6 +255,97 @@ def validate_meta(meta, bills=None):
     return errors, warnings
 
 
+def detail_entry_problems(field, entry):
+    """What is wrong with one entry of a detail file's list (history, votes, texts...)."""
+    if not isinstance(entry, dict):
+        return ["must be an object"]
+    problems = []
+    date = entry.get("date")
+    if field in ("history", "votes") and not is_iso_date(date):
+        problems.append("needs a YYYY-MM-DD date")
+    elif field not in ("history", "votes") and date is not None and not is_iso_date(date):
+        problems.append(f"date {date!r} is not a YYYY-MM-DD date")
+    if field != "referrals" and entry.get("chamber") is not None and entry["chamber"] not in ACTION_CHAMBERS:
+        problems.append(f"chamber {entry['chamber']!r} must be 'House' or 'Senate'")
+    if "url" in entry and not is_allowed_url(entry["url"]):
+        problems.append("url must be an https link to arkleg.state.ar.us or legiscan.com")
+    if field == "history":
+        if not is_short_text(entry.get("action"), ACTION_MAX_LENGTH):
+            problems.append(f"needs an action of at most {ACTION_MAX_LENGTH} characters")
+    elif field == "referrals":
+        problems.extend(committee_problems(entry))
+    elif field == "votes":
+        if not is_short_text(entry.get("description"), 200):
+            problems.append("needs a description of at most 200 characters")
+        problems.extend(f"{key} must be a whole number" for key in VOTE_COUNTS if key in entry and not is_count(entry[key]))
+        if "passed" in entry and not isinstance(entry["passed"], bool):
+            problems.append("passed must be true or false")
+    else:  # texts, amendments, supplements
+        labels = [key for key in ("type", "title", "description") if key in entry]
+        if not labels:
+            problems.append("needs a type or a title")
+        problems.extend(f"{key} must be text of at most 200 characters" for key in labels if not is_short_text(entry[key], 200))
+        if "adopted" in entry and not isinstance(entry["adopted"], bool):
+            problems.append("adopted must be true or false")
+    return problems
+
+
+def validate_details(details, bills=None):
+    """(errors, warnings) for the bill detail files, given as {file name without .json: parsed JSON}."""
+    errors, warnings = [], []
+    records = None
+    if isinstance(bills, list):
+        records = {bill.get("bill_id"): bill for bill in bills if isinstance(bill, dict)}
+    for name, detail in sorted(details.items()):
+        where = f"details/{name}.json"
+        if not BILL_ID.match(name):
+            errors.append(f"{where}: the file name is not a bill number like HB1008")
+            continue
+        if not isinstance(detail, dict):
+            errors.append(f"{where}: must be a JSON object")
+            continue
+        if detail.get("bill_id") != name:
+            errors.append(f"{where}: bill_id {detail.get('bill_id')!r} doesn't match the file name")
+        if detail.get("version") != DETAIL_VERSION:
+            warnings.append(f"{where}: version {detail.get('version')!r}; this checker knows version {DETAIL_VERSION}")
+        if detail.get("change_hash") is not None and not isinstance(detail["change_hash"], str):
+            errors.append(f"{where}: change_hash must be a string")
+        if detail.get("fetched") is not None and not is_iso_datetime(detail["fetched"]):
+            errors.append(f"{where}: fetched {detail['fetched']!r} is not a UTC timestamp")
+        for field in DETAIL_LISTS:
+            entries = detail.get(field, [])
+            if not isinstance(entries, list):
+                errors.append(f"{where}: '{field}' must be a list")
+                continue
+            for index, entry in enumerate(entries):
+                errors.extend(f"{where}: {field}[{index}] {problem}" for problem in detail_entry_problems(field, entry))
+        if records is not None:
+            record = records.get(name)
+            if record is None:
+                warnings.append(f"{where}: there is no {name} in the data file")
+            elif record.get("change_hash") != detail.get("change_hash"):
+                warnings.append(f"{where}: describes another version of {name} than the list (change_hash differs); "
+                                "the site won't show it until they match")
+    return errors, warnings
+
+
+def load_details(directory):
+    """({file name without .json: parsed JSON}, errors) for a folder of detail files. No folder: nothing."""
+    folder = Path(directory)
+    details, errors = {}, []
+    if not folder.is_dir():
+        return details, errors
+    for path in sorted(folder.glob("*.json")):
+        if path.stat().st_size > DETAIL_MAX_BYTES:
+            errors.append(f"details/{path.name}: larger than {DETAIL_MAX_BYTES // 1024} KB")
+            continue
+        try:
+            details[path.stem] = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            errors.append(f"details/{path.name}: not valid JSON ({exc})")
+    return details, errors
+
+
 def load_json(path):
     try:
         # utf-8-sig also accepts a byte-order mark (Notepad and PowerShell add one),
@@ -200,6 +363,7 @@ def main(argv=None):
     parser.add_argument("path", nargs="?", default="data/bills.json")
     parser.add_argument("--previous", help="last published bills.json, to catch lost bills")
     parser.add_argument("--meta", help="data/meta.json, the record of the last successful sync")
+    parser.add_argument("--details", help="data/details, the folder of per-bill detail files")
     args = parser.parse_args(argv)
 
     bills = load_json(args.path)
@@ -209,6 +373,13 @@ def main(argv=None):
         meta_errors, meta_warnings = validate_meta(load_json(args.meta), bills)
         errors += meta_errors
         warnings += meta_warnings
+    detail_count = 0
+    if args.details:
+        details, load_errors = load_details(args.details)
+        detail_errors, detail_warnings = validate_details(details, bills)
+        errors += load_errors + detail_errors
+        warnings += detail_warnings
+        detail_count = len(details)
 
     # In GitHub Actions, these prefixes show up as annotations on the run page.
     in_actions = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -221,7 +392,8 @@ def main(argv=None):
     if errors:
         print(f"FAILED: {len(errors)} error(s) in {args.path}; it must not be published.")
         return 1
-    print(f"OK: {count} bills in {args.path} ({len(warnings)} warning(s)).")
+    details_note = f", {detail_count} detail files" if args.details else ""
+    print(f"OK: {count} bills in {args.path}{details_note} ({len(warnings)} warning(s)).")
     return 0
 
 
