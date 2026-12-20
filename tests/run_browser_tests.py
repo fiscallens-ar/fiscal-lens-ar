@@ -69,7 +69,7 @@ def main():
             f"--user-data-dir={profile}",
             "--window-size=1000,1000",
             # Runs page timers in "virtual time" so the tests finish fast and reliably.
-            "--virtual-time-budget=60000",
+            "--virtual-time-budget=120000",  # a full run needs under 20 s; failed waits need the rest
             "--dump-dom",
             url,
         ]
@@ -83,7 +83,12 @@ def main():
     log = re.search(r'<pre id="log">([\s\S]*?)</pre>', result.stdout)
     summary = re.search(r'<p id="summary" data-status="(\w+)">([\s\S]*?)</p>', result.stdout)
     if log:
-        print(html.unescape(log.group(1)))
+        text = html.unescape(log.group(1))
+        print(text)
+        if os.environ.get("GITHUB_ACTIONS") == "true":  # failures as annotations, readable without a login
+            for line in text.splitlines():
+                if line.startswith("FAIL "):
+                    print(f"::error title=Browser test failed::{line[5:]}")
     if not summary or summary.group(1) == "running":
         print("The test page never finished. Browser output:")
         print(result.stderr[-2000:])
