@@ -1119,6 +1119,18 @@ async function run() {
 
   /* --- A sponsor's other bills ------------------------------------------------------ */
   {
+    // By name, as every bill was before LegiScan IDs (sponsor_refs) reached the data; the
+    // ID-based links are tested with the committees below. A copy without IDs keeps this
+    // path covered after the bot adds them to data/bills.json.
+    const sponsorFetch = w.fetch;
+    const sponsorsOf = (id) => w.eval(`bills.find((bill) => bill.bill_id === ${JSON.stringify(id)})?.sponsors?.length`);
+    const namesOnly = data.map(({ sponsor_refs, ...bill }) => bill);
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, namesOnly)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    await until(() => allListed() && !w.eval("bills.some((bill) => bill.sponsor_refs)"));
     const vaught = data.filter((bill) => (bill.sponsors || []).includes("Deann Vaught")).map((bill) => bill.bill_id).sort();
     const view = await openCard(vaught[0]);
     const sponsor = view.querySelector('.sponsor-link[data-sponsor="Deann Vaught"]');
@@ -1134,10 +1146,8 @@ async function run() {
     type(w, $("#search"), "");
     // SB12 and SB13 first arrived without sponsor lists, and LegiScan has since filled SB12's in.
     // A copy of the list without them keeps the case covered.
-    const sponsorFetch = w.fetch;
-    const sponsorsOf = (id) => w.eval(`bills.find((bill) => bill.bill_id === ${JSON.stringify(id)})?.sponsors?.length`);
     mockFetch(w, {
-      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "SB12" || bill.bill_id === "SB13"
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, namesOnly.map((bill) => (bill.bill_id === "SB12" || bill.bill_id === "SB13"
         ? { ...bill, sponsors: [], sponsor_refs: [] } : bill)))),
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
     });
@@ -1209,7 +1219,7 @@ async function run() {
     const fixture = [
       ...data.map((bill) => {
         if (bill.bill_id === "HB1011") return { ...bill, last_action: "Filed", last_action_chamber: "House", last_action_date: "2026-12-17" };
-        if (bill.bill_id === "HB1012") return { ...bill, last_action: referral, last_action_chamber: "House", last_action_date: "2026-12-17" };
+        if (bill.bill_id === "HB1012") { const { committee, ...rest } = bill; return { ...rest, last_action: referral, last_action_chamber: "House", last_action_date: "2026-12-17" }; }
         if (bill.bill_id === "HB1013") return { ...bill, last_action: unfamiliar, last_action_date: "2026-12-17" };
         if (bill.bill_id === "HB1014") return { ...bill, title: formulaTitle };
         if (bill.bill_id === "HB1015") { const { last_action, last_action_chamber, ...rest } = bill; return rest; }
@@ -1552,8 +1562,11 @@ async function run() {
     const houseReferral = "Read the first time, rules suspended, read the second time and referred to the Committee on REVENUE & TAXATION- HOUSE";
     const crossing = "Read the third time and passed and ordered transmitted to the Senate.";
     const senateReferral = "Read the first time, rules suspended, read the second time and referred to the Committee on JUDICIARY - SENATE";
+    // The list as it was before the bot added committees and sponsor IDs, so the cases below are
+    // the only ones, whatever data/bills.json holds now.
+    const bare = data.map(({ committee, sponsor_refs, ...bill }) => bill);
     // HB1008 passed the House and now waits in a Senate committee; the rest cover every committee case.
-    const committeeData = (changes = {}) => data.map((bill) => {
+    const committeeData = (changes = {}) => bare.map((bill) => {
       const base = {
         HB1008: { committee: JUDICIARY, ...people([smithR, jones]), last_action: senateReferral, last_action_chamber: "Senate", last_action_date: "2026-12-17" },
         HB1011: { committee: REVENUE, ...people([{ ...smithR, type: "cosponsor" }]), last_action: "Placed on the calendar", last_action_date: "2026-12-18" },
@@ -1596,7 +1609,7 @@ async function run() {
     const brief = (id, history, extra = {}) => ({ version: 1, bill_id: id, change_hash: byId[id].change_hash, history, ...extra });
     const fetched = {};
     let sb9Fails = true;
-    let listData = fixture;
+    let listData = bare;
     const detailRoute = (id, answer) => () => { fetched[id] = (fetched[id] || 0) + 1; return answer(); };
     mockFetch(w, {
       "bills.json": () => w.Promise.resolve(jsonResponse(w, listData)),
@@ -1612,7 +1625,10 @@ async function run() {
       "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
     });
     const committeeSelect = $("#committee-filter");
+    w.loadBills();
+    await until(() => allListed() && !w.eval("bills.some((bill) => 'committee' in bill)"));
     ok("with no committees in the data yet, there is no committee filter", $("#committee-field").hidden);
+    listData = fixture;
     w.loadBills();
     await until(() => !$("#committee-field").hidden && allListed());
 
@@ -1814,7 +1830,7 @@ async function run() {
     ok("an unknown committee or sponsor is ignored, and the address is tidied",
       allListed() && $("#committee-filter").value === "All" && $("#sponsor-note").hidden && w.location.search === "", w.location.search);
     w.loadBills();
-    await until(() => allListed() && $("#committee-field").hidden);
+    await until(() => allListed() && $("#committee-field").hidden === !data.some((bill) => bill.committee?.name));
   }
 
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
