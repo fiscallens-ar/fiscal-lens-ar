@@ -394,7 +394,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## J. Accessible reading and learning
 
-- [ ] **J01** · #79 · D2 · 3–6k · **Create a print-friendly bill brief**
+- [x] **J01** · #79 · D2 · 3–6k · **Create a print-friendly bill brief**
   - Add a print layout with a plain summary, official ID, current status, source URLs and data date. Keep calculator values out by default.
   - **Complete when** A two-page sample prints without clipped dialog content, browser controls or dark backgrounds. A paper reader can locate the original bill.
   - **Needs** A08
@@ -407,7 +407,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Go beyond automated checks with NVDA and VoiceOver. Cover search announcements, mobile filters, previous/next, closing details and error recovery.
   - **Complete when** Log versions and fix observed blockers. Both testers can identify the new bill after navigation, hear the result count and return to their place.
 
-- [ ] **J04** · #59 · D2 · 3–6k · **Support large text on narrow screens**
+- [x] **J04** · #59 · D2 · 3–6k · **Support large text on narrow screens**
   - Audit 320 CSS pixels, 200% text size, high zoom and a landscape phone with the keyboard open. Fix clipped filters, focused fields and long legal names.
   - **Complete when** The full search-to-source path remains reachable without sideways page scrolling. Sticky controls leave room for the focused content.
 

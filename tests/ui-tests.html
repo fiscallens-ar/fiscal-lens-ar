@@ -628,6 +628,22 @@ async function run() {
       allListed(), `${cardsShown(d).length} cards`);
   }
 
+  /* --- Large text on a phone (J04) ------------------------------------------------ */
+  {
+    d.documentElement.style.fontSize = "32px"; // what a reader's 200% text setting does to every rem size
+    await wait(60);
+    const card = d.querySelector(".bill-card");
+    const date = card.querySelector(".card-date").getBoundingClientRect();
+    const brand = d.querySelector(".brand").getBoundingClientRect();
+    const actions = d.querySelector(".topbar-actions").getBoundingClientRect();
+    ok("at 200% text the list still fits a phone: no sideways scrolling, a card's date stays inside the card, and the brand bar's name and buttons don't overlap",
+      d.documentElement.scrollWidth <= w.innerWidth && date.right <= card.getBoundingClientRect().right + 0.5
+      && (actions.top >= brand.bottom - 0.5 || actions.left >= brand.right - 0.5),
+      `page ${d.documentElement.scrollWidth}/${w.innerWidth}, date right ${Math.round(date.right)}, brand ${Math.round(brand.right)}x${Math.round(brand.bottom)}, actions ${Math.round(actions.left)}x${Math.round(actions.top)}`);
+    d.documentElement.style.fontSize = "";
+    await wait(60);
+  }
+
   /* --- Freshness: a warning when the data is old, none when it isn't -------- */
   {
     mockFetch(w, {

@@ -197,7 +197,7 @@ body {
   background: var(--surface-base);
   color: var(--ink);
   font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 16px;
+  font-size: 1rem; /* 16px by default; follows a reader's larger text setting, as every rem size does */
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -289,7 +289,7 @@ strong {
   background: var(--navy);
   color: var(--accent);
   font-family: "Inter", sans-serif;
-  font-size: .6rem;
+  font-size: 9.6px; /* a fixed-size drawing: its letters don't grow with a reader's text size */
   font-weight: 800;
   letter-spacing: .06em;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
@@ -850,10 +850,12 @@ main {
   }
 }
 
+/* Wraps under large text (roadmap J04), so the date drops below instead of being cut off. */
 .card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .bill-id {
@@ -1502,6 +1504,15 @@ main {
 .bill-nav button:disabled {
   cursor: not-allowed;
   opacity: .48;
+}
+
+/* A short window (a phone held sideways with the keyboard up): a pinned bar
+   would cover a third of the bill and the field being typed in, so it waits at
+   the end instead. The arrow keys still move between bills (roadmap J04). */
+@media (max-height: 500px) {
+  .bill-nav {
+    position: static;
+  }
 }
 
 .site-footer {
@@ -3483,8 +3494,11 @@ svg {
     text-align: left;
   }
 
+  /* The brand bar scrolls away here, so it can grow: under large text the
+     buttons wrap below the name instead of covering it (roadmap J04). */
   .topbar {
-    height: 60px;
+    height: auto;
+    min-height: 60px;
   }
 
   .topbar-inner,
@@ -3494,8 +3508,13 @@ svg {
   }
 
   .topbar-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 8px;
+    height: auto;
+    min-height: 60px;
+    padding: 8px 0;
   }
 
   .brand {
