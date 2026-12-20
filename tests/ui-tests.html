@@ -101,6 +101,10 @@ const boxOf = (element) => element.getBoundingClientRect();
 const sameBox = (a, b, tolerance = 1.5) => ["left", "top", "width", "height"].every((key) => Math.abs(a[key] - b[key]) <= tolerance);
 const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
 const cardsShown = (d) => [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
+// How many cards the list draws at first for `count` bills: a batch of 48 (CARD_BATCH in app.js), or all
+// of them when half a batch or less would be left over (roadmap L05). data/bills.json grows during the
+// session, so no check may assume every real bill has a card on the page.
+const drawnFor = (count) => (count - 48 <= 24 ? count : 48);
 const spaces = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
 
 /* ------------------------------------------------------------------ *
@@ -123,6 +127,14 @@ async function run() {
   let w;
   let d;
   const $ = (selector) => d.querySelector(selector);
+  /** A bill's card, drawn first if the list hasn't reached it yet (it draws 48 at a time, roadmap L05). */
+  const cardOf = (id) => {
+    w.eval(`ensureCardRendered(${JSON.stringify(id)})`);
+    return d.querySelector(`.bill-card[data-bill-id="${id}"]`);
+  };
+  /** The whole real list is back: every bill listed, its first cards drawn, no placeholders. */
+  const allListed = () => w.eval("visibleBills.length") === data.length
+    && cardsShown(d).length >= drawnFor(data.length) && !d.querySelector(".skeleton-card");
 
   /* --- First paint, motion tokens and the privacy notice (static files) --- */
   ok("index.html ships 6 card placeholders in a busy grid, so the first paint is never a blank page",
@@ -201,6 +213,10 @@ async function run() {
 
   /* --- Cards --------------------------------------------------------- */
   let cards = [...d.querySelectorAll(".bill-card")];
+  ok("the list draws its first cards: every bill, or a first batch with the rest a click away",
+    cards.length === drawnFor(data.length), `${cards.length} of ${data.length}`);
+  w.eval("appendCards(visibleBills.length)");
+  cards = [...d.querySelectorAll(".bill-card")];
   ok("every bill in data/bills.json renders", cards.length === data.length, `${cards.length}/${data.length}`);
   ok("card is a keyboard-reachable button", cards[0].getAttribute("role") === "button" && cards[0].tabIndex === 0);
   ok("card leads with a plain-English headline", (cards[0].querySelector("h3.card-headline")?.textContent || "").length > 10);
@@ -244,7 +260,7 @@ async function run() {
   ok("search combines with filters", JSON.stringify(visible) === '["HB1008"]', visible.join(","));
   d.querySelector("#filter-reset").click();
   type(w, search, "");
-  ok("Reset clears filters", d.querySelector("#filter-count").hidden && d.querySelectorAll(".bill-card").length === data.length);
+  ok("Reset clears filters", d.querySelector("#filter-count").hidden && allListed());
   type(w, search, "HB 1014");
   visible = cardsShown(d);
   ok("search matches 'HB 1014' with a space, and only that bill", JSON.stringify(visible) === '["HB1014"]', visible.join(","));
@@ -257,7 +273,7 @@ async function run() {
   const scrollBefore = w.scrollY;
   const modal = d.querySelector("#bill-modal");
   const content = d.querySelector("#modal-content");
-  const cardBehind = d.querySelector('.bill-card[data-bill-id="HB1014"]');
+  const cardBehind = cardOf("HB1014");
   const cardBoxBefore = boxOf(cardBehind);
   cardBehind.querySelector(".legal-title").click();
   await wait(40);
@@ -308,7 +324,7 @@ async function run() {
     !d.documentElement.classList.contains("page-locked") && w.getComputedStyle(d.documentElement).overflowY !== "hidden"
     && w.innerWidth - d.documentElement.clientWidth === gutterFull);
   ok("?bill= removed from the URL after closing", !w.location.search.includes("bill="));
-  d.querySelector('.bill-card[data-bill-id="HB1014"]').dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  cardOf("HB1014").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   await wait(30);
   ok("Enter on a focused card opens it", modal.open);
   d.querySelector("#modal-close").click();
@@ -316,7 +332,7 @@ async function run() {
   type(w, search, "");
 
   /* --- Detail view: HB1008 minimum wage calculator ------------------ */
-  d.querySelector('.bill-card[data-bill-id="HB1008"]').click();
+  cardOf("HB1008").click();
   await wait(40);
   ok("HB1008 shows the minimum wage calculator", !!content.querySelector(".calculator"));
   const basis = content.querySelector(".calc-basis")?.textContent || "";
@@ -381,7 +397,7 @@ async function run() {
   hoursRange.dispatchEvent(new w.Event("input"));
   d.querySelector("#modal-close").click();
   await wait(60);
-  d.querySelector('.bill-card[data-bill-id="HB1008"]').click();
+  cardOf("HB1008").click();
   await wait(40);
   ok("calculator keeps typed values after reopening", content.querySelector("#hours-worked").value === "20");
   d.querySelector("#modal-close").click();
@@ -520,8 +536,8 @@ async function run() {
     && /Loading bills/.test($("#results-count").textContent));
   const placeholderHeight = boxOf(d.querySelector(".skeleton-card")).height;
   release(jsonResponse(w, data));
-  await until(() => d.querySelectorAll(".bill-card").length === data.length);
-  ok("placeholders give way to the real bills", d.querySelectorAll(".bill-card").length === data.length
+  await until(() => allListed());
+  ok("placeholders give way to the real bills", allListed()
     && !d.querySelector(".skeleton-card") && !$("#bill-grid").hasAttribute("aria-busy"));
   // Only the first twelve cards are always laid out in full; a card further down,
   // until it scrolls near, reports the estimate in styles.css (roadmap L05).
@@ -556,9 +572,9 @@ async function run() {
   w.fetch = realFetch;
   retry.focus();
   retry.click();
-  await until(() => d.querySelectorAll(".bill-card").length === data.length);
+  await until(() => allListed());
   ok("Try again recovers: bills load, the message goes away, focus moves to the heading",
-    d.querySelectorAll(".bill-card").length === data.length && loadErrorBox.hidden
+    allListed() && loadErrorBox.hidden
     && d.activeElement === $(".ledger-heading h1"), d.activeElement?.tagName);
 
   /* --- A failed refresh after a good visit shows the saved copy, dated ------ */
@@ -572,7 +588,7 @@ async function run() {
     await until(() => /saved on this device/.test($("#data-notice-text").textContent));
     const text = spaces($("#data-notice-text").textContent);
     ok("offline after a good visit: the saved list shows, with a dated notice and Try again (never a blank page)",
-      !$("#data-notice").hidden && cardsShown(d).length === data.length && loadErrorBox.hidden && !$("#data-notice-retry").hidden
+      !$("#data-notice").hidden && allListed() && loadErrorBox.hidden && !$("#data-notice-retry").hidden
       && /^The latest list didn't load \(the network request failed\), so this is a copy saved on this device on .+ C[SD]T\./.test(text), text);
     d.querySelector(".bill-card").click();
     await until(() => $("#bill-modal").open);
@@ -583,7 +599,7 @@ async function run() {
     $("#data-notice-retry").click();
     await until(() => !/saved on this device/.test($("#data-notice-text").textContent));
     ok("Try again, once back online, swaps in the live list",
-      !/saved on this device/.test($("#data-notice-text").textContent) && $("#data-notice-retry").hidden && cardsShown(d).length === data.length);
+      !/saved on this device/.test($("#data-notice-text").textContent) && $("#data-notice-retry").hidden && allListed());
   }
 
   /* --- Overlapping loads: a slow old response never overwrites a newer one --- */
@@ -602,12 +618,12 @@ async function run() {
     });
     w.loadBills();
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && !$("#bill-grid").hasAttribute("aria-busy"));
+    await until(() => allListed() && !$("#bill-grid").hasAttribute("aria-busy"));
     ok("starting a new load cancels the older request", oldSignal?.aborted === true);
     releaseOld(jsonResponse(w, data.slice(0, 1)));
     await wait(80);
     ok("a late answer to the older request is ignored: the newer list stays",
-      cardsShown(d).length === data.length, `${cardsShown(d).length} cards`);
+      allListed(), `${cardsShown(d).length} cards`);
   }
 
   /* --- Freshness: a warning when the data is old, none when it isn't -------- */
@@ -646,7 +662,7 @@ async function run() {
     d.querySelector(".bill-card").click();
     await until(() => $("#bill-modal").open);
     ok("without meta.json the list still loads, and no check time is claimed",
-      $("#data-freshness").hidden && cardsShown(d).length === data.length
+      $("#data-freshness").hidden && allListed()
       && /isn't recorded yet/.test($("#modal-content .freshness").textContent));
     $("#modal-close").click();
     await wait(60);
@@ -676,7 +692,7 @@ async function run() {
     await until(() => !!view.querySelector(".calculator"));
     ok("when the list arrives, the real bill replaces the placeholder in the same open dialog",
       dialog.open && !dialog.hasAttribute("aria-busy") && !view.querySelector(".modal-skeleton")
-      && view.querySelector("#modal-title").textContent === $('.bill-card[data-bill-id="HB1008"] .card-headline').textContent);
+      && view.querySelector("#modal-title").textContent === cardOf("HB1008")?.querySelector('.card-headline').textContent);
     ok("the swap fades in only when motion is allowed",
       view.classList.contains("is-handoff") === (w.Interactions.duration("--motion-base") > 0));
     $("#modal-close").click();
@@ -691,7 +707,7 @@ async function run() {
     await wait(60);
     ok("closing the placeholder early closes it and clears ?bill=", !dialog.open && !w.location.search.includes("bill="));
     releaseBills(jsonResponse(w, data));
-    await until(() => cardsShown(d).length === data.length);
+    await until(() => allListed());
     await wait(60);
     ok("...and the list arriving afterwards doesn't reopen it", !dialog.open);
 
@@ -730,20 +746,20 @@ async function run() {
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
     });
     w.loadBills();
-    await until(() => !!$('.bill-card[data-bill-id="HB1004"] .status-badge[data-tone="unknown"]'));
-    const unconfirmed = $('.bill-card[data-bill-id="HB1004"]');
+    await until(() => !!cardOf("HB1004")?.querySelector('.status-badge[data-tone="unknown"]'));
+    const unconfirmed = cardOf("HB1004");
     ok("an unconfirmed status gets its own dashed badge, never a guessed 'Introduced'",
       unconfirmed?.querySelector(".status-badge").textContent === "Status unconfirmed"
       && /Status unconfirmed/.test(unconfirmed.getAttribute("aria-label"))
       && w.getComputedStyle(unconfirmed.querySelector(".status-badge")).borderStyle === "dashed");
     ok("'Status unconfirmed' is its own status filter option",
       [...d.querySelectorAll("#status-filter option")].some((option) => option.value === "Unconfirmed" && option.textContent === "Status unconfirmed"));
-    const pending = $('.bill-card[data-bill-id="HB1005"]');
+    const pending = cardOf("HB1005");
     ok("a bill whose summary is pending shows its official title, a 'Summary pending' chip and 'Topic not set yet'",
       pending.querySelector(".card-headline").textContent === byId.HB1005.title && !!pending.querySelector(".pending-chip")
       && /Topic not set yet/.test(pending.textContent) && /Summary pending\./.test(pending.getAttribute("aria-label")));
     const openOdd = async (id) => {
-      $(`.bill-card[data-bill-id="${id}"]`).click();
+      cardOf(id).click();
       await until(() => $("#bill-modal").open);
       return $("#modal-content");
     };
@@ -777,16 +793,16 @@ async function run() {
     await closeOdd();
     w.fetch = realFetch;
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && !$('.status-badge[data-tone="unknown"]'));
+    await until(() => allListed() && !$('.status-badge[data-tone="unknown"]'));
   }
 
   /* --- Bills with the same official title (HB1022 and HB1024) --------------- */
   {
-    const twin = $('.bill-card[data-bill-id="HB1022"]');
+    const twin = cardOf("HB1022");
     ok("bills with the same official title say so on the card and to screen readers",
       /Same official title as HB 1024\. How they differ hasn't been checked\./.test(twin.querySelector(".twin-note")?.textContent || "")
       && /Same official title as HB 1024\./.test(twin.getAttribute("aria-label"))
-      && /Same official title as HB 1022\./.test($('.bill-card[data-bill-id="HB1024"]').getAttribute("aria-label")));
+      && /Same official title as HB 1022\./.test(cardOf("HB1024").getAttribute("aria-label")));
     twin.click();
     await until(() => $("#bill-modal").open);
     ok("the bill view says how they differ hasn't been checked, and that neither replaces the other",
@@ -852,7 +868,7 @@ async function run() {
     ok("a missing bill number links to its official page and offers a report",
       !!empty.querySelector('a[href*="id=hb9999&chamber=House"]') && !!empty.querySelector('[data-report-missing="HB9999"]'));
     type(w, searchBox, "");
-    ok("clearing the search hides the empty state", empty.hidden && cardsShown(d).length === data.length);
+    ok("clearing the search hides the empty state", empty.hidden && allListed());
   }
 
   /* --- Tap pill glide: radio group, keyboard, one sliding highlight -------- */
@@ -993,7 +1009,7 @@ async function run() {
   const change = (select, value) => { select.value = value; select.dispatchEvent(new w.Event("change")); };
   const currentBill = () => new URL(w.location).searchParams.get("bill");
   const openCard = async (id) => {
-    $(`.bill-card[data-bill-id="${id}"]`).click();
+    cardOf(id).click();
     await until(() => $("#bill-modal").open && currentBill() === id);
     return $("#modal-content");
   };
@@ -1029,7 +1045,7 @@ async function run() {
     await wait(60);
     $("#filter-reset").click();
     ok("on a phone, Reset in the Filters drawer brings every bill back",
-      w.innerWidth < 600 && cardsShown(d).length === data.length && chamber.value === "All" && kind.value === "All" && $("#filter-count").hidden);
+      w.innerWidth < 600 && allListed() && chamber.value === "All" && kind.value === "All" && $("#filter-count").hidden);
     $("#filter-scrim").click();
     await wait(40);
   }
@@ -1039,7 +1055,7 @@ async function run() {
     const searchBox = $("#search");
     const note = $("#search-note");
     type(w, searchBox, "ARHOME");
-    const card = $('.bill-card[data-bill-id="SB9"]');
+    const card = cardOf("SB9");
     ok("searching ARHOME finds SB9, which only uses the program's full name", JSON.stringify(cardsShown(d)) === '["SB9"]', cardsShown(d).join(","));
     ok("the match is labelled on the card, for screen readers, and above the list",
       /Says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”/.test(card?.querySelector(".alias-note")?.textContent || "")
@@ -1055,7 +1071,7 @@ async function run() {
     ok("turning other names back on brings SB9 back", JSON.stringify(cardsShown(d)) === '["SB9"]' && !new URL(w.location).searchParams.has("exact"));
     type(w, searchBox, "Arkansas Health and Opportunity for Me");
     ok("the program's full name finds SB9 directly, with no alias label",
-      cardsShown(d).includes("SB9") && !$('.bill-card[data-bill-id="SB9"] .alias-note'), cardsShown(d).join(","));
+      cardsShown(d).includes("SB9") && !cardOf("SB9")?.querySelector('.alias-note'), cardsShown(d).join(","));
     type(w, searchBox, "opportunity arkansas health");
     ok("words can come in any order", cardsShown(d).includes("SB9"));
     type(w, searchBox, "“opportunity health”");
@@ -1114,12 +1130,26 @@ async function run() {
       JSON.stringify(cardsShown(d).sort()) === JSON.stringify(vaught) && d.activeElement === $(".ledger-heading h1") && w.scrollY < 2
       && !currentBill() && !new URL(w.location).searchParams.has("q"), `${cardsShown(d).join(",")} / ${d.activeElement?.tagName}`);
     type(w, $("#search"), "");
+    // SB12 and SB13 first arrived without sponsor lists, and LegiScan has since filled SB12's in.
+    // A copy of the list without them keeps the case covered.
+    const sponsorFetch = w.fetch;
+    const sponsorsOf = (id) => w.eval(`bills.find((bill) => bill.bill_id === ${JSON.stringify(id)})?.sponsors?.length`);
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "SB12" || bill.bill_id === "SB13"
+        ? { ...bill, sponsors: [], sponsor_refs: [] } : bill)))),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+    });
+    w.loadBills();
+    await until(() => allListed() && sponsorsOf("SB12") === 0);
     const lone = await openCard("SB12");
     const sponsorsRow = [...lone.querySelectorAll(".record-list > div")].find((row) => row.querySelector("dt")?.textContent === "Sponsors");
     ok("a bill with no sponsors in the data (SB12, SB13) says so and links its official page",
       /None listed in the data FiscalLens receives\. The official bill page lists its sponsors\. Check the sponsors of SB 12 on arkleg\.state\.ar\.us/.test(recordRow(lone, "Sponsors"))
       && sponsorsRow?.querySelector('a[data-source-kind="bill_page"]')?.href.startsWith("https://arkleg.state.ar.us/"), recordRow(lone, "Sponsors"));
     await closeBill();
+    w.fetch = sponsorFetch;
+    w.loadBills();
+    await until(() => allListed() && sponsorsOf("SB12") === (byId.SB12.sponsors || []).length);
   }
 
   /* --- Wage input is never silently inflated (E03) ------------------------------------ */
@@ -1180,6 +1210,7 @@ async function run() {
         if (bill.bill_id === "HB1012") return { ...bill, last_action: referral, last_action_chamber: "House", last_action_date: "2026-12-17" };
         if (bill.bill_id === "HB1013") return { ...bill, last_action: unfamiliar, last_action_date: "2026-12-17" };
         if (bill.bill_id === "HB1014") return { ...bill, title: formulaTitle };
+        if (bill.bill_id === "HB1015") { const { last_action, last_action_chamber, ...rest } = bill; return rest; }
         return bill;
       }),
       { ...byId.HB1015, bill_id: "HJR1002", title: "A Joint Resolution To Encourage The Study Of Rural Broadband Access.", official_url: "" },
@@ -1192,13 +1223,13 @@ async function run() {
     });
     w.loadBills();
     await until(() => cardsShown(d).includes("SCR1001"));
-    const actionOf = (id) => $(`.bill-card[data-bill-id="${id}"] .card-action`)?.textContent;
+    const actionOf = (id) => cardOf(id)?.querySelector(`.card-action`)?.textContent;
     ok("a filing and a referral on the same day read differently on their cards",
       actionOf("HB1011") === "House: Filed." && actionOf("HB1012") === "House: Sent to a committee: Revenue & Taxation.",
       `${actionOf("HB1011")} | ${actionOf("HB1012")}`);
     ok("an unfamiliar action keeps its official wording, and a bill with no recorded action shows no line",
-      actionOf("HB1013") === unfamiliar && !$('.bill-card[data-bill-id="HB1015"] .card-action'), actionOf("HB1013"));
-    ok("screen readers hear the latest action too", /Latest action: House: Filed\./.test($('.bill-card[data-bill-id="HB1011"]').getAttribute("aria-label")));
+      actionOf("HB1013") === unfamiliar && !cardOf("HB1015")?.querySelector('.card-action'), actionOf("HB1013"));
+    ok("screen readers hear the latest action too", /Latest action: House: Filed\./.test(cardOf("HB1011").getAttribute("aria-label")));
     let view = await openCard("HB1012");
     ok("the bill view gives the date and chamber, the plain line, and the official wording",
       recordRow(view, "Latest action") === `Dec 17, 2026 · House Sent to a committee: Revenue & Taxation. Official wording: “${referral}”`, recordRow(view, "Latest action"));
@@ -1269,11 +1300,11 @@ async function run() {
       return rows;
     };
     const rows = parseCsv(csvText);
-    const shown = cardsShown(d);
-    ok("Download CSV saves the bills shown, in the order shown, under a header row, as UTF-8 with a byte-order mark",
+    const shown = w.eval("visibleBills.map((bill) => bill.bill_id)"); // the whole list, drawn or not
+    ok("Download CSV saves every bill the list holds, in its order, under a header row, as UTF-8 with a byte-order mark",
       bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF && rows[0]?.[0] === "Session" && rows[0]?.[1] === "Bill"
       && rows.length === shown.length + 1 && JSON.stringify(rows.slice(1).map((row) => row[1].replace(" ", ""))) === JSON.stringify(shown),
-      `${rows.length} rows for ${shown.length} cards`);
+      `${rows.length} rows for ${shown.length} bills`);
     const checkedDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(freshMeta.last_checked));
     ok("the file is named for the day the data was checked, in Arkansas", fileName === `fiscallens-ar-bills-${checkedDay}.csv`, fileName);
     const row1014 = rows.find((row) => row[1] === "HB 1014") || [];
@@ -1294,7 +1325,7 @@ async function run() {
     w.URL.revokeObjectURL = revokeUrl;
     w.fetch = nativeFetch;
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && !cardsShown(d).includes("SCR1001"));
+    await until(() => allListed() && !cardsShown(d).includes("SCR1001"));
   }
 
   /* --- Session dates: before, during and after (C02) ------------------------------ */
@@ -1375,9 +1406,9 @@ async function run() {
 
     w = await loadSite("../index.html?topic=astrology&status=bogus&chamber=moon&type=poems&tools=hammer&sort=sideways&exact=maybe");
     d = w.document;
-    await until(() => cardsShown(d).length === data.length);
+    await until(() => allListed());
     ok("unknown or misspelled options are ignored: every bill shows in the usual order, and the address is tidied",
-      cardsShown(d).length === data.length && w.eval("activeCategory") === "All"
+      allListed() && w.eval("activeCategory") === "All"
       && ["#status-filter", "#chamber-filter", "#type-filter", "#calculator-filter"].every((selector) => $(selector).value === "All")
       && $("#sort-filter").value === "newest" && w.location.search === "", w.location.search);
   }
@@ -1415,7 +1446,7 @@ async function run() {
     localStorage.removeItem(SAVED_KEY);
     w = await loadSite("../index.html");
     d = w.document;
-    await until(() => cardsShown(d).length === data.length);
+    await until(() => allListed());
     ok("the All/Saved switch stays out of the way until something is saved", $("#view-switch").hidden);
     let view = await openCard("HB1008");
     view.querySelector("[data-save-bill]").click();
@@ -1437,7 +1468,7 @@ async function run() {
 
     w = await loadSite("../index.html");
     d = w.document;
-    await until(() => cardsShown(d).length === data.length);
+    await until(() => allListed());
     ok("after a reload both are still saved", $("#saved-count").textContent === "2" && !$("#view-switch").hidden);
     $("#view-saved").click();
     ok("the Saved view lists just those two, says so, and explains they stay on this device with no account",
@@ -1461,16 +1492,16 @@ async function run() {
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
     });
     w.loadBills();
-    await until(() => !!$('.bill-card[data-bill-id="HB1008"] .new-chip'));
+    await until(() => !!cardOf("HB1008")?.querySelector('.new-chip'));
     ok("a saved bill that moved says so on its card",
-      /New since you saved it: Status changed from Introduced to Engrossed\./.test($('.bill-card[data-bill-id="HB1008"]').getAttribute("aria-label")));
+      /New since you saved it: Status changed from Introduced to Engrossed\./.test(cardOf("HB1008").getAttribute("aria-label")));
     view = await openCard("HB1008");
     ok("...and in the bill view, with a way to mark it as seen",
       /^New since you saved HB 1008: Status changed from Introduced to Engrossed\. Mark as seen$/.test(spaces(view.querySelector(".saved-change")?.textContent)),
       spaces(view.querySelector(".saved-change")?.textContent));
     view.querySelector("[data-mark-seen]").click();
     ok("'Mark as seen' clears it, here and on the card",
-      !view.querySelector(".saved-change") && !$('.bill-card[data-bill-id="HB1008"] .new-chip')
+      !view.querySelector(".saved-change") && !cardOf("HB1008")?.querySelector('.new-chip')
       && JSON.parse(w.localStorage.getItem(SAVED_KEY)).bills.HB1008.status === "Engrossed");
     view.querySelector("[data-save-bill]").click();
     await closeBill();
@@ -1478,7 +1509,7 @@ async function run() {
       cardsShown(d).length === 0 && /No saved bills yet/.test($("#empty-state").textContent) && !!$('#empty-state [data-loosen="saved"]')
       && w.localStorage.getItem(SAVED_KEY) === null);
     $('#empty-state [data-loosen="saved"]').click();
-    ok("'Show all bills' leaves the Saved view, and the switch goes away", cardsShown(d).length === data.length && $("#view-switch").hidden);
+    ok("'Show all bills' leaves the Saved view, and the switch goes away", allListed() && $("#view-switch").hidden);
 
     // Storage blocked (a strict privacy setting): saving works for this tab, and says it won't last.
     const storage = w.Storage.prototype;
@@ -1503,7 +1534,7 @@ async function run() {
     // Back to the published list, so the copy kept on this device is the real one again.
     w.fetch = nativeFetch;
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && !d.querySelector('.status-badge[data-tone="moving"]'));
+    await until(() => allListed() && !d.querySelector('.status-badge[data-tone="moving"]'));
   }
   localStorage.removeItem(SAVED_KEY);
 
@@ -1581,7 +1612,7 @@ async function run() {
     const committeeSelect = $("#committee-filter");
     ok("with no committees in the data yet, there is no committee filter", $("#committee-field").hidden);
     w.loadBills();
-    await until(() => !$("#committee-field").hidden && cardsShown(d).length === data.length);
+    await until(() => !$("#committee-field").hidden && allListed());
 
     /* The committee a bill is in now (G01) */
     const groups = [...committeeSelect.querySelectorAll("optgroup")];
@@ -1613,7 +1644,7 @@ async function run() {
     change($("#chamber-filter"), "All");
     listData = fixture;
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && [...committeeSelect.options].every((option) => option.value !== "603"));
+    await until(() => allListed() && [...committeeSelect.options].every((option) => option.value !== "603"));
     view = await openCard("HB1012");
     const noCommittee = recordRow(view, "Committee");
     await closeBill();
@@ -1662,7 +1693,7 @@ async function run() {
       && /[?&]sponsor=9001&lead=1(?:&|$)/.test(w.location.search) && $("#filter-count").textContent === "1", `${cardsShown(d).join(",")} ${w.location.search}`);
     $("#sponsor-note [data-clear-sponsor]").click();
     ok("'Show every sponsor's bills' brings every bill back and tidies the address",
-      cardsShown(d).length === data.length && $("#sponsor-note").hidden && !/sponsor|lead/.test(w.location.search) && d.activeElement === $(".ledger-heading h1"),
+      allListed() && $("#sponsor-note").hidden && !/sponsor|lead/.test(w.location.search) && d.activeElement === $(".ledger-heading h1"),
       w.location.search);
 
     /* The bill's history (C03) */
@@ -1689,7 +1720,7 @@ async function run() {
       && events[0] === "House Filed. Official wording: “Filed”", `${events[4]} | ${events[5]}`);
     ok("the latest entry is marked, agrees with the card's latest action, and no disagreement note shows",
       history.querySelectorAll(".is-latest").length === 1 && history.querySelector(".timeline-day:last-child .is-latest")
-      && $('.bill-card[data-bill-id="HB1008"] .card-action').textContent === "Senate: Sent to a committee: Judiciary."
+      && cardOf("HB1008")?.querySelector('.card-action').textContent === "Senate: Sent to a committee: Judiciary."
       && !history.querySelector(".history-status"));
     const votes = [...history.querySelectorAll(".history-list")][0];
     ok("roll calls say what each was on, the counts and the reported result, linking the official roll call",
@@ -1777,11 +1808,11 @@ async function run() {
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ savedAt: Date.now(), bills: fixture, meta: freshMeta }));
     w = await loadSite("../index.html?committee=999&sponsor=12345&lead=1");
     d = w.document;
-    await until(() => cardsShown(d).length === data.length);
+    await until(() => allListed());
     ok("an unknown committee or sponsor is ignored, and the address is tidied",
-      cardsShown(d).length === data.length && $("#committee-filter").value === "All" && $("#sponsor-note").hidden && w.location.search === "", w.location.search);
+      allListed() && $("#committee-filter").value === "All" && $("#sponsor-note").hidden && w.location.search === "", w.location.search);
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && $("#committee-field").hidden);
+    await until(() => allListed() && $("#committee-field").hidden);
   }
 
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
@@ -1867,7 +1898,7 @@ async function run() {
     localStorage.removeItem(SAVED_KEY);
     w.fetch = nativeFetch;
     w.loadBills();
-    await until(() => cardsShown(d).length === data.length && more.hidden);
+    await until(() => allListed());
   }
 
   /* --- The guide: Arkansas terms, reachable by keyboard and touch (B06) --------------- */
@@ -1894,7 +1925,7 @@ async function run() {
   /* ===== A fresh visit: where panels grow from, and the five events ===== */
   w = await loadSite("../index.html");
   d = w.document;
-  await until(() => d.querySelectorAll(".bill-card").length === data.length);
+  await until(() => allListed());
 
   /* --- Origin-aware bill view and Sunday Brief ----------------------------- */
   {
@@ -1916,7 +1947,7 @@ async function run() {
     $("#next-bill").click();
     const shown = eventsOf(w, "bill_opened").at(-1)?.data;
     ok("Previous/Next records source 'nav'", shown?.source === "nav" && shown.bill_id !== tapped.dataset.billId);
-    const shownBox = boxOf($(`.bill-card[data-bill-id="${shown.bill_id}"]`));
+    const shownBox = boxOf(cardOf(shown.bill_id));
     dialogBox = boxOf(dialog);
     $("#modal-close").click();
     const exitY = parseFloat(dialog.style.getPropertyValue("--origin-y"));
@@ -1956,7 +1987,7 @@ async function run() {
     const workingClipboard = { writeText: (text) => { copied = text; return w.Promise.resolve(); } };
     Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: workingClipboard });
 
-    $('.bill-card[data-bill-id="HB1008"]').click();
+    cardOf("HB1008").click();
     await until(() => !!view.querySelector(".calculator"));
     const copyButton = view.querySelector("[data-copy-link]");
     copyButton.click();

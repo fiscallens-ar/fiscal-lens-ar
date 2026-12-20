@@ -320,6 +320,7 @@ async function loadBills({ preferCache = false } = {}) {
 
 /** Puts a loaded list on screen, from the network or a saved copy. */
 function applySnapshot(data, meta, source) {
+  renderedListKey = ""; // a newly loaded list starts again from its first batch
   // Pre-compute display fields once instead of on every render.
   // `calculator` comes only from VERIFIED_CALCULATORS (never from the data file's
   // calculator_id); see the Calculators section for why.
@@ -1195,9 +1196,17 @@ let handoffTimer = 0;
  * Cards are drawn in batches (roadmap L05). With 2,000 bills, building every card
  * on each keystroke would make typing lag on a slow phone. The count, Previous and
  * Next, and the CSV download always use the whole list; "Show more" and "Show all"
- * add cards, and keyboard focus moves to the first new one.
+ * add cards, and keyboard focus moves to the first new one. A short tail (half a
+ * batch or less) joins the batch before it, so 50 bills show as 50, not as 48 and
+ * "Show 2 more".
  */
 const CARD_BATCH = 48;
+
+/** Where a batch meant to end at `target` ends: there, or at the end of the list if only a short tail would be left. */
+function batchEnd(target) {
+  const total = visibleBills.length;
+  return total - target <= CARD_BATCH / 2 ? total : target;
+}
 
 /** Anything that changes which bills are listed, or their order. */
 function currentListKey() {
@@ -1243,7 +1252,7 @@ function placeCards(cards) {
 /** Adds cards up to `upTo` bills into the list. Returns the index of the first new card. */
 function appendCards(upTo) {
   const first = cardsRendered;
-  const end = Math.min(visibleBills.length, upTo);
+  const end = batchEnd(upTo);
   if (end > first) {
     const fragment = document.createDocumentFragment();
     for (let i = first; i < end; i++) fragment.appendChild(cardFor(visibleBills[i]));
@@ -1259,9 +1268,10 @@ function updateListMore() {
   const remaining = total - cardsRendered;
   listMore.hidden = remaining <= 0;
   if (remaining <= 0) return;
+  const next = batchEnd(cardsRendered + CARD_BATCH) - cardsRendered;
   listMoreStatus.textContent = `Showing ${cardsRendered.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${savedOnly ? "saved bills" : "bills"}.`;
-  showMoreButton.textContent = `Show ${Math.min(CARD_BATCH, remaining)} more`;
-  showAllButton.hidden = remaining <= CARD_BATCH;
+  showMoreButton.textContent = `Show ${next} more`;
+  showAllButton.hidden = next >= remaining;
   showAllButton.textContent = `Show all ${total.toLocaleString("en-US")}`;
 }
 
@@ -1325,7 +1335,7 @@ function renderBills({ handoff = false } = {}) {
   const listKey = currentListKey();
   const keep = listKey === renderedListKey ? cardsRendered : 0;
   renderedListKey = listKey;
-  cardsRendered = Math.min(count, Math.max(CARD_BATCH, keep));
+  cardsRendered = batchEnd(Math.max(CARD_BATCH, keep));
   placeCards(visibleBills.slice(0, cardsRendered).map(cardFor));
   updateListMore();
 
