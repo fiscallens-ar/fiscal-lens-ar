@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "bill_id": "HB1006",
+  "change_hash": "a7713e128f8294c306660523458cec38",
+  "fetched": "2026-12-20T21:35:32Z",
+  "history": [
+    {
+      "date": "2026-11-20",
+      "action": "Filed",
+      "chamber": "House"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-11-20",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1006.pdf"
+    }
+  ],
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}
