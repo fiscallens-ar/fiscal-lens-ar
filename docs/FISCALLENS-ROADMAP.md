@@ -316,7 +316,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## H. Representatives and votes
 
-- [ ] **H01** · #33 · D1 · 1–3k · **Help residents find both legislators**
+- [x] **H01** · #33 · D1 · 1–3k · **Help residents find both legislators**
   - Link directly to official House and Senate district finders. Explain the difference between district and ZIP code without collecting home addresses.
   - **Complete when** Both paths work on a phone, identify the destination agency and let a reader return to the same proposal.
 

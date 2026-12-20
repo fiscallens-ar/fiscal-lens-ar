@@ -2004,7 +2004,7 @@ function recordNotices(bill) {
 }
 
 /** Official district finders (roadmap H01). Both take a home address; FiscalLens never sees it. */
-const HOUSE_FINDER_URL = "https://arkansashouse.org/learn/district-map";
+const HOUSE_FINDER_URL = "https://www.arkansashouse.org/learn/district-map/";
 const SENATE_FINDER_URL = "https://senate.arkansas.gov/senators/senator-search/";
 
 /**

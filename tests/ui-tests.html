@@ -311,6 +311,14 @@ async function run() {
   ok("the state's own bill tracking is offered, naming the bill, and FiscalLens never sees the email",
     !!alerts?.querySelector('a[href="https://arkleg.state.ar.us/Bills/TrackingLogin"]')
     && /Set up tracking for HB 1014 /.test(alerts.textContent) && /never sees your email/.test(alerts.textContent));
+  const finders = content.querySelector(".state-alerts.legislators");
+  const houseFinder = finders?.querySelector('a[href="https://www.arkansashouse.org/learn/district-map/"]');
+  const senateFinder = finders?.querySelector('a[href="https://senate.arkansas.gov/senators/senator-search/"]');
+  ok("both official district finders are linked by chamber, in a new tab so the bill stays open, and no address is asked for (H01)",
+    !!houseFinder && !!senateFinder && [houseFinder, senateFinder].every((a) => a.target === "_blank" && /noopener/.test(a.rel))
+    && /Arkansas House/.test(houseFinder.textContent) && /Arkansas Senate/.test(senateFinder.textContent)
+    && /ZIP code can cover more than one district/.test(finders.textContent) && /never sees what you enter/.test(finders.textContent)
+    && !content.querySelector('input[autocomplete*="address"], input[name*="address" i], input[name*="zip" i]'));
   ok("URL carries ?bill=HB1014 while open", w.location.search.includes("bill=HB1014"));
 
   content.querySelector(".detail-section").dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
