@@ -74,7 +74,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A missing measure, an extra ID and a delayed record produce different findings. The public coverage note states exclusions and the last comparison time.
   - **Needs** A01
 
-- [ ] **A08** · #02 · D2 · 6–12k · **Show the last successful data check**
+- [x] **A08** · #02 · D2 · 6–12k · **Show the last successful data check**
   - Record successful checks even on no-change runs. Put Arkansas local time and typical six-hour cadence above the list, separately from the last legislative action.
   - **Complete when** A no-change run advances the clock. A failed run leaves it alone. A clock older than two expected cycles prompts readers to verify on the state site.
 
@@ -387,7 +387,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Try an on-site weekly edition before setting up email. Publish selection criteria, coverage window, changes to watch and a dated archive.
   - **Complete when** One issue links every item to a bill and source. A quiet week can contain fewer than five items. No signup is implied.
 
-- [ ] **I08** · #85 · D2 · 3–6k · **Export a dated list for offline review**
+- [x] **I08** · #85 · D2 · 3–6k · **Export a dated list for offline review**
   - Download the current filtered results as a spreadsheet-friendly CSV including session, status, latest action, source and data date.
   - **Complete when** Rows match visible IDs and order. Commas, quoted titles and spreadsheet formula-like text are handled safely. Private inputs stay out.
   - **Needs** C01, A08

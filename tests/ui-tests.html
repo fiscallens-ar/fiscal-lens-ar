@@ -1329,6 +1329,30 @@ async function run() {
       row1012.join(" | "));
     ok("the download is announced to screen readers", $("#list-status").textContent === `Downloaded ${shown.length} bills as a spreadsheet file (CSV).`,
       $("#list-status").textContent);
+    // Filtered and re-sorted, the file is exactly the cards on screen, in their order (I08), and it
+    // carries nothing private: not a saved bill, not a figure typed into the calculator.
+    let calcView = await openCard("HB1008");
+    type(w, calcView.querySelector("#current-wage"), "13.57");
+    calcView.querySelector("[data-save-bill]").click();
+    await closeBill();
+    change($("#chamber-filter"), "senate");
+    change($("#sort-filter"), "bill");
+    blob = null;
+    $("#download-csv").click();
+    await until(() => blob !== null);
+    const filteredText = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()));
+    const filteredRows = parseCsv(filteredText);
+    const onScreen = cardsShown(d);
+    ok("filtered and re-sorted, the file holds exactly the cards on screen, in their order, and nothing private",
+      onScreen.length > 1 && onScreen.every((id) => id.startsWith("S"))
+      && JSON.stringify(filteredRows.slice(1).map((row) => row[1].replace(" ", ""))) === JSON.stringify(onScreen)
+      && filteredRows.every((row) => row.length === filteredRows[0].length) && !filteredRows[0].some((cell) => /saved/i.test(cell))
+      && !filteredText.includes("13.57"), `${filteredRows.length - 1} rows for ${onScreen.join(",")}`);
+    change($("#chamber-filter"), "All");
+    change($("#sort-filter"), "newest");
+    calcView = await openCard("HB1008");
+    calcView.querySelector("[data-save-bill]").click(); // unsaved again
+    await closeBill();
     type(w, $("#search"), "zzqx unicorn");
     ok("with no bills shown, Download CSV is disabled", $("#download-csv").disabled);
     type(w, $("#search"), "");
