@@ -705,17 +705,20 @@
   {
     "bill_id": "SB13",
     "title": "To Establish Enhanced Public Notification Requirements For Data Centers; And To Provide Opportunities For Public Input.",
-    "category": "Tech & Energy",
     "status": "Introduced",
-    "sponsors": [],
+    "sponsors": [
+      "Tara Shephard"
+    ],
     "last_action_date": "2026-12-15",
-    "what_it_does": "The bill establishes enhanced public notification requirements for data centers operating within the state. Additionally, it provides specific opportunities for public input regarding these facilities.",
-    "supporters_argue": "Proponents may argue that increased notification and public input foster transparency and allow local communities to address potential concerns about infrastructure projects.",
-    "critics_argue": "Opponents might contend that additional regulatory requirements and notification mandates could introduce delays or discourage data center development in the region.",
     "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb13&chamber=Senate&ddBienniumSession=2027%2F2027R",
     "calculator_id": null,
-    "change_hash": "9b23a47f1bfc05d39a954ce80bd5db3f",
-    "last_action": "Filed"
+    "change_hash": "fe5f0d0dbbef6dea184f7648dc329309",
+    "last_action": "Filed",
+    "last_action_chamber": "Senate",
+    "what_it_does": "Would establish enhanced public notification requirements regarding data center operations. Would provide structured opportunities for public input on proposed data center projects.",
+    "supporters_argue": "Proponents suggest that increased notice and public input can improve community awareness and local engagement regarding technological infrastructure projects.",
+    "critics_argue": "Opponents or cautious observers may argue that additional procedural requirements could introduce delays or administrative burdens for data center development.",
+    "category": "Tech & Energy"
   },
   {
     "bill_id": "SB2",
