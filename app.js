@@ -2099,7 +2099,8 @@ function committeeRow(bill) {
     text = `In a committee LegiScan doesn't name. The ${official} shows which one.`;
   } else {
     text = `${escapeHtml(committeeLabel(committee))}. <span class="record-explainer">LegiScan lists ${billRef(bill.displayId)} as waiting in this committee.
-      Meeting times and agendas are on the <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">legislature's calendar${NEW_TAB_MARK}</a>.</span>`;
+      Meeting times and agendas are on the <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">legislature's calendar${NEW_TAB_MARK}</a>.</span>
+      <a class="record-more" href="./guide.html#committee-visit">Going to a committee meeting</a>`;
   }
   return `<div><dt>Committee</dt><dd>${text}</dd></div>`;
 }

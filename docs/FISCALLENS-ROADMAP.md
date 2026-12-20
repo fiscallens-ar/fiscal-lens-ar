@@ -305,7 +305,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A recording from another day cannot appear as today’s stream. Unverified start times never masquerade as a clip of the bill.
   - **Needs** G03
 
-- [ ] **G07** · #25 · D2 · 3–6k · **Prepare a first-time committee visitor**
+- [x] **G07** · #25 · D2 · 3–6k · **Prepare a first-time committee visitor**
   - Publish a short Arkansas guide to checking agendas, verifying speaking rules, finding accessibility contacts and organizing a factual comment in the visitor’s own words.
   - **Complete when** The guide links to official instructions and includes a neutral checklist for bill ID, section, lived experience and question. No speaking slot is promised.
 

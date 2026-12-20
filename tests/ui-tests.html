@@ -1711,7 +1711,8 @@ async function run() {
     let view = await openCard("HB1008");
     ok("the bill view names the committee and its chamber, says where that comes from, and links the legislature's calendar",
       /^Judiciary \(Senate\)\. LegiScan lists HB 1008 as waiting in this committee\. Meeting times and agendas are on the legislature's calendar/.test(recordRow(view, "Committee"))
-      && !!view.querySelector('.record-list a[href="https://arkleg.state.ar.us/Calendars"]'), recordRow(view, "Committee"));
+      && !!view.querySelector('.record-list a[href="https://arkleg.state.ar.us/Calendars"]')
+      && !!view.querySelector('.record-list a[href="./guide.html#committee-visit"]'), recordRow(view, "Committee"));
     await closeBill();
     listData = committeeData({ SB9: { committee: { id: 603, name: "STATE AGENCIES & GOVT'L AFFAIRS", chamber: "Senate" } } });
     w.loadBills();
@@ -1996,6 +1997,19 @@ async function run() {
       definitions.length > 0 && !/\bwill (?:pass|be (?:signed|adopted|enacted|approved)|become (?:law|an act)|take effect)\b/i.test(definitions));
     ok("the list page and the About page link to the guide",
       /<a href="\.\/guide\.html">How Arkansas bills work<\/a>/.test(indexHtml) && /<a href="\.\/guide\.html">How Arkansas bills work<\/a>/.test(aboutHtml));
+    const visit = guide.querySelector("#committee-visit");
+    const visitText = [];
+    for (let node = visit?.nextElementSibling; node && node.tagName !== "H2"; node = node.nextElementSibling) visitText.push(node);
+    const visitLinks = visitText.flatMap((node) => [...node.querySelectorAll("a")]);
+    const checklist = [...(visitText.find((node) => node.tagName === "UL")?.querySelectorAll("li strong") || [])].map((b) => b.textContent);
+    ok("the committee visit guide (G07) links official agendas, contacts and streams, promises no turn to speak, and its checklist covers bill, section, experience and question",
+      ["https://arkleg.state.ar.us/Calendars/BillsCommittee", "https://arkleg.state.ar.us/Calendars/Meetings", "https://www.arkansashouse.org/about/contact-us/",
+       "https://senate.arkansas.gov/staff/", "https://www.arkansashouse.org/watch-live/", "https://senate.arkansas.gov/todays-live-stream-meetings/"]
+        .every((url) => visitLinks.some((a) => a.getAttribute("href") === url && a.target === "_blank" && /noopener/.test(a.rel)))
+      && /no one is promised a turn/.test(spaces(visitText.map((node) => node.textContent).join(" ")))
+      && checklist.join("|") === "The bill.|The part you mean.|Your experience.|Your question or point."
+      && !!guide.querySelector('#sources + ul a[href*="HR1001.pdf"]') && !!guide.querySelector('#sources + ul a[href*="Senate-Rule-Book"]'),
+      checklist.join("|"));
     w = await loadSite("../guide.html#veto");
     d = w.document;
     const contents = [...d.querySelectorAll(".guide-contents a")];
