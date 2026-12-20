@@ -1877,7 +1877,7 @@ function billViewMarkup(bill) {
       ${pendingWithoutText ? "" : `<div class="support-critics">
         ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
-        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups.</p>
+        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups. <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
       </div>`}
     </div>
     ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading" tabindex="-1">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}

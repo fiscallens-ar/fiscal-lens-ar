@@ -437,7 +437,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Add a concise About link naming the independent project, funding or conflicts as confirmed by its owner, and the current GitHub repository. Explain the site’s limits.
   - **Complete when** From the footer a reader reaches github.com/fiscallens-ar/fiscal-lens-ar and can distinguish FiscalLens from the legislature.
 
-- [ ] **K02** · #37 · D2 · 3–6k · **Show how a bill becomes a summary**
+- [x] **K02** · #37 · D2 · 3–6k · **Show how a bill becomes a summary**
   - Publish a plain walkthrough from official filing through LegiScan and AI to the site. Explain refresh lag, input limitations, human checks and possible omissions.
   - **Complete when** One worked example ties each displayed section to its source and review status. The explanation agrees with the current importer and labels.
 

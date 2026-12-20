@@ -74,6 +74,71 @@
       </li>
     </ul>
 
+    <h2 id="how-summaries-are-made">How a bill becomes a summary</h2>
+    <ol class="guide-steps">
+      <li><strong>A legislator files the bill.</strong> The legislature posts it on arkleg.state.ar.us with its number, title and text.</li>
+      <li><strong>LegiScan copies the record.</strong> LegiScan, a legislative data service, publishes each bill's number, title,
+        short official description, sponsors, status and history. Its copy can trail the official site.</li>
+      <li><strong>FiscalLens checks LegiScan about every six hours.</strong> An automated job asks which bills changed and fetches only
+        those. GitHub, which runs the job, sometimes starts it hours late. Every page says when the data was last checked.</li>
+      <li><strong>AI writes the summary.</strong> For a new bill, the job sends Google's Gemini model the bill's number, title and
+        short official description, not the full text. It asks for a topic, two sentences on what the bill would do, and the
+        arguments a bill like it tends to draw. The model is told not to state dollar amounts. If it fails, the bill says
+        <q>Summary pending</q> instead of showing a guess.</li>
+      <li><strong>An automated check, not a person, approves it.</strong> Before anything is published, a check refuses data
+        that is broken or that drops bills already listed, and the site keeps its last good copy. No person reads a summary
+        before it appears.</li>
+      <li><strong>Your browser shows it.</strong> The page loads the list from this site. It never contacts LegiScan or the AI.</li>
+    </ol>
+    <p>
+      A summary is kept until the bill's title or short description changes, so a bill amended in committee can still show
+      a summary written before the amendment. Its record and history update at the next check.
+    </p>
+
+    <h3 id="worked-example">A worked example: HB 1014</h3>
+    <p>Open <a href="./?bill=HB1014">HB 1014</a> beside this page. From the top, each part comes from here:</p>
+    <dl class="glossary" aria-labelledby="worked-example">
+      <div>
+        <dt>Bill number, status and topic</dt>
+        <dd>The number and status come from LegiScan, with its status code shown as a plain word such as Introduced. The topic
+          is one of five, chosen by AI. Not reviewed by a person.</dd>
+      </div>
+      <div>
+        <dt>Headline</dt>
+        <dd>The first sentence or two of the AI summary. Not reviewed by a person.</dd>
+      </div>
+      <div>
+        <dt><q>Who gains, who pays and how much</q></dt>
+        <dd>Written by FiscalLens. For HB 1014 it says <q>Not checked yet</q>, as it does for every bill except HB 1008, whose
+          figures come from its calculator. Those were checked against the bill text by an AI assistant, not yet by a person.</dd>
+      </div>
+      <div>
+        <dt><q>Official bill page</q> and <q>Data checked</q></dt>
+        <dd>The link is the legislature's own page for the bill. The time is when FiscalLens last finished checking LegiScan, in
+          Arkansas time.</dd>
+      </div>
+      <div>
+        <dt><q>What it does</q></dt>
+        <dd>Written by AI from the number, title and short official description, as the note under it says. Not reviewed by a person.</dd>
+      </div>
+      <div>
+        <dt><q>Possible arguments for</q> and <q>Possible concerns</q></dt>
+        <dd>Written by AI. They show the kinds of points a bill like this draws, not statements by real people or groups. Not
+          reviewed by a person.</dd>
+      </div>
+      <div>
+        <dt><q>Official record</q></dt>
+        <dd><q>Official title</q>, <q>Sponsors</q>, <q>Status</q>, <q>Latest action</q> and <q>Committee</q> are copied from
+          LegiScan. The short explanations beside <q>Type</q> and <q>Status</q> are written by FiscalLens and are the same for
+          every bill of that kind.</dd>
+      </div>
+      <div>
+        <dt><q>History</q></dt>
+        <dd>Each recorded action, vote, version and amendment, from LegiScan's copy of the official record. It's fetched when
+          the bill changes, and the note under it says when.</dd>
+      </div>
+    </dl>
+
     <h2>Limits</h2>
     <ul>
       <li>A newly filed bill can take several hours to appear, and a bill's status can change before FiscalLens checks again.</li>

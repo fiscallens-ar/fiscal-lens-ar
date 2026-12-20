@@ -292,6 +292,14 @@ async function run() {
     && !/Supporters Argue|Critics Argue/.test(content.textContent), headings.join(" | "));
   ok("AI-written arguments are disclosed",
     /not statements made by identified people/.test(content.querySelector(".ai-note")?.textContent || ""));
+  {
+    const example = new DOMParser().parseFromString(aboutHtml, "text/html").querySelector('dl[aria-labelledby="worked-example"]');
+    const labels = [...(example?.querySelectorAll("q") || [])].map((q) => spaces(q.textContent));
+    const missing = labels.filter((label) => !spaces(content.textContent).includes(label));
+    ok("the About page's worked example (K02) quotes only labels that HB1014's bill view really shows, and the AI note links to it",
+      labels.length >= 12 && !missing.length && !!content.querySelector('.ai-note a[href="./about.html#how-summaries-are-made"]'),
+      `${labels.length} labels, missing: ${missing.join(" | ")}`);
+  }
   ok("summary says the AI only saw the title and description",
     /title and short official description only/.test(content.querySelector(".provenance")?.textContent || ""));
   ok("fiscal impact is not claimed as a fact", /Not checked yet/.test(content.textContent) && !/No fiscal note filed/.test(content.textContent));

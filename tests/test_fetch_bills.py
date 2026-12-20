@@ -536,6 +536,21 @@ class OddDetailValuesTest(unittest.TestCase):
         self.assertEqual(votes, [{"date": "2027-02-02", "description": "Do Pass", "yea": 7}])
 
 
+class SummaryWalkthroughTest(unittest.TestCase):
+    """about.html#how-summaries-are-made describes this importer (roadmap K02); keep the two in step."""
+
+    def test_the_walkthrough_matches_what_the_model_is_sent_and_told(self):
+        workflow = (ROOT / ".github" / "workflows" / "update_bills.yml").read_text(encoding="utf-8")
+        self.assertNotIn("FETCH_BILL_TEXT", workflow,
+                         "the About page and the bill view say the AI never sees the full text; update them if this changes")
+        prompt = fetch_bills._build_summary_prompt("HB1", "Title", "Description", "")
+        self.assertIn("Do not state dollar amounts", prompt)
+        self.assertEqual(len(fetch_bills.CATEGORIES), 5, "the walkthrough says the topic is one of five")
+        about = (ROOT / "about.html").read_text(encoding="utf-8")
+        for claim in ("not the full text", "about every six hours", "one of five", "No person reads a summary"):
+            self.assertIn(claim, " ".join(about.split()))
+
+
 class SummaryReuseTest(SyncTestCase):
     """A bill that moved but reads the same keeps its summary: no new AI call."""
 
