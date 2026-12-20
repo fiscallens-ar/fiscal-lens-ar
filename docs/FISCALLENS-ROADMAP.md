@@ -433,7 +433,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## K. Trust and accountability
 
-- [ ] **K01** · #11 · D1 · 1–3k · **Make project ownership and code visible**
+- [x] **K01** · #11 · D1 · 1–3k · **Make project ownership and code visible**
   - Add a concise About link naming the independent project, funding or conflicts as confirmed by its owner, and the current GitHub repository. Explain the site’s limits.
   - **Complete when** From the footer a reader reaches github.com/fiscallens-ar/fiscal-lens-ar and can distinguish FiscalLens from the legislature.
 

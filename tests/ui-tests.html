@@ -628,6 +628,15 @@ async function run() {
       allListed(), `${cardsShown(d).length} cards`);
   }
 
+  /* --- Who runs this (K01) --------------------------------------------------------- */
+  {
+    const footer = d.querySelector(".site-footer");
+    const code = footer?.querySelector('a[href="https://github.com/fiscallens-ar/fiscal-lens-ar"]');
+    ok("the footer says FiscalLens is independent of the legislature and links to About and to the public code",
+      /independent project\. It is not part of, or affiliated with, the Arkansas General Assembly/.test(spaces(footer?.textContent || ""))
+      && !!footer?.querySelector('a[href="./about.html"]') && !!code && code.target === "_blank" && /noopener/.test(code.rel));
+  }
+
   /* --- Large text on a phone (J04) ------------------------------------------------ */
   {
     d.documentElement.style.fontSize = "32px"; // what a reader's 200% text setting does to every rem size
