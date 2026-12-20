@@ -127,7 +127,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Expand the 96th GA label. Link to the 2027 session calendar and explain why filings from late 2026 are present. Use a session-aware message.
   - **Complete when** Fixtures before opening, during session and after adjournment show appropriate language and the official date source.
 
-- [ ] **C03** · #26 · D3 · 6–12k · **Build a chronological action history**
+- [x] **C03** · #26 · D3 · 6–12k · **Build a chronological action history**
   - Keep reported action order within each date, chamber, associated vote or document and original text. Make corrections traceable.
   - **Complete when** A measure moving between chambers retains both referrals and same-day events. The latest entry agrees with the card.
   - **Needs** C01
@@ -489,7 +489,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Generate a compact search index and fetch detailed histories on demand. Use snapshot identifiers to prevent mixing two different builds.
   - **Complete when** With 2,000 sample records the compressed initial bill index stays below 500 KB. Direct bill links still work and an old index cannot display a newer mismatched detail.
 
-- [ ] **L05** · #92 · D3 · 12–24k · **Keep typing responsive with thousands of bills**
+- [x] **L05** · #92 · D3 · 12–24k · **Keep typing responsive with thousands of bills**
   - Cache normalized search fields and render results in accessible batches instead of rebuilding every card per keystroke. Preserve the full filtered count.
   - **Complete when** On a recorded throttled device profile with 2,000 records, 95% of 30 filter interactions paint within 200 ms. Keyboard users can reach the final result.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync data/bills.json (and data/meta.json) from LegiScan, with AI summaries.
+"""Sync data/bills.json, data/meta.json and data/details/ from LegiScan, with AI summaries.
 
     LEGISCAN_API_KEY=... LLM_API_KEY=... python scripts/fetch_bills.py
 
@@ -7,10 +7,10 @@ How this protects the site and the LegiScan quota
 --------------------------------------------------
 * Readers never call LegiScan. The site only reads the static files this script
   writes, so a news link that sends 50,000 visitors costs LegiScan nothing.
-* LegiScan is asked about a bill only when its change_hash moved, and at most
-  MAX_DETAIL_CALLS bills per run (default 150). Anything over the budget keeps its
-  old record and old hash, so the next run picks it up. Four runs a day stay far
-  below LegiScan's free monthly allowance.
+* LegiScan is asked about a bill only when its change_hash moved (or, once, to
+  add its details file), and at most MAX_DETAIL_CALLS bills per run (default
+  150). Anything over the budget keeps its old record and old hash, so the next
+  run picks it up. Four runs a day stay far below LegiScan's free monthly allowance.
 * One failed bill never sinks the batch: it keeps its last good record, marked
   with `stale_since`, and is retried next run. Repeated HTTP 429 (rate limited)
   stops further detail calls for this run instead of hammering the API.
@@ -27,17 +27,41 @@ arguments. It is no longer asked for a fiscal note: it was never given fiscal
 data, so "No fiscal note filed" was a guess (roadmap D01). A failed summary is
 published as `summary_status: "pending"` with empty text instead of canned
 filler, and is retried on the next run even if the bill did not change (A04).
+
+A summary is written again only when what the model would be given changes.
+Each record keeps `summary_input_hash`, a fingerprint of the exact prompt and
+model. When a bill moves (a referral, a vote) but its title and description
+are the same, the earlier summary is kept and no AI call is made. If the run's
+summary budget is used up, the bill's facts are still published, with the
+summary marked pending and retried next run without another LegiScan request.
+
+Bill details (data/details/<BILL>.json)
+---------------------------------------
+LegiScan's getBill answer already holds each bill's full action history,
+committee referrals, text versions, amendments, roll-call totals and filed
+documents. They are kept in one small file per bill, which the site loads only
+when someone opens that bill, so data/bills.json stays small as the session
+grows. Each file carries the bill's change_hash: the site shows it only when
+it matches the list, so an old list never sits beside newer details.
+data/bills.json gets the short facts the list needs: the committee the bill is
+waiting in (`committee`) and its sponsors with LegiScan's IDs and roles
+(`sponsor_refs`). A bill published before these files existed gets its file
+from whatever is left of the run's LegiScan budget, after changed bills, with
+no AI call (roadmaps C03, G01, H02).
 """
 import base64
+import hashlib
 import html
 import json
 import os
 import random
+import re
 import sys
 import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
 import requests
 
@@ -48,6 +72,8 @@ GEMINI_API_URL = (
 )
 DATA_PATH = Path("./data/bills.json")
 META_PATH = Path("./data/meta.json")
+DETAILS_DIR = Path("./data/details")
+DETAIL_VERSION = 1  # raise it when a detail file gains fields: older files are then fetched again
 
 SESSION_YEAR = 2027
 ARKANSAS_STATE_ID = 4  # LegiScan numbers states alphabetically: AL 1, AK 2, AZ 3, AR 4
@@ -255,6 +281,272 @@ def with_latest_action(record, last_action):
     return record
 
 
+# --- Bill details (roadmaps C03, G01, H02) ---------------------------------
+# Everything below reads LegiScan's getBill answer defensively: a field can be
+# missing, an empty list where an object was expected ("committee": []), or a
+# date of "0000-00-00". Anything unreadable is left out, never guessed.
+SAFE_BILL_ID = re.compile(r"^[A-Z]{2,4}[0-9]{1,5}$")  # keep in step with BILL_ID in validate_bills.py
+OFFICIAL_LINK_HOSTS = {"arkleg.state.ar.us", "www.arkleg.state.ar.us", "legiscan.com"}  # and ALLOWED_URL_HOSTS
+NAME_MAX_LENGTH = 160
+URL_MAX_LENGTH = 500
+SPONSOR_TYPES = {0: "sponsor", 1: "primary", 2: "cosponsor", 3: "joint"}  # LegiScan's sponsor_type_id
+DETAIL_LIMITS = {"history": 400, "referrals": 60, "texts": 60, "amendments": 120, "votes": 120, "supplements": 60}
+
+
+def clean_text(value, limit=NAME_MAX_LENGTH):
+    """Entities decoded, spaces collapsed, cut to `limit` characters. Never reworded."""
+    return " ".join(html.unescape(str(value or "")).split())[:limit]
+
+
+def iso_day(value):
+    """'2027-01-12' from a LegiScan date, or None for a missing or impossible one ('0000-00-00')."""
+    text = str(value or "")[:10]
+    try:
+        datetime.strptime(text, "%Y-%m-%d")
+    except ValueError:
+        return None
+    return text
+
+
+def chamber_of(value):
+    return ACTION_CHAMBERS.get(str(value or "").strip().upper())
+
+
+def whole_number(value):
+    """A non-negative whole number, or None."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None
+
+
+def official_link(entry):
+    """An https link to the legislature (preferred) or to LegiScan, or None.
+
+    LegiScan gives each document both: `state_link` (the legislature's own copy)
+    and `url` (its page). Any other host, scheme or a malformed address is dropped.
+    """
+    for key in ("state_link", "url"):
+        raw = str(entry.get(key) or "").strip()
+        if not raw or len(raw) > URL_MAX_LENGTH:
+            continue
+        try:
+            parsed = urlparse(raw)
+            host = (parsed.hostname or "").lower()
+        except ValueError:
+            continue
+        if parsed.scheme in ("http", "https") and host in OFFICIAL_LINK_HOSTS:
+            # Both hosts serve https; the address is rebuilt without any user name or port.
+            return urlunparse(parsed._replace(scheme="https", netloc=host))
+    return None
+
+
+def listed(bill, field):
+    value = bill.get(field)
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def history_entries(bill):
+    """Every action, oldest first. Same-day actions keep LegiScan's order (the sort is stable)."""
+    entries = []
+    for event in listed(bill, "history"):
+        date, action = iso_day(event.get("date")), clean_action(event.get("action"))
+        if not date or not action:
+            continue
+        entry = {"date": date, "action": action}
+        chamber = chamber_of(event.get("chamber"))
+        if chamber:
+            entry["chamber"] = chamber
+        entries.append(entry)
+    entries.sort(key=lambda entry: entry["date"])
+    return entries[-DETAIL_LIMITS["history"]:]
+
+
+def committee_entry(raw):
+    """{id, name, chamber} for one LegiScan committee object, or None without a name."""
+    if not isinstance(raw, dict):
+        return None
+    name = clean_text(raw.get("name"))
+    if not name:
+        return None
+    entry = {}
+    committee_id = whole_number(raw.get("committee_id"))
+    if committee_id:
+        entry["id"] = committee_id
+    entry["name"] = name
+    chamber = chamber_of(raw.get("chamber"))
+    if chamber:
+        entry["chamber"] = chamber
+    return entry
+
+
+def referral_entries(bill):
+    """Every committee the bill was sent to, oldest first (old referrals stay after a re-referral)."""
+    entries = []
+    for item in listed(bill, "referrals"):
+        entry = committee_entry(item)
+        if not entry:
+            continue
+        date = iso_day(item.get("date"))
+        entries.append({"date": date, **entry} if date else entry)
+    entries.sort(key=lambda entry: entry.get("date", ""))
+    return entries[-DETAIL_LIMITS["referrals"]:]
+
+
+def current_committee(bill):
+    """The committee LegiScan says the bill is waiting in, None if it says none, or {id} if unnamed.
+
+    `pending_committee_id` decides when LegiScan sends it: 0 means the bill isn't
+    in a committee now (never referred, or reported out). Its name comes from
+    `committee` or, after a re-referral, from the matching referral. A committee
+    that can't be named is kept as {"id": ...} so the site can say so.
+    """
+    named = committee_entry(bill.get("committee"))
+    if "pending_committee_id" not in bill:
+        return named
+    pending_id = whole_number(bill.get("pending_committee_id"))
+    if not pending_id:
+        return None
+    for candidate in ([named] if named else []) + referral_entries(bill)[::-1]:
+        if candidate.get("id") == pending_id:
+            return {key: candidate[key] for key in ("id", "name", "chamber") if key in candidate}
+    return {"id": pending_id}
+
+
+def sponsor_entries(bill):
+    """Sponsors in LegiScan's order, each with its stable LegiScan ID and role when given (roadmap H02)."""
+    entries = []
+    for sponsor in listed(bill, "sponsors"):
+        name = clean_text(sponsor.get("name"), 120)
+        if not name:
+            continue
+        entry = {}
+        people_id = whole_number(sponsor.get("people_id"))
+        if people_id:
+            entry["id"] = people_id
+        entry["name"] = name
+        entry["type"] = SPONSOR_TYPES.get(whole_number(sponsor.get("sponsor_type_id")), "sponsor")
+        party = clean_text(sponsor.get("party"), 3)
+        if party:
+            entry["party"] = party
+        district = clean_text(sponsor.get("district"), 12)
+        if district:
+            entry["district"] = district
+        if whole_number(sponsor.get("committee_sponsor")):
+            entry["committee"] = True
+        entries.append(entry)
+    return entries
+
+
+def document_entries(bill, field, label_keys):
+    """Text versions, amendments or filed documents: date, labels, chamber, adoption, link."""
+    entries = []
+    for item in listed(bill, field):
+        entry = {}
+        date = iso_day(item.get("date"))
+        if date:
+            entry["date"] = date
+        for key in label_keys:
+            text = clean_text(item.get(key), 200)
+            if text:
+                entry[key] = text
+        if not any(key in entry for key in label_keys):
+            continue
+        chamber = chamber_of(item.get("chamber"))
+        if chamber:
+            entry["chamber"] = chamber
+        if "adopted" in item:
+            entry["adopted"] = bool(whole_number(item.get("adopted")))
+        link = official_link(item)
+        if link:
+            entry["url"] = link
+        entries.append(entry)
+    entries.sort(key=lambda entry: entry.get("date", ""))
+    return entries[-DETAIL_LIMITS[field]:]
+
+
+def vote_entries(bill):
+    """Roll calls as LegiScan reports them: what the vote was on, the totals and its result.
+
+    Each keeps its own description and result. Nothing here turns a passed
+    amendment vote into a claim that the bill passed (roadmap H04).
+    """
+    entries = []
+    for vote in listed(bill, "votes"):
+        date, description = iso_day(vote.get("date")), clean_text(vote.get("desc"), 200)
+        if not date or not description:
+            continue
+        entry = {"date": date, "description": description}
+        chamber = chamber_of(vote.get("chamber"))
+        if chamber:
+            entry["chamber"] = chamber
+        for source, key in (("yea", "yea"), ("nay", "nay"), ("nv", "not_voting"), ("absent", "absent"), ("total", "total")):
+            count = whole_number(vote.get(source))
+            if count is not None:
+                entry[key] = count
+        if vote.get("passed") is not None:
+            entry["passed"] = bool(whole_number(vote.get("passed")))
+        link = official_link(vote)
+        if link:
+            entry["url"] = link
+        entries.append(entry)
+    entries.sort(key=lambda entry: entry["date"])
+    return entries[-DETAIL_LIMITS["votes"]:]
+
+
+def bill_details(bill_id, bill, change_hash, fetched):
+    """The contents of data/details/<bill_id>.json."""
+    return {
+        "version": DETAIL_VERSION,
+        "bill_id": bill_id,
+        "change_hash": change_hash,
+        "fetched": fetched,
+        "history": history_entries(bill),
+        "referrals": referral_entries(bill),
+        "texts": document_entries(bill, "texts", ("type",)),
+        "amendments": document_entries(bill, "amendments", ("title", "description")),
+        "votes": vote_entries(bill),
+        "supplements": document_entries(bill, "supplements", ("type", "title")),
+    }
+
+
+def detail_path(bill_id):
+    return DETAILS_DIR / f"{bill_id}.json"
+
+
+def write_details(bill_id, details):
+    """Writes a bill's detail file if its contents changed. Returns whether it wrote."""
+    if not SAFE_BILL_ID.match(str(bill_id)):
+        return False
+    path = detail_path(bill_id)
+    text = json.dumps(details, indent=2) + "\n"
+    try:
+        if path.read_text(encoding="utf-8") == text:
+            return False
+    except (FileNotFoundError, OSError, UnicodeDecodeError):
+        pass
+    atomic_write_text(path, text)
+    return True
+
+
+def needs_details(record):
+    """True for a record whose detail file is missing, out of date or about another version of the bill."""
+    bill_id = str(record.get("bill_id") or "")
+    if not SAFE_BILL_ID.match(bill_id):
+        return False
+    if "sponsor_refs" not in record or "committee" not in record:
+        return True
+    try:
+        details = json.loads(detail_path(bill_id).read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, ValueError):
+        return True
+    return not isinstance(details, dict) or details.get("version") != DETAIL_VERSION \
+        or details.get("change_hash") != record.get("change_hash")
+
+
 def decode_bill_text(legiscan_key, bill):
     texts = bill.get("texts")
     if not isinstance(texts, list) or not texts:
@@ -292,6 +584,26 @@ Return strict JSON with exactly these keys:
 
 Do not state dollar amounts, costs or savings, and do not say whether a fiscal impact statement exists: you have not been given that information.
 If support or opposition arguments are not supplied, describe general tradeoffs neutrally rather than attributing claims to named groups."""
+
+
+def summary_input_hash(bill_id, clean_title, clean_description, bill_text_excerpt=""):
+    """A fingerprint of exactly what the model would be sent: the prompt and the model.
+
+    The same fingerprint means the same question, so the earlier answer is kept
+    instead of paying for it again. A new title, description, text excerpt,
+    prompt wording or model gives a new fingerprint and a new summary.
+    """
+    prompt = _build_summary_prompt(bill_id, clean_title, clean_description, bill_text_excerpt)
+    return hashlib.sha256(f"{GEMINI_API_URL}\n{prompt}".encode("utf-8")).hexdigest()[:16]
+
+
+def reusable_summary(previous, input_hash):
+    """The earlier summary fields if they were written from the same input, else None."""
+    if not previous or previous.get("summary_input_hash") != input_hash or previous.get("summary_status") == "pending":
+        return None
+    if not all(str(previous.get(key) or "").strip() for key in SUMMARY_KEYS):
+        return None
+    return {key: previous[key] for key in (*SUMMARY_KEYS, "category") if key in previous}
 
 
 def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
@@ -400,7 +712,9 @@ def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text
 
 
 def official_url(bill):
-    state_link = bill.get("state_link")
+    """The legislature's page for the bill: LegiScan's state_link when it is a usable https
+    address there (an http one is upgraded), otherwise the page built from the bill number."""
+    state_link = official_link({"state_link": bill.get("state_link")})
     if state_link:
         return state_link
     bill_id = str(bill.get("bill_number") or bill.get("number") or "").lower()
@@ -409,6 +723,38 @@ def official_url(bill):
         f"https://arkleg.state.ar.us/Bills/Detail?id={bill_id}&chamber={chamber}"
         f"&ddBienniumSession={SESSION_YEAR}%2F{SESSION_YEAR}R"
     )
+
+
+def build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date):
+    """The bills.json record for one bill from LegiScan's getBill answer, before its summary.
+
+    `committee` is always present in a record built here: the committee's
+    {id, name, chamber}, {id} when LegiScan doesn't name it, or None when the
+    bill isn't waiting in a committee. A record without the key predates this.
+    """
+    raw_status = bill.get("status") if bill.get("status") is not None else metadata.get("status")
+    status_name, status_raw = map_status(raw_status)
+    sponsors = sponsor_entries(bill)
+    record = {
+        "bill_id": bill_id,
+        "title": html.unescape(str(bill.get("title") or metadata.get("title") or bill_id)),
+        "status": status_name,
+        "sponsors": [sponsor["name"] for sponsor in sponsors],
+        "last_action_date": last_action_date,
+        "official_url": official_url({**bill, "number": bill_id}),
+        "calculator_id": previous.get("calculator_id") if previous else None,
+        "change_hash": change_hash,
+    }
+    if last_action:
+        record["last_action"] = last_action
+        chamber = action_chamber(bill, last_action, last_action_date)
+        if chamber:
+            record["last_action_chamber"] = chamber
+    if status_raw is not None:
+        record["status_raw"] = status_raw
+    record["committee"] = current_committee(bill)
+    record["sponsor_refs"] = sponsors
+    return record
 
 
 def apply_summary(record, summary, previous):
@@ -488,9 +834,32 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         print("LegiScan returned an empty master list; keeping the published files.")
         return {"written": False, "reason": "empty-master"}
 
-    updated, deferred, failed = [], [], []
-    detail_calls = summary_calls = 0
+    updated, deferred, failed, summary_waiting = [], [], [], []
+    backfill = []  # (position in `updated`, master list entry): unchanged bills still without details
+    detail_calls = summary_calls = reused = backfilled = details_written = 0
     rate_limited = False
+
+    def summarize(record, previous, title, description, excerpt=""):
+        """Keeps the earlier summary if its input is unchanged; otherwise asks the model, budget allowing."""
+        nonlocal summary_calls, reused
+        input_hash = summary_input_hash(record["bill_id"], title, description, excerpt)
+        summary = reusable_summary(previous, input_hash)
+        if summary:
+            reused += 1
+        elif summary_calls < max_summary_calls:
+            summary_calls += 1
+            summary = make_llm_summary(title, description, record["bill_id"], llm_key, excerpt)
+        else:
+            summary_waiting.append(record["bill_id"])  # published as pending, retried next run
+        record = apply_summary(record, summary, previous)
+        if summary:
+            record["summary_input_hash"] = input_hash
+        return record
+
+    def save_details(bill_id, bill, change_hash):
+        nonlocal details_written
+        if write_details(bill_id, bill_details(bill_id, bill, change_hash, now)):
+            details_written += 1
 
     for metadata in entries:
         bill_id = metadata.get("number")
@@ -504,25 +873,17 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             # Same bill, same date: the master list's wording fills in records
             # written before last_action was kept. Costs no extra request.
             previous = with_latest_action(previous, last_action)
-
-        if unchanged and previous.get("summary_status") != "pending":
+            if previous.get("summary_status") == "pending":
+                # The bill didn't change but its summary failed last time: retry the
+                # summary alone. This costs no LegiScan request.
+                description = html.unescape(str(metadata.get("description") or ""))
+                previous = summarize(dict(previous), previous, previous.get("title") or bill_id, description)
             updated.append(previous)
+            if needs_details(previous):
+                backfill.append((len(updated) - 1, metadata))
             continue
 
-        if unchanged:
-            # The bill didn't change but its summary failed last time: retry the
-            # summary alone. This costs no LegiScan request.
-            if summary_calls >= max_summary_calls:
-                updated.append(previous)
-                deferred.append(bill_id)
-                continue
-            summary_calls += 1
-            description = html.unescape(str(metadata.get("description") or ""))
-            summary = make_llm_summary(previous.get("title") or bill_id, description, bill_id, llm_key)
-            updated.append(apply_summary(dict(previous), summary, previous))
-            continue
-
-        if rate_limited or detail_calls >= max_detail_calls or summary_calls >= max_summary_calls:
+        if rate_limited or detail_calls >= max_detail_calls:
             # Over budget (or LegiScan asked us to slow down): keep the old record
             # and its old change_hash, so the next run tries again.
             if previous:
@@ -534,7 +895,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             time.sleep(pause_seconds)
         detail_calls += 1
         try:
-            detail = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
+            payload = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
         except LegiScanError as exc:
             failed.append(bill_id)
             rate_limited = rate_limited or exc.rate_limited
@@ -545,42 +906,47 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
                 updated.append(stale)
             continue
 
-        bill = get_json_field(detail, "bill")
-        clean_title = html.unescape(str(bill.get("title") or metadata.get("title") or bill_id))
-        clean_description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
+        bill = get_json_field(payload, "bill")
+        record = build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date)
+        description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
         excerpt = decode_bill_text(legiscan_key, bill)[:12000] if include_text else ""
-        summary_calls += 1
-        summary = make_llm_summary(clean_title, clean_description, bill_id, llm_key, excerpt)
+        updated.append(summarize(record, previous, record["title"], description, excerpt))
+        save_details(bill_id, bill, change_hash)
 
-        raw_status = bill.get("status") if bill.get("status") is not None else metadata.get("status")
-        status_name, status_raw = map_status(raw_status)
-        record = {
-            "bill_id": bill_id,
-            "title": clean_title,
-            "status": status_name,
-            "sponsors": [
-                sponsor.get("name")
-                for sponsor in (bill.get("sponsors") or [])
-                if isinstance(sponsor, dict) and sponsor.get("name")
-            ],
-            "last_action_date": last_action_date,
-            "official_url": official_url({**bill, "number": bill_id}),
-            "calculator_id": previous.get("calculator_id") if previous else None,
-            "change_hash": change_hash,
-        }
-        if last_action:
-            record["last_action"] = last_action
-            chamber = action_chamber(bill, last_action, last_action_date)
-            if chamber:
-                record["last_action_chamber"] = chamber
-        if status_raw is not None:
-            record["status_raw"] = status_raw
-        updated.append(apply_summary(record, summary, previous))
+    # Bills published before detail files existed get theirs from what is left of
+    # this run's LegiScan budget, changed bills having gone first. Their facts are
+    # refreshed from the same answer and their summaries kept: no AI call.
+    for position, metadata in backfill:
+        if rate_limited or detail_calls >= max_detail_calls:
+            break  # the rest wait for the next run
+        current = updated[position]
+        bill_id = current["bill_id"]
+        if detail_calls or summary_calls:
+            time.sleep(pause_seconds)
+        detail_calls += 1
+        try:
+            payload = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
+        except LegiScanError as exc:
+            rate_limited = rate_limited or exc.rate_limited
+            print(f"Warning: couldn't fetch the details of {bill_id} this run ({exc})", file=sys.stderr)
+            continue
+        bill = get_json_field(payload, "bill")
+        record = build_record(
+            bill_id, bill, metadata, current, current.get("change_hash"),
+            clean_action(metadata.get("last_action")) or current.get("last_action") or "",
+            current.get("last_action_date") or "",
+        )
+        for key in (*SUMMARY_KEYS, "category", "summary_status", "summary_input_hash", "summary_basis"):
+            if key in current:
+                record[key] = current[key]
+        updated[position] = record
+        save_details(bill_id, bill, record["change_hash"])
+        backfilled += 1
 
     # Bills LegiScan no longer lists stay published; the validator would refuse
     # to drop them anyway, and a short master list is more likely an upstream hiccup.
-    listed = {b["bill_id"] for b in updated}
-    updated.extend(bill for bill_id, bill in existing_by_id.items() if bill_id not in listed)
+    known = {b["bill_id"] for b in updated}
+    updated.extend(bill for bill_id, bill in existing_by_id.items() if bill_id not in known)
 
     text = serialize(updated)
     old_text = DATA_PATH.read_text(encoding="utf-8") if DATA_PATH.exists() else None
@@ -588,14 +954,17 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     if changed:
         atomic_write_text(DATA_PATH, text)
 
+    waiting = sorted(set(deferred) | set(summary_waiting))
+    details_missing = sum(1 for b in updated if needs_details(b))
     meta = {
         "last_checked": now,
-        "last_changed": now if changed else previous_meta.get("last_changed", now),
+        "last_changed": now if changed or details_written else previous_meta.get("last_changed", now),
         "cadence_hours": CADENCE_HOURS,
         "bill_count": len(updated),
         "pending_summaries": sum(1 for b in updated if b.get("summary_status") == "pending"),
         "stale_records": sum(1 for b in updated if b.get("stale_since")),
-        "deferred_to_next_run": len(deferred),
+        "deferred_to_next_run": len(waiting),
+        "details_missing": details_missing,
         "session": {
             "id": session.get("session_id"),
             "name": session.get("session_name") or session.get("session_title") or "",
@@ -607,13 +976,20 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     atomic_write_text(META_PATH, json.dumps(meta, indent=2) + "\n")
 
     print(
-        f"Checked {len(entries)} Arkansas bills: {detail_calls} fetched, {summary_calls} summarized, "
+        f"Checked {len(entries)} Arkansas bills: {detail_calls} fetched from LegiScan "
+        f"({backfilled} only to add their details), {summary_calls} summarized, "
+        f"{reused} summaries kept because their input didn't change, "
         f"{len(failed)} kept from the last good run, {len(deferred)} deferred to the next run"
+        f"{f', {len(summary_waiting)} summaries waiting for the next run' if summary_waiting else ''}"
+        f"{f', {details_missing} still without a details file' if details_missing else ''}"
         f"{' (LegiScan rate limit hit)' if rate_limited else ''}. "
-        f"{'bills.json updated' if changed else 'No bill changes'}."
+        f"{'bills.json updated' if changed else 'No bill changes'}"
+        f"{f'; {details_written} details files written' if details_written else ''}."
     )
     return {"written": True, "changed": changed, "failed": failed, "deferred": deferred,
-            "detail_calls": detail_calls, "summary_calls": summary_calls, "rate_limited": rate_limited}
+            "detail_calls": detail_calls, "summary_calls": summary_calls, "rate_limited": rate_limited,
+            "reused": reused, "backfilled": backfilled, "summary_waiting": summary_waiting,
+            "details_written": details_written, "details_missing": details_missing}
 
 
 def main():

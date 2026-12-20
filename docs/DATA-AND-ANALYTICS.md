@@ -6,9 +6,10 @@ This file covers how bill data gets from LegiScan to a reader's screen, and what
 LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git commit ─> GitHub Pages ─> browser
             (GitHub Actions, every 6 h)  (blocks bad data)          data/bills.json             (keeps a saved
                                                                     data/meta.json               copy for 14 days)
+                                                                    data/details/
 ```
 
-**The one rule behind all of it:** readers never call LegiScan or the AI model. They download two static files, so a link shared widely costs the API nothing, and the site can't run out of quota.
+**The one rule behind all of it:** readers never call LegiScan or the AI model. They download static files (the list, the time it was checked, and one small file for each bill they open), so a link shared widely costs the API nothing, and the site can't run out of quota.
 
 ## 1. Server side: the sync
 
@@ -20,10 +21,11 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 |---|---|---|
 | Find the 2027 regular session | 1 | If no session matches, or more than one could, nothing is written. |
 | Master list of bills | 1 | If it is empty or malformed, nothing is written. |
-| Details for one bill | 1 per bill | **Only when the bill's `change_hash` or last action date changed.** At most `MAX_DETAIL_CALLS` per run (default 150). Bills over the budget keep their old record and old hash, so the next run picks them up. |
+| Details for one bill | 1 per bill | **Only when the bill's `change_hash` or last action date changed.** At most `MAX_DETAIL_CALLS` per run (default 150). Bills over the budget keep their old record and old hash, so the next run picks them up. The same answer also writes the bill's details file (below), at no extra cost. |
+| Details for a bill published before details files existed | 1 per bill | Only from what is left of the same `MAX_DETAIL_CALLS` budget after the changed bills, so the worst case doesn't grow. Its summary is kept: no AI call. |
 | Bill text | 0 by default | Only with `FETCH_BILL_TEXT=1`. |
 
-- **A run where no bill changed costs 2 requests.** The worst case is 152, plus bill text if that option is on.
+- **A run where no bill changed costs 2 requests.** The worst case is 152, plus bill text if that option is on. Until every published bill has its details file, a run also spends what is left of its budget adding them; with 46 bills, the first run does it all.
 - **Retries:** timeouts, HTTP 429 and 5xx responses are retried up to 3 times, with growing waits.
 - **Rate limited:** if LegiScan still answers 429 (rate limited), no more detail calls are made in that run. The remaining bills wait for the next run.
 - **One bill failing doesn't sink the run.** That bill keeps its last good record, gets marked with `stale_since`, and is retried next run.
@@ -33,6 +35,7 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 - The model (Gemini) is asked for a category, a two-sentence summary and possible arguments. It is not asked about fiscal impact, because it is never given fiscal data.
 - A failed summary is published as `summary_status: "pending"` with empty text, not filler, and is retried on the next run even if the bill didn't change.
 - At most `MAX_SUMMARY_CALLS` summaries are written per run (default 150).
+- **A summary is kept, not rewritten, when the model would be asked exactly the same thing.** `summary_input_hash` is a fingerprint of the prompt (bill number, title, description and any text excerpt) and the model. A bill that moved (a new action, say) but kept its title and description keeps its summary, so a busy session doesn't spend an AI call on every action. A new title, description, prompt or model writes a new one. Records written before this field existed have no fingerprint, so they're summarized again the next time they change, as they always were.
 
 ### The latest action (`last_action`, `last_action_chamber`)
 
@@ -42,10 +45,40 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 - The page adds a short plain-English line only for actions it recognizes with certainty ("Sent to a committee: Revenue & Taxation."), and always shows the official wording too. Anything else is shown exactly as written.
 - The validator rejects an action over 300 characters, a chamber other than House or Senate, and a chamber without an action.
 
+### The committee and the sponsors (`committee`, `sponsor_refs`)
+
+Both come from the bill's details, so they cost no extra request, and both are absent until a bill's details have been fetched once (the page then says "not recorded yet").
+
+- `committee` is where LegiScan says the bill is waiting now, decided by its `pending_committee_id`:
+  - `{"id": 601, "name": "JUDICIARY", "chamber": "Senate"}`: in that committee. After a re-referral, the name comes from the matching referral, so the newest committee wins and the old one stays in the history.
+  - `null`: not in a committee now (never referred, or reported out).
+  - `{"id": 603}`: in a committee LegiScan didn't name. The page says so instead of guessing.
+- `sponsor_refs` lists the sponsors in LegiScan's order, each with LegiScan's stable person ID, so two members with the same name stay apart: `{"id": 9001, "name": "J. Smith", "type": "primary", "party": "R", "district": "HD-012"}`. `type` is `primary` (lead), `cosponsor`, `joint` or `sponsor`; `committee: true` marks a committee as sponsor. The older `sponsors` list of names stays, and the validator checks that the two agree.
+
+### Each bill's details (`data/details/HB1008.json`)
+
+The same LegiScan answer that refreshes a bill's record also writes its details file, which the bill view's History section reads. A reader downloads it only when they open that bill.
+
+```json
+{ "version": 1, "bill_id": "HB1008", "change_hash": "…", "fetched": "2026-12-17T18:00:00Z",
+  "history": [{ "date": "2026-11-20", "action": "Filed", "chamber": "House" }],
+  "referrals": [], "texts": [], "amendments": [], "votes": [], "supplements": [] }
+```
+
+- **What's in it:** every action, oldest first, keeping LegiScan's order within a day; every committee referral; the versions of the bill text; amendments; roll calls with their totals and reported result; and other filed documents, such as fiscal notes.
+- **Nothing is reworded.** Actions keep their official wording. A vote keeps its own description ("Third reading and final passage", or an amendment), so a passed amendment vote is never shown as the bill passing.
+- **Links** are kept only if they are https links to arkleg.state.ar.us or legiscan.com.
+- **Size limits:** at most 400 actions, 120 votes, 120 amendments and 60 each of referrals, texts and documents, keeping the newest. The validator refuses a file over 512 KB.
+- **When it's written:** only when its contents change, so an unchanged bill makes no commit. `change_hash` and `fetched` say which version of the bill it describes and when it was fetched.
+- **Catching up:** a bill whose file is missing, describes an older `change_hash`, or has an older `version` is fetched again from the budget left over after changed bills (the second row of the table above). Raising `DETAIL_VERSION` in `fetch_bills.py` refetches every file once, for a new field.
+- **Committed together:** the workflow commits `data/bills.json` and `data/details/` in the same commit, so the site never has a list without the matching files.
+- **If the list and a file disagree** (a different `change_hash`), the page doesn't show that file's history. It offers "Load the latest list" and the official link instead.
+
 ### The publishing gate
 
 - `scripts/validate_bills.py` checks the new `data/bills.json`, and `data/meta.json` with `--meta`, before anything is committed.
 - It also compares against the last published file with `--previous`. A run that would lose already-published bills fails.
+- With `--details data/details` it checks every details file: a bill number as its name and its `bill_id`, dates, chambers, links, sizes and vote counts. A missing folder is fine. A file that describes another version of a bill than the list is only a warning, because the page won't show it until they agree.
 - When validation fails, nothing is committed, the site keeps the last good data, and GitHub emails a failure notice.
 
 ### `data/meta.json`
@@ -60,7 +93,8 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 ```
 
 - `last_checked` moves after **every successful run**, even when no bill changed. A failed run never moves it. This is what lets the page say "Data checked Dec 16, 6:03 PM CST" truthfully.
-- `last_changed` moves only when `bills.json` changed.
+- `last_changed` moves only when `bills.json` or a details file changed.
+- The counters (`pending_summaries`, `stale_records`, `deferred_to_next_run`, `details_missing`) say what the next run still has to do. `details_missing` counts bills still waiting for an up-to-date details file.
 - **Known cost:** since `last_checked` changes every run, the workflow makes a small bot commit about 4 times a day even when nothing else changed ("chore: record AR bill check (no bill changes)"). The alternative is to deploy Pages from the workflow (GitHub Actions as the Pages source) and stop committing `meta.json`. That is a repository settings change, so it is left for the owner to decide.
 
 ## 2. Browser side: cache first, never a blank screen
@@ -106,6 +140,9 @@ The list's settings are mirrored into the address as they change (`history.repla
 | `status` | a status in the data, in lower case (`introduced`, `engrossed`…) |
 | `chamber` | `house`, `senate` |
 | `type` | `bills`, `resolutions` |
+| `committee` | the LegiScan ID of the committee a bill is waiting in now (`601`); the menu lists only committees that hold a bill |
+| `sponsor` | a sponsor's LegiScan person ID (`9001`): every bill that member sponsors, in any role |
+| `lead` | `1`: with `sponsor`, only the bills they lead (lead sponsor, LegiScan's `primary`) |
 | `tools` | `calculator` |
 | `sort` | `bill` (newest action is the default) |
 | `exact` | `1`: exact words only, no other names |
@@ -120,10 +157,23 @@ The list's settings are mirrored into the address as they change (`history.repla
 
 "Download CSV" saves the bills shown, in the order shown, as `fiscallens-ar-bills-YYYY-MM-DD.csv` (the Arkansas date of the data check).
 
-- Columns: session, bill, official title, plain-English headline (marked as AI-written), status, latest action, its chamber and date, topic, sponsors, official bill page, FiscalLens page, and when the data was checked (UTC).
+- Columns: session, bill, official title, plain-English headline (marked as AI-written), status, latest action, its chamber and date, the committee it's in now ("None now", "Not named by LegiScan" or "Not recorded yet" when that's the case), topic, sponsors, official bill page, FiscalLens page, and when the data was checked (UTC).
+- It always has every bill the list matches, even when only the first 48 cards are drawn.
 - UTF-8 with a byte-order mark, so spreadsheet apps read accents and curly quotes correctly. Every cell is quoted.
 - A cell that starts like a formula (`=`, `+`, `-`, `@`, tab or return) gets a leading apostrophe, so a spreadsheet shows it as text instead of running it.
 - No searches, saved bills or calculator values go in.
+
+### A bill's history
+
+The bill view's History section loads `data/details/<bill>.json` when the bill opens (`cache: "no-cache"`, so the browser checks for a newer file).
+
+- **Kept in memory only**, never in localStorage, and forgotten when a new list arrives. A failed request isn't remembered, so "Try again" really tries again.
+- **Shown:** the five most recent dates, with "Show N earlier dates" for the rest; recorded votes; versions of the text; amendments; other documents; and a line saying it's LegiScan's copy of the official record, when it was fetched, and that the official bill page is the record. Printing shows every date.
+- **An answer for a bill that's no longer open is dropped**, so paging quickly with Previous and Next can't show one bill's history under another.
+
+### Long lists
+
+The list draws 48 cards at a time, with "Show 48 more" and "Show all" below them; the count, the CSV and the empty state always use the full list. See [PERFORMANCE.md](PERFORMANCE.md) for how this was measured with 2,000 bills on a slowed phone, and how to check it again.
 
 ### What the reader sees in each state
 
@@ -138,6 +188,9 @@ The list's settings are mirrored into the address as they change (`history.repla
 | A bill number FiscalLens doesn't have (`HB 9999`) | "Look up HB 9999 on arkleg.state.ar.us" and "Report HB 9999 as missing" |
 | `?bill=` link | The bill view opens straight away, with placeholders until the data arrives |
 | `?bill=` for a bill that doesn't exist | The bill view closes; a notice says no bill matches |
+| History not in FiscalLens yet (no details file) | "The full history of HB 1008 isn't in FiscalLens yet. It's added at the next data update." and the official link |
+| History didn't load | The reason, "Try again" and the official link |
+| History from a different update than the list | "Load the latest list" and the official link, instead of a history that might not match |
 
 Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save bill", "Print" and "Data checked … ". Printing hides the page's controls and adds the official link, this page's link and the data's check time, on a white page in either theme.
 
@@ -184,13 +237,15 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save b
 | The reader goes offline or the request hangs | After 15 s at most: the saved copy with a dated notice, or a clear error with "Try again". |
 | `meta.json` is missing or malformed | The list still loads. The "Data checked" line above the list is hidden, bill views say the check time isn't recorded yet, and no staleness notice can be shown. |
 | localStorage is full, blocked or cleared | No saved copy: the page works, just without the offline fallback. Saved bills last until the tab closes, and the page says so. |
+| A bill's details file is missing, broken or out of step | That bill's History section says so and links to the official history; everything else on the page works. The sync adds or refetches the file from its spare budget. |
 | An analytics script is blocked | Nothing. Events stay in memory only. |
 | Clipboard access is blocked | "Copy link" says to copy the address bar instead, and no event is recorded. |
 
 ## 5. Tests
 
 - `python -m unittest discover -s tests`:
-  - `test_fetch_bills.py`: session matching, status codes, pending summaries and their retry, `last_checked` and `last_changed`, a bad master list, one bill failing (`stale_since`), 429 handling, the call budget, the latest action and its chamber, and that errors never include the API key.
-  - `test_validate_bills.py`: the publishing gate, including the latest-action fields.
+  - `test_fetch_bills.py`: session matching, status codes, pending summaries and their retry, `last_checked` and `last_changed`, a bad master list, one bill failing (`stale_since`), 429 handling, the call budget, the latest action and its chamber, details files (history order, re-referrals, votes, links, backfill and its budget), the current committee, sponsors with IDs, summary reuse, and that errors never include the API key.
+  - `test_validate_bills.py`: the publishing gate, including the latest-action fields, committees, sponsors and details files.
   - `test_roadmap.py`: the roadmap tracker.
-- `python tests/run_browser_tests.py`: the loading states, saved-copy fallback, overlapping loads, freshness notices, deep links, empty states and every event above. It also covers the chamber and type filters, search aliases, the list in the address, Back and Forward, saved bills (including blocked storage), the CSV download, the latest-action lines, the session banner, resolutions, the "Jump to" list and the guide. It checks that a full visit only contacts the hosts the privacy notice lists, and saves only the three listed keys.
+- `python tests/run_browser_tests.py`: the loading states, saved-copy fallback, overlapping loads, freshness notices, deep links, empty states and every event above. It also covers the chamber, type and committee filters, sponsor lists (including two members with the same name), each bill's history in every state, search aliases, the list in the address, Back and Forward, saved bills (including blocked storage), the CSV download, the latest-action lines, the session banner, resolutions, the "Jump to" list, the guide, and a 2,000-bill list (batches, Show more, keyboard reach, a save far down the list). It checks that a full visit only contacts the hosts the privacy notice lists, and saves only the three listed keys.
+- `python tests/perf_list.py`: times 30 filter changes with 2,000 bills on a slowed phone (see [PERFORMANCE.md](PERFORMANCE.md)). Not part of the regular checks, because its times depend on the computer.

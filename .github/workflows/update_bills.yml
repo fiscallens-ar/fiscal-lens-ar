@@ -31,9 +31,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Writes data/bills.json when bills changed and data/meta.json after every
-      # successful check. LegiScan is asked only about bills whose change_hash
-      # moved, at most MAX_DETAIL_CALLS per run (see the top of the script).
+      # Writes data/bills.json and a data/details/<BILL>.json file for each bill
+      # that changed, and data/meta.json after every successful check. LegiScan
+      # is asked only about bills whose change_hash moved (or, once, to add a
+      # missing details file), at most MAX_DETAIL_CALLS per run. A summary is
+      # rewritten only when the bill's title or description changed (see the
+      # top of the script).
       - name: Fetch and summarize bills
         env:
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
@@ -48,27 +51,32 @@ jobs:
         run: |
           if git cat-file -e HEAD:data/bills.json 2>/dev/null; then
             git show HEAD:data/bills.json > "$RUNNER_TEMP/previous_bills.json"
-            python scripts/validate_bills.py data/bills.json --previous "$RUNNER_TEMP/previous_bills.json" --meta data/meta.json
+            python scripts/validate_bills.py data/bills.json --previous "$RUNNER_TEMP/previous_bills.json" --meta data/meta.json --details data/details
           else
-            python scripts/validate_bills.py data/bills.json --meta data/meta.json
+            python scripts/validate_bills.py data/bills.json --meta data/meta.json --details data/details
           fi
 
       # meta.json changes on every successful run (its last_checked time), so the
       # site can say when the data was last confirmed, not just when it last
       # changed. That means one small bot commit per run even when no bill moved.
+      # data/bills.json and data/details/ are committed together, so the site
+      # never gets a list without the matching detail files.
       - name: Commit and push bill updates
         run: |
-          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json)" ]; then
+          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/details)" ]; then
             echo "Nothing to commit."
             exit 0
           fi
           message="chore: record AR bill check (no bill changes)"
-          if [ -n "$(git status --porcelain -- data/bills.json)" ]; then
+          if [ -n "$(git status --porcelain -- data/bills.json data/details)" ]; then
             message="chore: sync AR legislative bills"
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/bills.json data/meta.json
+          if [ -d data/details ]; then
+            git add --all -- data/details
+          fi
           git commit -m "$message"
           # If someone pushed while this ran, rebase onto their commit and retry,
           # instead of failing and throwing away this run's summaries.

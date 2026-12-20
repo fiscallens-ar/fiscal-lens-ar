@@ -7,6 +7,7 @@ No network and no API keys: every request goes to the fakes below. If the
 `requests` package isn't installed, a small stand-in is used, because these
 tests never send a real request.
 """
+import copy
 import json
 import sys
 import tempfile
@@ -43,6 +44,7 @@ except ImportError:  # pragma: no cover - depends on the machine
     sys.modules["requests"] = stub
 
 import fetch_bills  # noqa: E402
+import validate_bills  # noqa: E402
 
 SESSION = {"session_id": 2100, "state_id": 4, "year_start": 2027, "special": 0,
            "session_name": "2027 Regular Session", "prefile": 1, "sine_die": 0}
@@ -67,9 +69,10 @@ def bill_detail(number, status=1):
 class FakeLegiScan:
     """Answers fetch_bills.legiscan(op, key, **params) from canned data."""
 
-    def __init__(self, sessions, master, failing=(), rate_limited=()):
+    def __init__(self, sessions, master, failing=(), rate_limited=(), extra=None):
         self.sessions, self.master = sessions, master
         self.failing, self.rate_limited = set(failing), set(rate_limited)
+        self.extra = extra or {}  # bill number -> fields added to (or replacing) its getBill answer
         self.calls = []
 
     def __call__(self, op, key, **params):
@@ -86,7 +89,9 @@ class FakeLegiScan:
                 raise fetch_bills.LegiScanError("LegiScan getBill failed after 3 attempts (HTTP 429)", rate_limited=True)
             if number in self.failing:
                 raise fetch_bills.LegiScanError("LegiScan getBill failed after 3 attempts (Timeout)")
-            return bill_detail(number)
+            payload = bill_detail(number)
+            payload["bill"].update(copy.deepcopy(self.extra.get(number, {})))
+            return payload
         raise AssertionError(op)
 
     def bill_fetches(self):
@@ -103,8 +108,8 @@ class SyncTestCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         folder = Path(self.tmp.name)
-        self.data, self.meta = folder / "bills.json", folder / "meta.json"
-        for name, value in (("DATA_PATH", self.data), ("META_PATH", self.meta)):
+        self.data, self.meta, self.details = folder / "bills.json", folder / "meta.json", folder / "details"
+        for name, value in (("DATA_PATH", self.data), ("META_PATH", self.meta), ("DETAILS_DIR", self.details)):
             patcher = mock.patch.object(fetch_bills, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -122,6 +127,9 @@ class SyncTestCase(unittest.TestCase):
 
     def meta_json(self):
         return json.loads(self.meta.read_text(encoding="utf-8"))
+
+    def detail(self, bill_id):
+        return json.loads((self.details / f"{bill_id}.json").read_text(encoding="utf-8"))
 
 
 class SessionSelectionTest(unittest.TestCase):
@@ -348,6 +356,293 @@ class LatestActionTest(SyncTestCase):
         self.assertEqual(fetch_bills.clean_action("  Do  Pass &amp;\n amended "), "Do Pass & amended")
         self.assertEqual(len(fetch_bills.clean_action("x" * 500)), fetch_bills.ACTION_MAX_LENGTH)
         self.assertEqual(fetch_bills.clean_action(None), "")
+
+
+HOUSE_REFERRAL = "Read first time, rules suspended, read second time, referred to JUDICIARY COMMITTEE- HOUSE"
+SENATE_REFERRAL = "Read first time, rules suspended, read second time, referred to JUDICIARY COMMITTEE - SENATE"
+
+# A bill that passed the House and was sent to a Senate committee, shaped like
+# LegiScan's getBill answer: two referrals, same-day events, two members with the
+# same name, a vote, and links of every kind (some the site must never show).
+MOVING_BILL = {
+    "pending_committee_id": 2140,
+    "committee": {"committee_id": 2140, "chamber": "S", "chamber_id": 2, "name": "Judiciary"},
+    "referrals": [
+        {"date": "2027-01-12", "committee_id": 2121, "chamber": "H", "chamber_id": 1, "name": "Judiciary"},
+        {"date": "2027-02-03", "committee_id": 2140, "chamber": "S", "chamber_id": 2, "name": "Judiciary"},
+    ],
+    "history": [
+        {"date": "2027-01-12", "action": "Filed", "chamber": "H", "chamber_id": 1, "importance": 1},
+        {"date": "2027-01-12", "action": HOUSE_REFERRAL, "chamber": "H", "chamber_id": 1, "importance": 0},
+        {"date": "2027-02-02", "action": "Read the third time and passed and ordered transmitted to the Senate.", "chamber": "H"},
+        {"date": "2027-02-03", "action": "Received from the House.", "chamber": "S"},
+        {"date": "2027-02-03", "action": SENATE_REFERRAL, "chamber": "S"},
+    ],
+    "sponsors": [
+        {"people_id": 101, "name": "Jamie Smith", "party": "R", "role": "Rep", "district": "HD-012",
+         "sponsor_type_id": 1, "sponsor_order": 1, "committee_sponsor": 0},
+        {"people_id": 202, "name": "Jamie Smith", "party": "D", "role": "Sen", "district": "SD-030",
+         "sponsor_type_id": 2, "sponsor_order": 2, "committee_sponsor": 0},
+        {"people_id": 303, "name": "Joint Budget Committee", "party": "", "role": "", "district": "",
+         "sponsor_type_id": 2, "sponsor_order": 3, "committee_sponsor": 1},
+    ],
+    "texts": [{"doc_id": 1, "date": "2027-01-12", "type": "Introduced", "url": "https://legiscan.com/AR/text/HB1/id/1",
+               "state_link": "http://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1.pdf"}],
+    "votes": [{"roll_call_id": 9, "date": "2027-02-02", "desc": "Third Reading", "yea": 90, "nay": 5, "nv": 3,
+               "absent": 2, "total": 100, "passed": 1, "chamber": "H",
+               "state_link": "https://arkleg.state.ar.us/Bills/Votes?id=HB1&rcs=9", "url": "https://legiscan.com/AR/rollcall/HB1/id/9"}],
+    "amendments": [{"amendment_id": 5, "adopted": 0, "chamber": "H", "date": "2027-01-30", "title": "House Amendment No. 1",
+                    "description": "", "state_link": "javascript:alert(1)", "url": "https://evil.example/a"}],
+    "supplements": [{"supplement_id": 7, "date": "0000-00-00", "type": "Fiscal Note", "title": "Fiscal Impact Statement",
+                     "state_link": "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FFiscal%2FHB1.pdf"}],
+}
+
+
+def summary_counter():
+    """A fake model that counts how often it is asked."""
+    calls = []
+
+    def summarize(title, description, bill_id, key, excerpt=""):
+        calls.append((bill_id, title))
+        return good_summary(title, description, bill_id, key)
+    return summarize, calls
+
+
+class BillDetailsTest(SyncTestCase):
+    """Roadmaps C03, G01 and H02: what getBill already says is kept, checked and published."""
+
+    def run_moving_bill(self):
+        master = {"0": dict(master_entry("HB1", "h-moving", "2027-02-03"), last_action=SENATE_REFERRAL)}
+        self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": MOVING_BILL}))
+        return self.bills()["HB1"], self.detail("HB1")
+
+    def test_the_short_facts_go_in_the_list_and_the_rest_in_a_detail_file(self):
+        record, detail = self.run_moving_bill()
+        self.assertEqual(record["committee"], {"id": 2140, "name": "Judiciary", "chamber": "Senate"})
+        self.assertEqual([(ref.get("id"), ref["type"]) for ref in record["sponsor_refs"]],
+                         [(101, "primary"), (202, "cosponsor"), (303, "cosponsor")])
+        self.assertEqual(record["sponsors"], ["Jamie Smith", "Jamie Smith", "Joint Budget Committee"])
+        self.assertEqual(record["sponsor_refs"][2], {"id": 303, "name": "Joint Budget Committee", "type": "cosponsor", "committee": True})
+        self.assertEqual((detail["version"], detail["bill_id"], detail["change_hash"]), (1, "HB1", "h-moving"))
+        self.assertEqual(detail["fetched"], "2027-01-05T12:00:00Z")
+        self.assertNotIn("history", record, "the full history stays out of bills.json")
+
+    def test_a_bill_moving_between_chambers_keeps_both_referrals_and_same_day_order(self):
+        record, detail = self.run_moving_bill()
+        self.assertEqual([(e["date"], e.get("chamber"), e["action"]) for e in detail["history"]], [
+            ("2027-01-12", "House", "Filed"),
+            ("2027-01-12", "House", HOUSE_REFERRAL),
+            ("2027-02-02", "House", "Read the third time and passed and ordered transmitted to the Senate."),
+            ("2027-02-03", "Senate", "Received from the House."),
+            ("2027-02-03", "Senate", SENATE_REFERRAL),
+        ])
+        self.assertEqual([(r["chamber"], r["name"]) for r in detail["referrals"]], [("House", "Judiciary"), ("Senate", "Judiciary")])
+        latest = detail["history"][-1]
+        self.assertEqual((latest["date"], latest["action"], latest["chamber"]),
+                         (record["last_action_date"], record["last_action"], record["last_action_chamber"]),
+                         "the latest entry agrees with the card")
+
+    def test_only_official_links_are_kept_and_votes_keep_their_own_result(self):
+        _, detail = self.run_moving_bill()
+        self.assertEqual(detail["texts"], [{"date": "2027-01-12", "type": "Introduced",
+                                            "url": "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1.pdf"}])
+        self.assertEqual(detail["amendments"], [{"date": "2027-01-30", "title": "House Amendment No. 1", "chamber": "House", "adopted": False}],
+                         "a javascript: link and another site's link are both dropped")
+        self.assertEqual(detail["votes"], [{"date": "2027-02-02", "description": "Third Reading", "chamber": "House", "yea": 90, "nay": 5,
+                                            "not_voting": 3, "absent": 2, "total": 100, "passed": True,
+                                            "url": "https://arkleg.state.ar.us/Bills/Votes?id=HB1&rcs=9"}])
+        self.assertEqual(detail["supplements"][0].get("date"), None, "an impossible date (0000-00-00) is left out")
+        self.assertEqual(detail["supplements"][0]["type"], "Fiscal Note")
+
+    def test_what_the_sync_writes_passes_the_publishing_check(self):
+        self.run_moving_bill()
+        bills = json.loads(self.data.read_text(encoding="utf-8"))
+        details, load_errors = validate_bills.load_details(self.details)
+        self.assertEqual(validate_bills.validate(bills)[0], [])
+        self.assertEqual(load_errors + validate_bills.validate_details(details, bills)[0], [])
+        self.assertEqual(validate_bills.validate_details(details, bills)[1], [])
+        self.assertEqual(validate_bills.validate_meta(self.meta_json(), bills)[0], [])
+        self.assertEqual(self.meta_json()["details_missing"], 0)
+
+    def test_a_record_that_could_not_be_refreshed_keeps_its_details_in_step(self):
+        self.run_moving_bill()
+        moved = {"0": dict(master_entry("HB1", "h-later", "2027-02-10"), last_action="Do pass")}
+        self.run_sync(FakeLegiScan([SESSION], moved, failing={"HB1"}), now="2027-02-10T12:00:00Z")
+        self.assertEqual((self.bills()["HB1"]["change_hash"], self.detail("HB1")["change_hash"]), ("h-moving", "h-moving"))
+
+
+class CommitteeTest(unittest.TestCase):
+    """Roadmap G01: which committee has the bill now, as LegiScan reports it."""
+
+    def test_reading_the_current_committee(self):
+        current = fetch_bills.current_committee
+        self.assertEqual(current(MOVING_BILL), {"id": 2140, "name": "Judiciary", "chamber": "Senate"})
+        self.assertIsNone(current(dict(MOVING_BILL, pending_committee_id=0)), "reported out, or never referred")
+        self.assertIsNone(current({"committee": []}), "LegiScan sends [] when there is no committee")
+        self.assertEqual(current({"committee": {"committee_id": 7, "name": "EDUCATION", "chamber": "H"}}),
+                         {"id": 7, "name": "EDUCATION", "chamber": "House"}, "no pending_committee_id: the committee object is used")
+        self.assertEqual(current({"pending_committee_id": 99, "committee": []}), {"id": 99},
+                         "a committee LegiScan doesn't name stays explicit, not guessed")
+
+    def test_a_re_referral_moves_the_current_committee_and_keeps_the_old_one_in_history(self):
+        re_referred = dict(MOVING_BILL, pending_committee_id=2121, committee=[])
+        self.assertEqual(fetch_bills.current_committee(re_referred), {"id": 2121, "name": "Judiciary", "chamber": "House"})
+        self.assertEqual(len(fetch_bills.referral_entries(re_referred)), 2)
+
+
+class SponsorTest(unittest.TestCase):
+    """Roadmap H02."""
+
+    def test_two_members_with_the_same_name_stay_distinct(self):
+        refs = fetch_bills.sponsor_entries(MOVING_BILL)
+        smiths = [ref for ref in refs if ref["name"] == "Jamie Smith"]
+        self.assertEqual([(ref["id"], ref["district"], ref["party"]) for ref in smiths], [(101, "HD-012", "R"), (202, "SD-030", "D")])
+
+    def test_missing_or_odd_sponsors_are_left_out_not_invented(self):
+        refs = fetch_bills.sponsor_entries({"sponsors": [None, {"name": ""}, {"name": "O&#39;Neal", "sponsor_type_id": 9, "people_id": -4}]})
+        self.assertEqual(refs, [{"name": "O'Neal", "type": "sponsor"}])
+        self.assertEqual(fetch_bills.sponsor_entries({"sponsors": []}), [])
+        self.assertEqual(fetch_bills.sponsor_entries({}), [])
+
+
+class OddDetailValuesTest(unittest.TestCase):
+    def test_unreadable_history_entries_are_skipped(self):
+        history = fetch_bills.history_entries({"history": [
+            {"date": "0000-00-00", "action": "Filed"}, {"date": "2027-01-12", "action": ""}, "not an entry",
+            {"date": "2027-01-13", "action": "Placed on the agenda", "chamber": "J"},
+            {"date": "2027-01-12", "action": "Filed", "chamber": "h"},
+        ]})
+        self.assertEqual(history, [{"date": "2027-01-12", "action": "Filed", "chamber": "House"},
+                                   {"date": "2027-01-13", "action": "Placed on the agenda"}])
+        self.assertEqual(fetch_bills.history_entries({"history": {"0": {}}}), [])
+
+    def test_links_are_official_https_or_nothing(self):
+        link = fetch_bills.official_link
+        self.assertEqual(link({"state_link": "http://www.arkleg.state.ar.us/x?y=1"}), "https://www.arkleg.state.ar.us/x?y=1")
+        self.assertEqual(link({"state_link": "https://user:pw@arkleg.state.ar.us:8443/x"}), "https://arkleg.state.ar.us/x")
+        for bad in ("javascript:alert(1)", "https://arkleg.state.ar.us.evil.example/", "ftp://arkleg.state.ar.us/x", "", None):
+            self.assertIsNone(link({"state_link": bad}), bad)
+        self.assertEqual(link({"state_link": "https://evil.example/", "url": "https://legiscan.com/AR/bill/HB1/2027"}),
+                         "https://legiscan.com/AR/bill/HB1/2027", "LegiScan's own page is the fallback")
+
+    def test_the_bill_page_link_is_upgraded_or_rebuilt(self):
+        self.assertEqual(fetch_bills.official_url({"state_link": "http://arkleg.state.ar.us/Bills/Detail?id=HB1", "number": "HB1"}),
+                         "https://arkleg.state.ar.us/Bills/Detail?id=HB1")
+        self.assertTrue(fetch_bills.official_url({"state_link": "https://example.com/", "number": "SB2"})
+                        .startswith("https://arkleg.state.ar.us/Bills/Detail?id=sb2&chamber=Senate"))
+
+    def test_vote_counts_must_be_whole_numbers(self):
+        votes = fetch_bills.vote_entries({"votes": [{"date": "2027-02-02", "desc": "Do Pass", "yea": "7", "nay": -1, "nv": None}]})
+        self.assertEqual(votes, [{"date": "2027-02-02", "description": "Do Pass", "yea": 7}])
+
+
+class SummaryReuseTest(SyncTestCase):
+    """A bill that moved but reads the same keeps its summary: no new AI call."""
+
+    def test_a_bill_that_moved_keeps_its_summary_without_an_ai_call(self):
+        summarize, calls = summary_counter()
+        self.run_sync(FakeLegiScan([SESSION], {"0": master_entry("HB1", "h1")}), summarize=summarize)
+        first = self.bills()["HB1"]
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(first["summary_input_hash"])
+
+        moved = {"0": dict(master_entry("HB1", "h2", "2027-01-20"), last_action="Do pass")}
+        result = self.run_sync(FakeLegiScan([SESSION], moved), summarize=summarize, now="2027-01-20T12:00:00Z")
+        second = self.bills()["HB1"]
+        self.assertEqual(len(calls), 1, "the title and description are the same, so the model isn't asked again")
+        self.assertEqual((result["reused"], result["summary_calls"]), (1, 0))
+        self.assertEqual(second["what_it_does"], first["what_it_does"])
+        self.assertEqual((second["change_hash"], second["last_action_date"]), ("h2", "2027-01-20"), "the facts are still refreshed")
+
+        amended = {"0": dict(master_entry("HB1", "h3", "2027-01-25"), last_action="Amended")}
+        fake = FakeLegiScan([SESSION], amended, extra={"HB1": {"title": "An Amended Title"}})
+        self.run_sync(fake, summarize=summarize, now="2027-01-25T12:00:00Z")
+        self.assertEqual(len(calls), 2, "a new title is a new question")
+        self.assertNotEqual(self.bills()["HB1"]["summary_input_hash"], first["summary_input_hash"])
+
+    def test_the_fingerprint_covers_the_prompt_and_the_model(self):
+        base = fetch_bills.summary_input_hash("HB1", "Title", "Description")
+        self.assertEqual(base, fetch_bills.summary_input_hash("HB1", "Title", "Description"))
+        self.assertNotEqual(base, fetch_bills.summary_input_hash("HB1", "Title", "Description", "excerpt"))
+        with mock.patch.object(fetch_bills, "GEMINI_API_URL", "https://example.invalid/other-model"):
+            self.assertNotEqual(base, fetch_bills.summary_input_hash("HB1", "Title", "Description"))
+
+    def test_a_pending_summary_is_never_reused(self):
+        self.assertIsNone(fetch_bills.reusable_summary({"summary_input_hash": "x", "summary_status": "pending",
+                                                        "what_it_does": "a", "supporters_argue": "b", "critics_argue": "c"}, "x"))
+
+    def test_an_empty_summary_budget_publishes_fresh_facts_and_waits(self):
+        master = {"0": master_entry("HB1", "h1"), "1": master_entry("HB2", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master))
+        earlier = self.bills()["HB2"]["what_it_does"]
+        changed = {"0": master_entry("HB1", "h2", "2027-01-20"), "1": master_entry("HB2", "h2", "2027-01-20")}
+        fake = FakeLegiScan([SESSION], changed, extra={"HB1": {"title": "New 1"}, "HB2": {"title": "New 2", "status": 2}})
+        result = self.run_sync(fake, now="2027-01-20T12:00:00Z", max_summary_calls=1)
+        hb2 = self.bills()["HB2"]
+        self.assertEqual(result["summary_waiting"], ["HB2"])
+        self.assertEqual((hb2["status"], hb2["change_hash"], hb2["summary_status"]), ("Engrossed", "h2", "pending"),
+                         "the new status is published at once; only the summary waits")
+        self.assertEqual(hb2["what_it_does"], earlier, "the earlier summary stays, marked as due for an update")
+        self.assertNotIn("summary_input_hash", hb2)
+        self.assertEqual(self.meta_json()["deferred_to_next_run"], 1)
+
+        retry = FakeLegiScan([SESSION], changed)
+        self.run_sync(retry, now="2027-01-20T18:00:00Z")
+        self.assertNotIn("summary_status", self.bills()["HB2"])
+        self.assertEqual(retry.bill_fetches(), [], "the retry spends no LegiScan request")
+
+
+class BackfillTest(SyncTestCase):
+    """Bills published before detail files existed get one, without an AI call."""
+
+    def seed_old_records(self, numbers):
+        master = {str(i): master_entry(number, f"h-{number}") for i, number in enumerate(numbers)}
+        self.run_sync(FakeLegiScan([SESSION], master))
+        old = [{k: v for k, v in bill.items() if k not in ("committee", "sponsor_refs")}
+               for bill in json.loads(self.data.read_text(encoding="utf-8"))]
+        self.data.write_text(json.dumps(old, indent=2) + "\n", encoding="utf-8")
+        for path in self.details.glob("*.json"):
+            path.unlink()
+        return master
+
+    def test_older_records_get_details_without_an_ai_call(self):
+        master = self.seed_old_records(["HB1", "HB2"])
+        before = self.bills()
+        summarize, calls = summary_counter()
+        fake = FakeLegiScan([SESSION], master, extra={"HB1": MOVING_BILL})
+        result = self.run_sync(fake, summarize=summarize, now="2027-01-06T00:00:00Z")
+        after = self.bills()
+        self.assertEqual((len(calls), result["backfilled"], len(fake.bill_fetches())), (0, 2, 2))
+        self.assertEqual(after["HB1"]["committee"]["name"], "Judiciary")
+        self.assertIsNone(after["HB2"]["committee"], "checked: not in a committee")
+        for bill_id in ("HB1", "HB2"):
+            self.assertEqual(after[bill_id]["what_it_does"], before[bill_id]["what_it_does"])
+            self.assertEqual(self.detail(bill_id)["change_hash"], after[bill_id]["change_hash"])
+        settled = self.data.read_bytes()
+        again = FakeLegiScan([SESSION], master)
+        self.run_sync(again, now="2027-01-06T06:00:00Z")
+        self.assertEqual(again.bill_fetches(), [], "once every bill has its file, nothing more is fetched")
+        self.assertEqual(self.data.read_bytes(), settled)
+
+    def test_changed_bills_go_first_and_the_budget_holds(self):
+        master = self.seed_old_records(["HB1", "HB2"])
+        master["0"] = master_entry("HB1", "h-new", "2027-01-20")
+        fake = FakeLegiScan([SESSION], master)
+        result = self.run_sync(fake, now="2027-01-20T12:00:00Z", max_detail_calls=1)
+        self.assertEqual((result["backfilled"], len(fake.bill_fetches())), (0, 1))
+        self.assertEqual(self.bills()["HB1"]["change_hash"], "h-new")
+        self.assertEqual(self.meta_json()["details_missing"], 1)
+        self.run_sync(FakeLegiScan([SESSION], master), now="2027-01-20T18:00:00Z")
+        self.assertEqual(self.meta_json()["details_missing"], 0)
+
+    def test_a_detail_file_for_another_version_is_fetched_again(self):
+        master = {"0": master_entry("HB1", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master))
+        path = self.details / "HB1.json"
+        path.write_text(json.dumps(dict(self.detail("HB1"), change_hash="someone-elses")), encoding="utf-8")
+        fake = FakeLegiScan([SESSION], master)
+        self.run_sync(fake, now="2027-01-06T00:00:00Z")
+        self.assertEqual((len(fake.bill_fetches()), self.detail("HB1")["change_hash"]), (1, "h1"))
 
 
 class LegiScanRequestTest(unittest.TestCase):

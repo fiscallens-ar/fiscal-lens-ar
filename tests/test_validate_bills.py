@@ -166,6 +166,93 @@ class ValidateBillsTest(unittest.TestCase):
         self.assertEqual(validate_bills.main([str(good)]), 0)
         self.assertEqual(validate_bills.main([str(good), "--previous", str(good)]), 0)
         self.assertEqual(validate_bills.main([str(good), "--meta", str(ROOT / "data" / "meta.json")]), 0)
+        self.assertEqual(validate_bills.main([str(good), "--details", str(ROOT / "data" / "details")]), 0,
+                         "the details folder may not exist yet, or holds only valid files")
+
+    # --- Committee and sponsors (roadmaps G01, H02) --------------------------
+    REFS = [{"id": 101, "name": "Lincoln Barnett", "type": "primary", "party": "R", "district": "HD-064"}]
+
+    def test_a_committee_and_sponsor_refs_pass(self):
+        for committee in (None, {"id": 2121, "name": "Public Health, Welfare and Labor", "chamber": "House"}, {"id": 99}):
+            errors, _ = validate_bills.validate([bill(committee=committee, sponsor_refs=self.REFS, summary_input_hash="0123abcd")])
+            self.assertEqual(errors, [], committee)
+
+    def test_a_committee_needs_a_name_or_id_and_a_real_chamber(self):
+        self.assert_error([bill(committee={"name": " "})], "committee name")
+        self.assert_error([bill(committee={"chamber": "House"})], "needs a name or an id")
+        self.assert_error([bill(committee={"name": "Rules", "chamber": "Joint"})], "chamber 'Joint'")
+        self.assert_error([bill(committee="Rules")], "committee must be an object")
+
+    def test_sponsor_refs_must_match_the_names_and_use_known_roles(self):
+        self.assert_error([bill(sponsor_refs=[dict(self.REFS[0], name="Someone Else")])], "don't match")
+        self.assert_error([bill(sponsor_refs=[dict(self.REFS[0], type="lead")])], "type 'lead'")
+        self.assert_error([bill(sponsor_refs=[dict(self.REFS[0], id=0)])], "positive whole number")
+        self.assert_error([bill(sponsor_refs=[{"type": "primary"}])], "needs a name")
+        self.assert_error([bill(sponsor_refs="Lincoln Barnett")], "sponsor_refs must be a list")
+
+    def test_the_summary_fingerprint_must_be_text(self):
+        self.assert_error([bill(summary_input_hash=123)], "'summary_input_hash' must be a string")
+
+    # --- Detail files (roadmap C03) --------------------------------------------
+    DETAIL = {
+        "version": 1, "bill_id": "HB1008", "change_hash": "abc123", "fetched": "2027-01-05T12:00:00Z",
+        "history": [{"date": "2026-11-20", "action": "Filed", "chamber": "House"}],
+        "referrals": [{"date": "2027-01-12", "id": 2121, "name": "Public Health, Welfare and Labor", "chamber": "House"}],
+        "texts": [{"date": "2026-11-20", "type": "Introduced", "url": "https://arkleg.state.ar.us/Bills/FTPDocument?path=x"}],
+        "amendments": [{"date": "2027-01-30", "title": "House Amendment No. 1", "chamber": "House", "adopted": False}],
+        "votes": [{"date": "2027-02-02", "description": "Do Pass", "chamber": "House", "yea": 15, "nay": 2, "passed": True}],
+        "supplements": [{"type": "Fiscal Note", "title": "Fiscal Impact Statement"}],
+    }
+
+    def detail_problems(self, **changes):
+        detail = copy.deepcopy(self.DETAIL)
+        detail.update(changes)
+        return validate_bills.validate_details({"HB1008": detail}, [bill()])
+
+    def test_a_good_detail_file_passes(self):
+        self.assertEqual(self.detail_problems(), ([], []))
+
+    def test_detail_files_are_checked_entry_by_entry(self):
+        cases = {
+            "doesn't match the file name": {"bill_id": "HB1009"},
+            "needs a YYYY-MM-DD date": {"history": [{"date": "Jan 5", "action": "Filed"}]},
+            "needs an action": {"history": [{"date": "2026-11-20", "action": "x" * 301}]},
+            "url must be an https link": {"texts": [{"type": "Introduced", "url": "http://arkleg.state.ar.us/x"}]},
+            "yea must be a whole number": {"votes": [{"date": "2027-02-02", "description": "Do Pass", "yea": -1}]},
+            "passed must be true or false": {"votes": [{"date": "2027-02-02", "description": "Do Pass", "passed": 1}]},
+            "needs a type or a title": {"supplements": [{"date": "2027-01-01"}]},
+            "'history' must be a list": {"history": {"0": "Filed"}},
+            "chamber 'Joint'": {"referrals": [{"name": "Rules", "chamber": "Joint"}]},
+        }
+        for fragment, changes in cases.items():
+            errors, _ = self.detail_problems(**changes)
+            self.assertTrue(any(fragment in message for message in errors), f"{fragment!r} not in {errors}")
+
+    def test_a_detail_file_for_another_version_or_a_missing_bill_only_warns(self):
+        errors, warnings = self.detail_problems(change_hash="older")
+        self.assertEqual(errors, [])
+        self.assertTrue(any("change_hash differs" in message for message in warnings), warnings)
+        errors, warnings = validate_bills.validate_details({"SB99": dict(self.DETAIL, bill_id="SB99")}, [bill()])
+        self.assertEqual(errors, [])
+        self.assertTrue(any("no SB99 in the data file" in message for message in warnings), warnings)
+
+    def test_detail_files_on_disk(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            data, folder = Path(root) / "bills.json", Path(root) / "details"
+            self.assertEqual(validate_bills.load_details(folder), ({}, []))
+            folder.mkdir()
+            (folder / "HB1008.json").write_text(json.dumps(self.DETAIL), encoding="utf-8")
+            (folder / "HB1009.json").write_text("{not json", encoding="utf-8")
+            details, errors = validate_bills.load_details(folder)
+            self.assertEqual(list(details), ["HB1008"])
+            self.assertTrue(any("HB1009.json: not valid JSON" in message for message in errors), errors)
+            data.write_text(json.dumps([bill()]), encoding="utf-8")
+            self.assertEqual(validate_bills.main([str(data), "--details", str(folder)]), 1)
+            (folder / "HB1009.json").unlink()
+            self.assertEqual(validate_bills.main([str(data), "--details", str(folder)]), 0)
+            (folder / "notes.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(validate_bills.main([str(data), "--details", str(folder)]), 1, "a stray file is reported")
 
 
 if __name__ == "__main__":

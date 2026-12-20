@@ -143,6 +143,14 @@
               <option value="resolutions">Resolutions only</option>
             </select>
           </div>
+          <!-- The committee each bill is waiting in now (app.js, buildCommitteeFilter).
+               Hidden until a bill in the data has one. -->
+          <div id="committee-field" class="select-field" hidden>
+            <span class="select-label" aria-hidden="true">Committee</span>
+            <select id="committee-filter" aria-label="Filter by the committee a bill is waiting in now">
+              <option value="All">Any committee</option>
+            </select>
+          </div>
           <div class="select-field">
             <span class="select-label" aria-hidden="true">Tools</span>
             <select id="calculator-filter" aria-label="Filter by calculator">
@@ -216,6 +224,9 @@
         </div>
       </div>
       <p id="saved-note" class="saved-note" hidden></p>
+      <!-- One sponsor's bills, chosen from a bill's sponsors: who, "Lead sponsor only",
+           and a way back to every bill (app.js, renderSponsorNote). -->
+      <div id="sponsor-note" class="sponsor-note" hidden></div>
       <!-- A typed bill number with no exact match ("SB 1" when only SB10-SB13 exist),
            or bills found through another name for the search ("ARHOME"). -->
       <p id="search-note" class="search-note" hidden></p>
@@ -228,6 +239,15 @@
         <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
         <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
         <div class="skeleton-card" aria-hidden="true"><span class="skeleton-row"><span class="skeleton-line skeleton-line--id"></span><span class="skeleton-line skeleton-line--chip"></span></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--title skeleton-line--short"></span><span class="skeleton-line skeleton-line--text"></span><span class="skeleton-line skeleton-line--text skeleton-line--shorter"></span><span class="skeleton-line skeleton-line--foot"></span></div>
+      </div>
+      <!-- A long list arrives in batches of cards (app.js, CARD_BATCH). The count above,
+           Previous and Next, and the CSV always cover the whole list. -->
+      <div id="list-more" class="list-more" hidden>
+        <p id="list-more-status" class="list-more-status"></p>
+        <div class="list-more-actions">
+          <button id="show-more" class="list-action" type="button">Show more</button>
+          <button id="show-all" class="link-button" type="button">Show all</button>
+        </div>
       </div>
       <!-- Filled in by app.js: why nothing matched, and the smallest way out. -->
       <div id="empty-state" class="empty-state" hidden></div>
