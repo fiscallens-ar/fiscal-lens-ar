@@ -136,7 +136,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Add an explicit unconfirmed state across the importer, validator, filters and badge. Retain the raw value for maintainers.
   - **Complete when** Missing and new upstream codes stay distinguishable from a genuine introduction. The list remains searchable and the anomaly is reported.
 
-- [ ] **C05** · #28 · D4 · 6–12k · **Separate passage, enactment and effective dates**
+- [x] **C05** · #28 · D4 · 6–12k · **Separate passage, enactment and effective dates**
   - Use verified Arkansas event mappings to describe a chamber vote, final passage, delivery, governor action and effective date. Do not infer enactment from time elapsed.
   - **Complete when** Test a bill passed by one chamber, a veto, a confirmed act and a later start date. Each answers whether the change is law yet, or says what is unknown.
   - **Needs** C03, C04

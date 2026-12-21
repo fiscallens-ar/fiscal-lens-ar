@@ -2085,6 +2085,7 @@ function recordSection(bill) {
         ${latestActionRow(bill)}
         ${committeeRow(bill)}
         ${nextStepRow(bill)}
+        ${lawRow(bill)}
         <div><dt>Sources</dt><dd><a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page on arkleg.state.ar.us${NEW_TAB_MARK}</a>.
           Bill data from LegiScan. ${escapeHtml(billFreshnessText())}.</dd></div>
       </dl>
@@ -2206,6 +2207,41 @@ function nextStepRow(bill) {
   return `<div><dt>Who acts next</dt><dd>${text}</dd></div>`;
 }
 
+/**
+ * Is it law yet? Read only from events in the record and the status, never from
+ * time passed: a bill left with the governor isn't assumed to have become law
+ * (roadmap C05). Without the full history, the latest action stands in for it.
+ */
+function lawRow(bill, history = null) {
+  const status = String(bill.status ?? "").trim().toLowerCase();
+  const events = history ?? (bill.last_action ? [{ date: bill.last_action_date, action: bill.last_action, chamber: bill.last_action_chamber }] : []);
+  let act = null;
+  let veto = null;
+  let sent = null;
+  const passed = {};
+  for (const entry of events) {
+    const plain = describeAction(entry.action, entry.chamber);
+    const number = plain.match(/^Became Act (\d+)\.$/)?.[1];
+    if (number) act = { ...entry, number };
+    else if (plain === "Vetoed by the governor.") veto = entry;
+    else if (plain === "Sent to the governor.") sent = entry;
+    else if (plain === "Passed the House." || plain === "Passed the Senate.") passed[entry.chamber] = entry;
+  }
+  const on = (entry) => (isDay(entry?.date) ? ` on ${formatDate(entry.date)}` : "");
+  const start = " When it takes effect isn't in the record FiscalLens has. Acts without an emergency clause or their own effective date generally take effect on the 91st day after the session ends; the act's text on the official bill page says which applies.";
+  const home = passed.House ? "House" : passed.Senate ? "Senate" : { house: "House", senate: "Senate" }[measureInfo(bill.bill_id).chamber] || "";
+  const other = { House: "Senate", Senate: "House" }[home];
+  let text = "";
+  if (!bill.isBill || status === "failed" || describeAction(bill.last_action) === "Withdrawn by its sponsor.") text = "";
+  else if (act) text = `Yes. It became Act ${act.number}${on(act)}.${start}`;
+  else if (status === "passed") text = `Yes, by LegiScan's status. The act number isn't in the record FiscalLens has; the official bill page lists it.${start}`;
+  else if (veto || status === "vetoed") text = `No. The governor vetoed it${on(veto)}. It becomes law only if a majority of the members elected to each chamber vote to override the veto.`;
+  else if (sent || status === "enrolled") text = `Not yet. Both chambers passed it${sent ? `, and it went to the governor${on(sent)}` : ""}. The governor can sign it, veto it or let it become law without signing; FiscalLens shows which only when the record does.`;
+  else if (passed.House && passed.Senate) text = `Not yet. It passed the House${on(passed.House)} and the Senate${on(passed.Senate)}. It becomes law only after the governor acts, and the record will show that.`;
+  else if ((passed[home] || status === "engrossed") && other) text = `Not yet. It passed the ${home}${on(passed[home])}. The ${other} has to pass it too before it goes to the governor.`;
+  return `<div data-law-row${text ? "" : " hidden"}><dt>Is it law yet</dt><dd>${escapeHtml(text)}</dd></div>`;
+}
+
 /** A sponsor with more than one bill here becomes a button that lists them all (older data: names only). */
 function sponsorMarkup(name) {
   const count = sponsorBillCounts.get(name) || 0;
@@ -2290,6 +2326,11 @@ async function loadHistory(bill) {
   body.removeAttribute("aria-busy");
   const contact = modalContent.querySelector(".contact-text");
   if (contact && result.status === "ok") contact.textContent = contactText(bill, result.data);
+  // The full history can confirm an act number or a date the latest action alone doesn't give.
+  const law = modalContent.querySelector("[data-law-row]");
+  if (law && result.status === "ok" && (result.data.change_hash ?? null) === (bill.change_hash ?? null)) {
+    law.outerHTML = lawRow(bill, entriesOf(result.data, "history", (entry) => isDay(entry.date) && isText(entry.action)));
+  }
 }
 
 /** An https link to the legislature or LegiScan, or "" for anything else. */

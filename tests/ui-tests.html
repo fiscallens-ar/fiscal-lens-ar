@@ -1906,6 +1906,9 @@ async function run() {
       && /Fiscal Note, Nov 25, 2026\. Open it/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
     ok("once the history loads, the copyable reference adds the latest text version (H07)",
       /\nLatest text: Amended, Dec 1, 2026\nOfficial page: /.test(view.querySelector(".contact-text")?.textContent || ""), view.querySelector(".contact-text")?.textContent);
+    ok("once the history loads, 'Is it law yet' reads the House passage the latest action alone doesn't show (C05)",
+      spaces(view.querySelector("[data-law-row]:not([hidden]) dd")?.textContent || "") === "Not yet. It passed the House on Dec 8, 2026. The Senate has to pass it too before it goes to the governor.",
+      view.querySelector("[data-law-row]")?.outerHTML);
     ok("the newest text version is named above the list, without a link when its link isn't official (A02)",
       /Versions of the bill text\s*Latest official text: Amended, Dec 1, 2026\. Introduced/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
     const links = [...history.querySelectorAll("a")];
@@ -2067,6 +2070,39 @@ async function run() {
       /^The whole Senate: it can vote on the bill once it's on the chamber's calendar\.$/.test(step({ last_action: "Returned by the Committee, with the recommendation that it Do Pass", last_action_chamber: "Senate" }).text)
       && /^The Senate: it sends the bill to a committee\.$/.test(step({ status: "Engrossed", last_action: "Read the third time and passed and ordered transmitted to the Senate." }).text)
       && /^The governor, who can sign it, veto it, or let it become law without signing\.$/.test(step({ status: "Enrolled", last_action: "Delivered to the Governor" }).text));
+  }
+
+  /* ===== Is it law yet (C05) ===== */
+  {
+    const box = d.createElement("div");
+    const law = (bill, history) => {
+      box.innerHTML = w.lawRow({ bill_id: "HB1004", isBill: true, status: "Introduced", last_action: "Filed", last_action_chamber: "House", last_action_date: "2026-11-20", ...bill }, history);
+      const row = box.querySelector("[data-law-row]");
+      return row.hidden ? "" : spaces(row.querySelector("dd").textContent);
+    };
+    const filed = { date: "2026-11-20", action: "Filed", chamber: "House" };
+    const housePassed = { date: "2027-01-20", action: "Read the third time and passed and ordered transmitted to the Senate.", chamber: "House" };
+    const senatePassed = { date: "2027-02-03", action: "Read the third time and passed.", chamber: "Senate" };
+    const sent = { date: "2027-02-05", action: "Delivered to the Governor", chamber: "House" };
+    const passedBoth = [filed, housePassed, senatePassed, sent];
+    const oneChamber = "Not yet. It passed the House on Jan 20, 2027. The Senate has to pass it too before it goes to the governor.";
+    ok("a bill passed by one chamber isn't law yet, from the history or from the latest action alone",
+      law({ status: "Engrossed" }, [filed, housePassed]) === oneChamber
+      && law({ status: "Engrossed", last_action: housePassed.action, last_action_date: housePassed.date }) === oneChamber,
+      law({ status: "Engrossed" }, [filed, housePassed]));
+    ok("a veto says no, with its date, and how the bill could still become law",
+      law({ status: "Vetoed" }, [...passedBoth, { date: "2027-02-10", action: "Vetoed by the Governor.", chamber: "House" }])
+        === "No. The governor vetoed it on Feb 10, 2027. It becomes law only if a majority of the members elected to each chamber vote to override the veto.");
+    const act = law({ status: "Passed" }, [...passedBoth, { date: "2027-02-12", action: "Notification that HB1004 is now Act 123", chamber: "House" }]);
+    ok("a confirmed act says yes with its number and date, and never claims a start date the record doesn't give",
+      act.startsWith("Yes. It became Act 123 on Feb 12, 2027. When it takes effect isn't in the record FiscalLens has.")
+      && /91st day after the session ends/.test(act) && (act.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/g) || []).join("|") === "Feb 12, 2027", act);
+    ok("a bill left with the governor stays 'not yet', however long ago it was sent: time passing never makes it law",
+      law({ status: "Enrolled" }, passedBoth) === "Not yet. Both chambers passed it, and it went to the governor on Feb 5, 2027. The governor can sign it, veto it or let it become law without signing; FiscalLens shows which only when the record does.");
+    ok("'Passed' with no act in the record says so and points to the official page",
+      law({ status: "Passed" }).startsWith("Yes, by LegiScan's status. The act number isn't in the record FiscalLens has; the official bill page lists it."));
+    ok("filed, failed and withdrawn bills and resolutions get no 'Is it law yet' row; their status already answers",
+      [law({}), law({ status: "Failed" }, [filed, housePassed]), law({ last_action: "Withdrawn by Author" }), law({ bill_id: "HR1001", isBill: false, status: "Engrossed" })].join("") === "");
   }
 
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
