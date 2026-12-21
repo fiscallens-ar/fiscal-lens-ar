@@ -1293,7 +1293,7 @@ async function run() {
       ...data.map((bill) => {
         if (bill.bill_id === "HB1011") return { ...bill, last_action: "Filed", last_action_chamber: "House", last_action_date: "2026-12-17" };
         if (bill.bill_id === "HB1012") { const { committee, ...rest } = bill; return { ...rest, last_action: referral, last_action_chamber: "House", last_action_date: "2026-12-17" }; }
-        if (bill.bill_id === "HB1013") return { ...bill, last_action: unfamiliar, last_action_date: "2026-12-17" };
+        if (bill.bill_id === "HB1013") { const { last_action_chamber, ...rest } = bill; return { ...rest, last_action: unfamiliar, last_action_date: "2026-12-17" }; }
         if (bill.bill_id === "HB1014") return { ...bill, title: formulaTitle };
         if (bill.bill_id === "HB1015") { const { last_action, last_action_chamber, ...rest } = bill; return rest; }
         return bill;
@@ -2171,7 +2171,9 @@ async function run() {
     ok("it carries this page's link, the official link, the data's check time and the visitor's words",
       reportText.includes("?bill=HB1008") && reportText.includes(`Official page: ${w.safeOfficialUrl(byId.HB1008)}`)
       && reportText.includes(`Data checked: ${meta.last_checked}`) && reportText.includes("The weekly figure looks off."), reportText);
-    ok("it never includes the wage or hours typed into the calculator", !reportText.includes("12.5") && !/\b35\b/.test(reportText));
+    // The check time (e.g. 21:35:32) can contain the typed numbers by chance, so it is left out of this check.
+    const reportWithoutTime = reportText.replace(meta.last_checked, "");
+    ok("it never includes the wage or hours typed into the calculator", !reportWithoutTime.includes("12.5") && !/\b35\b/.test(reportWithoutTime));
     const post = view.querySelector(".report-post");
     ok("posting opens a prefilled public GitHub issue",
       post.href.startsWith("https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new?title=") && post.target === "_blank");
