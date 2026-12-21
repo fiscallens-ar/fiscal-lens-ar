@@ -774,6 +774,60 @@ async function run() {
     await wait(60);
   }
 
+  /* --- Coverage against the Legislature's own lists (A07) ---------------------------- */
+  {
+    const line = $("#data-coverage");
+    const show = async (coverage, status = 200) => {
+      mockFetch(w, {
+        "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+        "coverage.json": () => w.Promise.resolve(jsonResponse(w, coverage, status)),
+      });
+      line.textContent = "pending";
+      w.loadBills();
+      await until(() => line.textContent !== "pending");
+      return line.hidden ? "" : spaces(line.textContent.replace(/\u00a0↗ \(opens in a new tab\)/g, ""));
+    };
+    const checked = hoursAgo(3);
+    const base = { version: 1, session: "2027R", checked, status: "ok", attempted: checked, lag_hours: 48, counts: {}, delayed: [], missing: [], extra: [] };
+    const clean = await show(base);
+    ok("when nothing differs, the line says every measure on the Legislature's lists is here, and when it checked",
+      /^Checked against the Legislature's own lists [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M C[SD]T: every measure listed there is here\.$/.test(clean), clean);
+    const mixed = await show({ ...base, status: "unavailable",
+      delayed: [{ bill_id: "SB14", first_seen: checked }, { bill_id: "SB15", first_seen: checked }],
+      missing: [{ bill_id: "HB1099", first_seen: hoursAgo(80) }], extra: ["HB2000"] });
+    ok("a delayed filing, a missing one and an extra ID read differently, and an unreadable latest try says so",
+      /: 2 measures listed there aren't here yet: SB 14, SB 15\. LegiScan's copy can trail the official site, so new filings take time to arrive\. 1 measure listed there is still missing here after 48 hours: HB 1099\. 1 measure here isn't on those lists: HB 2000\. The latest try couldn't read those lists, so this is the last comparison\.$/.test(mixed), mixed);
+    const links = [...line.querySelectorAll("a")];
+    ok("each ID links to its official page on arkleg.state.ar.us, in a new tab",
+      links.map((a) => a.href).join() === ["SB14", "SB15", "HB1099", "HB2000"].map((id) => w.officialBillUrl(id)).join()
+      && links.every((a) => a.target === "_blank" && a.rel.includes("noopener")), links.map((a) => a.href).join());
+    line.textContent = "pending";
+    w.loadBills({ preferCache: true });
+    await until(() => line.textContent !== "pending");
+    ok("a list reused from this device's recent copy still gets the comparison", !line.hidden && /HB 2000/.test(line.textContent));
+    mockFetch(w, {
+      "bills.json": () => w.Promise.reject(new w.TypeError("offline")),
+      "meta.json": () => w.Promise.reject(new w.TypeError("offline")),
+      "coverage.json": () => w.Promise.resolve(jsonResponse(w, base)),
+    });
+    w.loadBills();
+    await until(() => w.eval("dataSource?.kind") === "fallback");
+    ok("an older copy shown during an outage gets no comparison line", line.hidden);
+    ok("no comparison yet, or a file that doesn't read as one, shows no line",
+      (await show({}, 404)) === "" && (await show({ ...base, checked: "soon" })) === "" && line.hidden);
+    await show({ ...base, delayed: ['<img src=x onerror="window.pwned=1">', { bill_id: "SB14" }] });
+    ok("an entry that isn't a bill number is dropped, never drawn as markup", !line.querySelector("img") && line.querySelectorAll("a").length === 1);
+    // Back to where the freshness checks left the page: the list, no meta.json, no comparison.
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+      "meta.json": () => w.Promise.resolve(new w.Response("Not found", { status: 404 })),
+    });
+    line.textContent = "pending";
+    w.loadBills();
+    await until(() => line.textContent !== "pending" && $("#data-freshness").hidden && allListed());
+  }
+
   /* --- ?bill= links: the bill view opens before the list arrives ------------ */
   const startDeepLink = (bill) => {
     w.history.replaceState({}, "", `?bill=${encodeURIComponent(bill)}`);

@@ -71,6 +71,13 @@ jobs:
       - name: Build a page for each bill
         run: python scripts/build_bill_pages.py
 
+      # Once a day, compare the list with the Legislature's own lists (roadmap A07).
+      # A problem reading arkleg.state.ar.us keeps the last comparison, marked
+      # unavailable, and never holds back the bill data.
+      - name: Compare coverage with the Legislature's lists
+        continue-on-error: true
+        run: python scripts/check_coverage.py
+
       # meta.json changes on every successful run (its last_checked time), so the
       # site can say when the data was last confirmed, not just when it last
       # changed. That means one small bot commit per run even when no bill moved.
@@ -78,7 +85,7 @@ jobs:
       # never gets a list without the matching detail files.
       - name: Commit and push bill updates
         run: |
-          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/bills.html data/feed.xml data/details bills sitemap.xml)" ]; then
+          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/bills.html data/feed.xml data/coverage.json data/details bills sitemap.xml)" ]; then
             echo "Nothing to commit."
             exit 0
           fi
@@ -89,6 +96,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/bills.json data/meta.json data/bills.html data/feed.xml sitemap.xml
+          if [ -f data/coverage.json ]; then
+            git add data/coverage.json
+          fi
           git add --all -- bills
           if [ -d data/details ]; then
             git add --all -- data/details

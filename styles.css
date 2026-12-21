@@ -2356,6 +2356,11 @@ svg {
   color: var(--tone-pending-ink);
 }
 
+/* The coverage line can run long: it wraps in the status column instead of squeezing the heading. */
+#data-coverage {
+  max-width: 52ch;
+}
+
 .notice--data {
   align-items: center;
 }
@@ -3537,6 +3542,11 @@ svg {
     grid-column: 1 / -1;
     grid-row: 2;
     text-align: left;
+  }
+
+  #data-coverage {
+    grid-row: 3;
+    max-width: none;
   }
 
   /* The brand bar scrolls away here, so it can grow: under large text the

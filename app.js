@@ -95,6 +95,7 @@ const clearSearch = document.querySelector("#clear-search");
 const categoryFilters = document.querySelector("#category-filters");
 const resultsCount = document.querySelector("#results-count");
 const dataFreshness = document.querySelector("#data-freshness");
+const dataCoverage = document.querySelector("#data-coverage");
 const emptyState = document.querySelector("#empty-state");
 const modal = document.querySelector("#bill-modal");
 const modalContent = document.querySelector("#modal-content");
@@ -372,6 +373,9 @@ function applySnapshot(data, meta, source) {
   detailCache.clear(); // details are matched to this list's change_hash values
   dataMeta = isUsableMeta(meta) ? meta : null;
   dataSource = source;
+  // An older copy kept for an outage doesn't get today's comparison; the published list does, fresh or reused.
+  if (source.kind === "fallback") dataCoverage.hidden = true;
+  else loadCoverage();
 
   const focusWasOnRetry = document.activeElement === retryLoad;
   const fromPlaceholders = Boolean(grid.querySelector(".skeleton-card"));
@@ -459,6 +463,39 @@ function renderFreshness() {
   dataFreshness.hidden = false;
   dataFreshness.classList.toggle("is-stale", isDataStale());
   dataFreshness.textContent = `Data checked ${formatArkansasTime(checked)} · usually every ${cadence} hours`;
+}
+
+/* Coverage (roadmap A07): once a day the sync compares this list with the Legislature's own lists. */
+async function loadCoverage() {
+  let data = null;
+  try {
+    const response = await fetch("./data/coverage.json", { cache: "no-cache" });
+    data = response.ok ? await response.json() : null;
+  } catch {
+    // No comparison yet, or offline: the line stays hidden.
+  }
+  dataCoverage.innerHTML = coverageMarkup(data);
+  dataCoverage.hidden = dataCoverage.innerHTML === "";
+}
+
+function coverageMarkup(data) {
+  if (!data || typeof data !== "object" || Number.isNaN(Date.parse(data.checked))) return "";
+  const ids = (field) => (Array.isArray(data[field]) ? data[field] : [])
+    .map((entry) => String((typeof entry === "string" ? entry : entry?.bill_id) ?? ""))
+    .filter((id) => /^[A-Z]{2,4}\d{1,5}$/.test(id));
+  const links = (list) => list.slice(0, 8)
+    .map((id) => `<a href="${escapeAttribute(officialBillUrl(id))}" target="_blank" rel="noopener noreferrer">${escapeHtml(formatBillId(id))}${NEW_TAB_MARK}</a>`)
+    .join(", ") + (list.length > 8 ? ` and ${list.length - 8} more` : "");
+  const count = (list) => `${list.length} ${list.length === 1 ? "measure" : "measures"}`;
+  const hours = Number(data.lag_hours) || 48;
+  const [delayed, missing, extra] = [ids("delayed"), ids("missing"), ids("extra")];
+  const parts = [`Checked against the Legislature's own lists ${escapeHtml(formatArkansasTime(new Date(data.checked)))}:`];
+  if (!delayed.length && !missing.length && !extra.length) parts.push("every measure listed there is here.");
+  if (delayed.length) parts.push(`${count(delayed)} listed there ${delayed.length === 1 ? "isn't" : "aren't"} here yet: ${links(delayed)}. LegiScan's copy can trail the official site, so new filings take time to arrive.`);
+  if (missing.length) parts.push(`${count(missing)} listed there ${missing.length === 1 ? "is" : "are"} still missing here after ${hours} hours: ${links(missing)}.`);
+  if (extra.length) parts.push(`${count(extra)} here ${extra.length === 1 ? "isn't" : "aren't"} on those lists: ${links(extra)}.`);
+  if (data.status === "unavailable") parts.push("The latest try couldn't read those lists, so this is the last comparison.");
+  return parts.join(" ");
 }
 
 /** A dated saved copy, or data older than two update cycles, gets a visible notice. */

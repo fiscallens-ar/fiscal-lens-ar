@@ -69,7 +69,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** An action-only change costs zero model calls. A text or prompt change queues a bounded batch and a second run resumes without duplicates.
   - **Needs** A05
 
-- [ ] **A07** · #41 · D4 · 12–24k · **Reconcile coverage with Arkansas records**
+- [x] **A07** · #41 · D4 · 12–24k · **Reconcile coverage with Arkansas records**
   - Compare session-qualified IDs against the state’s filing lists. Count House bills, Senate bills and resolutions independently, with a cutoff time for ordinary feed lag.
   - **Complete when** A missing measure, an extra ID and a delayed record produce different findings. The public coverage note states exclusions and the last comparison time.
   - **Needs** A01

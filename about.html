@@ -78,7 +78,9 @@
     <ol class="guide-steps">
       <li><strong>A legislator files the bill.</strong> The legislature posts it on arkleg.state.ar.us with its number, title and text.</li>
       <li><strong>LegiScan copies the record.</strong> LegiScan, a legislative data service, publishes each bill's number, title,
-        short official description, sponsors, status and history. Its copy can trail the official site.</li>
+        short official description, sponsors, status and history. Its copy can trail the official site. FiscalLens lists every
+        measure LegiScan has for the 2027 regular session, bills and resolutions alike, but not special sessions. Once a day the
+        job compares that list with the Legislature's own lists, and the main page says when it last did and what didn't match.</li>
       <li><strong>FiscalLens checks LegiScan about every six hours.</strong> An automated job asks which bills changed and fetches only
         those. GitHub, which runs the job, sometimes starts it hours late. Every page says when the data was last checked.</li>
       <li><strong>AI writes the summary.</strong> For a new bill, the job sends Google's Gemini model the bill's number, title and
