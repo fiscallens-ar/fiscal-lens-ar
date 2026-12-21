@@ -459,7 +459,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** Basis counts reconcile to the total and independent review counts cannot double it. Clicking a count shows exactly those bills.
   - **Needs** A05
 
-- [ ] **K07** · #75 · D4 · 6–12k · **Make each bill discoverable outside the app**
+- [x] **K07** · #75 · D4 · 6–12k · **Make each bill discoverable outside the app**
   - Generate session-specific static pages with canonical links, individual preview text and a sitemap. Preserve existing query-string links and GitHub Pages subpaths.
   - **Complete when** A crawler without JavaScript reads the correct title, status, date and source. Two bills have distinct previews and a legacy link still works.
   - **Needs** A08

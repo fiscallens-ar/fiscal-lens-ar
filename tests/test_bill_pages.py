@@ -1,0 +1,112 @@
+"""Tests for scripts/build_bill_pages.py (roadmap K07): static pages a crawler reads without JavaScript."""
+
+import json
+import sys
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import build_bill_pages as pages  # noqa: E402
+from build_text_index import day_text  # noqa: E402
+
+
+class Head(HTMLParser):
+    """Collects what a crawler without JavaScript sees: title, meta tags, links and scripts."""
+
+    def __init__(self):
+        super().__init__()
+        self.title, self.meta, self.links, self.hrefs, self.scripts, self._in_title = "", {}, {}, [], 0, False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "title":
+            self._in_title = True
+        elif tag == "meta":
+            self.meta[attrs.get("name") or attrs.get("property")] = attrs.get("content")
+        elif tag == "link":
+            self.links[attrs.get("rel")] = attrs.get("href")
+        elif tag == "a":
+            self.hrefs.append(attrs.get("href"))
+        elif tag == "script":
+            self.scripts += 1
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+
+
+def read(html):
+    head = Head()
+    head.feed(html)
+    return head
+
+
+BILL = {"bill_id": "HB1008", "title": "To amend the sales tax on groceries", "status": "Introduced",
+        "last_action": "Read first time, rules suspended, read second time, referred to REVENUE & TAXATION",
+        "last_action_date": "2026-12-01", "last_action_chamber": "House", "sponsors": ["Rep. Example"]}
+
+
+class BillPageTest(unittest.TestCase):
+    def test_crawler_reads_title_status_date_and_source(self):
+        html = pages.page(BILL)
+        head = read(html)
+        self.assertEqual(head.scripts, 0)
+        self.assertEqual(head.title, "HB 1008: To amend the sales tax on groceries · FiscalLens AR")
+        self.assertIn("Introduced", head.meta["description"])
+        self.assertIn(day_text("2026-12-01"), head.meta["description"])
+        self.assertEqual(head.links["canonical"], pages.SITE + "bills/HB1008.html")
+        self.assertEqual(head.meta["og:url"], head.links["canonical"])
+        self.assertIn("https://arkleg.state.ar.us/Bills/Detail?id=hb1008&chamber=House&ddBienniumSession=2027%2F2027R", head.hrefs)
+        self.assertIn("../?bill=HB1008", head.hrefs)  # the app's existing query-string link
+        self.assertIn("House: “Read first time", html)
+
+    def test_two_bills_have_distinct_previews(self):
+        other = {**BILL, "bill_id": "SB9", "title": "To create a rural broadband grant", "status": "Passed",
+                 "last_action_date": "2026-12-15"}
+        first, second = read(pages.page(BILL)), read(pages.page(other))
+        self.assertNotEqual(first.meta["description"], second.meta["description"])
+        self.assertNotEqual(first.meta["og:title"], second.meta["og:title"])
+        self.assertTrue(second.meta["description"].startswith("SB 9 in the 2027 Arkansas regular session: Passed"))
+
+    def test_title_is_escaped(self):
+        html = pages.page({**BILL, "title": 'Quotes " and <script>alert(1)</script>'})
+        self.assertNotIn("<script>", html)
+        self.assertEqual(read(html).scripts, 0)
+        self.assertIn("&lt;script&gt;", html)
+
+    def test_summary_and_ai_note_only_when_a_summary_exists(self):
+        self.assertNotIn("In plain English", pages.page(BILL))
+        html = pages.page({**BILL, "what_it_does": "Cuts the state sales tax on groceries."})
+        self.assertIn("In plain English", html)
+        self.assertIn(pages.text(pages.AI_NOTE), html)
+
+    def test_description_is_capped(self):
+        text = pages.description({**BILL, "title": "word " * 200}, "HB 1008")
+        self.assertLessEqual(len(text), 300)
+        self.assertTrue(text.endswith("…"))
+
+    def test_sitemap_lists_pages_with_valid_dates_only(self):
+        xml = pages.sitemap([BILL, {**BILL, "bill_id": "SB9", "last_action_date": "soon"}])
+        self.assertIn(f"<loc>{pages.SITE}bills/HB1008.html</loc><lastmod>2026-12-01</lastmod>", xml)
+        self.assertIn(f"<loc>{pages.SITE}bills/SB9.html</loc></url>", xml)
+        self.assertIn(f"<loc>{pages.SITE}</loc>", xml)
+
+    def test_main_writes_a_page_per_bill_and_the_sitemap(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "data").mkdir()
+            (root / "data" / "bills.json").write_text(json.dumps([BILL, {**BILL, "bill_id": "../evil"}]), encoding="utf-8")
+            pages.main(root)
+            self.assertEqual(sorted(path.name for path in (root / "bills").iterdir()), ["HB1008.html"])
+            self.assertIn("bills/HB1008.html", (root / "sitemap.xml").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -79,7 +79,7 @@ def entry(bill):
     attr, text = html.escape, lambda value: html.escape(value, quote=False)
     return (f'      <li id="{attr(bill_id)}"><a href="{attr(official_link(bill))}">{text(shown)}</a> · '
             f'{text(status_text(bill.get("status")))} · last action {text(day_text(bill.get("last_action_date")))}<br>\n'
-            f'        {text(str(bill.get("title") or ""))}</li>')
+            f'        {text(str(bill.get("title") or ""))} · <a href="../bills/{attr(bill_id)}.html">Summary on FiscalLens</a></li>')
 
 
 STATE_LOOKUP = """    <form class="state-lookup" action="https://arkleg.state.ar.us/Bills/Detail" method="get">

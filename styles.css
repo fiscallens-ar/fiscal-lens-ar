@@ -2497,6 +2497,10 @@ svg {
   text-underline-offset: 3px;
 }
 
+.about-page a.button-primary {
+  color: var(--accent-foreground);
+}
+
 .about-page code {
   border-radius: 4px;
   padding: 1px 4px;
