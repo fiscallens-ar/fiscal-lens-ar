@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import build_bill_pages as pages  # noqa: E402
+import record_reviews  # noqa: E402
 from build_text_index import day_text  # noqa: E402
 
 
@@ -94,6 +95,30 @@ class BillPageTest(unittest.TestCase):
         from_text = pages.page({**BILL, "what_it_does": "Cuts the tax.", "summary_basis": "bill_text"})
         self.assertIn(pages.AI_TEXT_NOTE, from_text)
         self.assertNotIn("title and short official description only", from_text)
+
+    def test_a_checked_summary_names_the_check_and_still_says_ai_wrote_it(self):
+        bill = {**BILL, "what_it_does": "Cuts the state sales tax on groceries."}
+        review = {"date": "2026-12-21", "fingerprint": "x"}
+        self.assertIn(pages.text(f"{pages.FROM_TITLE} The person who runs FiscalLens checked it against the official bill page "
+                                 f"on Dec 21, 2026. {pages.CHECK_IT}"), pages.page(bill, review))
+        self.assertEqual(pages.summary_note({**bill, "summary_basis": "bill_text"}, review),
+                         "Written by AI from the bill's full text. The person who runs FiscalLens checked it against the "
+                         "official bill page on Dec 21, 2026. Check the official bill page before relying on it.")
+        self.assertNotIn("checked it", pages.page(bill))
+
+    def test_main_marks_only_bills_that_still_read_as_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "data").mkdir()
+            checked = {**BILL, "what_it_does": "Cuts the tax."}
+            rewritten = {**checked, "bill_id": "SB9", "what_it_does": "Cuts the tax by half."}
+            (root / "data" / "bills.json").write_text(json.dumps([checked, rewritten]), encoding="utf-8")
+            review = {"date": "2026-12-21", "fingerprint": record_reviews.reviewed_fingerprint(checked)}
+            (root / "data" / "reviews.json").write_text(json.dumps({"version": 1, "summaries": {"HB1008": review, "SB9": review}}),
+                                                        encoding="utf-8")
+            pages.main(root)
+            self.assertIn("checked it against the official bill page on Dec 21, 2026", (root / "bills" / "HB1008.html").read_text(encoding="utf-8"))
+            self.assertNotIn("checked it", (root / "bills" / "SB9.html").read_text(encoding="utf-8"))
 
     def test_description_is_capped(self):
         text = pages.description({**BILL, "title": "word " * 200}, "HB 1008")

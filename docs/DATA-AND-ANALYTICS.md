@@ -109,6 +109,21 @@ The same LegiScan answer that refreshes a bill's record also writes its details 
 - The counters (`pending_summaries`, `stale_records`, `deferred_to_next_run`, `details_missing`) say what the next run still has to do. `details_missing` counts bills still waiting for an up-to-date details file.
 - **Known cost:** since `last_checked` changes every run, the workflow makes a small bot commit about 4 times a day even when nothing else changed ("chore: record AR bill check (no bill changes)"). The alternative is to deploy Pages from the workflow (GitHub Actions as the Pages source) and stop committing `meta.json`. That is a repository settings change, so it is left for the owner to decide.
 
+### `data/reviews.json`
+
+```json
+{
+  "version": 1,
+  "summaries": {
+    "HB1008": { "date": "2026-12-21", "fingerprint": "l4phbu" }
+  }
+}
+```
+
+- A person writes it, never the bot: after checking a bill's topic, summary and possible arguments against the official bill page, run `python scripts/record_reviews.py HB1008` (or `--all`; `--date` defaults to today).
+- `fingerprint` is taken from those four parts as they read then (`fingerprint()` in `app.js`; the script computes the same value). The bill view, the about page's count and `bills/<BILL>.html` say a person checked the bill only while it still reads exactly that way, so a summary the bot rewrites shows as unchecked until someone checks it again and reruns the script.
+- A missing or unreadable file, or an entry without a valid day and fingerprint, marks nothing as checked.
+
 ## 2. Browser side: cache first, never a blank screen
 
 `loadBills()` in `app.js` runs on page load and when someone presses "Try again".
@@ -156,7 +171,7 @@ The list's settings are mirrored into the address as they change (`history.repla
 | `sponsor` | a sponsor's LegiScan person ID (`9001`): every bill that member sponsors, in any role |
 | `lead` | `1`: with `sponsor`, only the bills they lead (lead sponsor, LegiScan's `primary`) |
 | `tools` | `calculator` |
-| `summary` | `text` (written from the full bill text), `title` (from the title and short description only), `pending` (none yet, or an update is due). Every bill is exactly one of the three, and the about page counts them from the same list, each count linking here |
+| `summary` | `text` (written from the full bill text), `title` (from the title and short description only), `pending` (none yet, or an update is due). Every bill is exactly one of the three, and the about page counts them from the same list, each count linking here. `reviewed`: the bills a person has checked, as they read now (see `data/reviews.json`), also counted on the about page, at most once per bill |
 | `sort` | `bill` (newest action is the default) |
 | `exact` | `1`: exact words only, no other names |
 | `q` | the search text, only in links made with "Copy link to this list"; read once on arrival, then removed from the address |

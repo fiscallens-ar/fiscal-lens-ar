@@ -27,6 +27,8 @@ let sponsorIndex = new Map();
 /** "Bills sponsored by ...": a LegiScan ID, or null. Lead sponsor only when leadOnly. */
 let sponsorFilter = null;
 let leadOnly = false;
+/** A person's checks of bills' AI-written parts (data/reviews.json): bill ID -> { date, fingerprint }. */
+let summaryReviews = new Map();
 /** How many of visibleBills have a card on the page (roadmap L05), and for which list. */
 let cardsRendered = 0;
 let renderedListKey = "";
@@ -380,6 +382,7 @@ function applySnapshot(data, meta, source) {
   // An older copy kept for an outage doesn't get today's comparison; the published list does, fresh or reused.
   if (source.kind === "fallback") dataCoverage.hidden = true;
   else loadCoverage();
+  loadReviews();
 
   const focusWasOnRetry = document.activeElement === retryLoad;
   const fromPlaceholders = Boolean(grid.querySelector(".skeleton-card"));
@@ -480,6 +483,32 @@ async function loadCoverage() {
   }
   dataCoverage.innerHTML = coverageMarkup(data);
   dataCoverage.hidden = dataCoverage.innerHTML === "";
+}
+
+/** Reads data/reviews.json; a missing or malformed file, or entry, simply marks nothing as checked. */
+async function loadReviews() {
+  let data = null;
+  try {
+    const response = await fetch("./data/reviews.json", { cache: "no-cache" });
+    data = response.ok ? await response.json() : null;
+  } catch {
+    // Offline or no reviews yet: nothing is marked as checked.
+  }
+  const entries = data && typeof data.summaries === "object" ? Object.entries(data.summaries) : [];
+  summaryReviews = new Map(entries.filter(([id, review]) => /^[A-Z]{2,4}\d{1,5}$/.test(id)
+    && isDay(review?.date) && /^[0-9a-z]{1,7}$/.test(String(review?.fingerprint ?? ""))));
+  if (summaryFilter.value === "reviewed") renderBills();
+}
+
+/**
+ * A person's check of this bill's topic, summary and possible arguments, only while they still
+ * read exactly as checked: a summary the bot rewrites loses the mark until it's checked again.
+ * scripts/record_reviews.py writes the same fingerprint.
+ */
+function summaryReview(bill) {
+  const review = summaryReviews.get(bill.bill_id);
+  const checked = fingerprint([bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n"));
+  return review && checked && review.fingerprint === checked ? review : null;
 }
 
 function coverageMarkup(data) {
@@ -1273,7 +1302,7 @@ function passesFilters(bill) {
     && (type === "All" || (type === "bills" ? bill.isBill : !bill.isBill))
     && (calculatorFilter.value === "All" || Boolean(bill.calculator))
     && (committeeFilter.value === "All" || bill.committeeKey === committeeFilter.value)
-    && (summaryFilter.value === "All" || summaryKind(bill) === summaryFilter.value)
+    && (summaryFilter.value === "All" || (summaryFilter.value === "reviewed" ? Boolean(summaryReview(bill)) : summaryKind(bill) === summaryFilter.value))
     && (sponsorFilter === null || (leadOnly ? bill.leadIds : bill.sponsorIds).has(sponsorFilter))
     && (!savedOnly || savedBills.has(bill.bill_id));
 }
@@ -1968,7 +1997,7 @@ function billViewMarkup(bill) {
       ${pendingWithoutText ? "" : `<div class="support-critics">
         ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
-        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups. <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
+        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups.${summaryReview(bill) ? ` The person who runs FiscalLens checked them on ${formatDate(summaryReview(bill).date)}.` : ""} <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
       </div>`}
     </div>
     ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading" tabindex="-1">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}
@@ -2588,10 +2617,12 @@ function summaryProvenance(bill) {
   // When and with which model (roadmap A05); summaries from before that was recorded say so.
   const made = isDay(bill.summary_generated) && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(String(bill.summary_model ?? ""))
     ? ` It was written on ${formatDate(bill.summary_generated)} by ${bill.summary_model}.` : "";
+  const review = summaryReview(bill);
+  const checked = review ? ` The person who runs FiscalLens checked it against the official bill page on ${formatDate(review.date)}.` : "";
   if (bill.summary_basis === "bill_text") {
-    return `Written by AI from the bill's full text and not reviewed by a person.${made} Check the official bill page before relying on it.`;
+    return `Written by AI from the bill's full text${review ? "" : " and not reviewed by a person"}.${made}${checked} Check the official bill page before relying on it.`;
   }
-  return `Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details.${made || " It's an older summary: FiscalLens didn't record when or with which model it was written."} Check the official bill page before relying on it.`;
+  return `Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details.${made || " It's an older summary: FiscalLens didn't record when or with which model it was written."}${checked} Check the official bill page before relying on it.`;
 }
 
 /**
@@ -3178,7 +3209,7 @@ function applyListParams(params, { includeSearch = false } = {}) {
   }
   leadOnly = (sponsorFilter !== null || pendingSponsorParam !== null) && value("lead") === "1";
   calculatorFilter.value = value("tools") === "calculator" ? "Calculator" : "All";
-  summaryFilter.value = ["text", "title", "pending"].includes(value("summary")) ? value("summary") : "All";
+  summaryFilter.value = ["text", "title", "pending", "reviewed"].includes(value("summary")) ? value("summary") : "All";
   sortFilter.value = value("sort") === "bill" ? "bill" : "newest";
   exactOnly = value("exact") === "1";
   if (includeSearch) {
@@ -3577,7 +3608,7 @@ const VERIFIED_CALCULATORS = {
       section: "Section 2",
       version: "the bill as filed on November 20, 2026",
       byPerson: "$15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces",
-      // Independent arithmetic, worked by an AI assistant (not a person) and matched by the calculator:
+      // Independent arithmetic, also checked by the maintainer on 2026-12-21 (first worked by an AI assistant):
       // ($15.00 - $12.50) x 30 hours = $75.00 a week; x 52 = $3,900 a year; / 12 = $325.00 a month;
       // 7.65% of $3,900 = $298.35 employer payroll tax. tests/ui-tests.html checks the same case.
       earlier: "2026-12-15: figures and dates checked against the official PDF by an AI assistant.",
@@ -3743,7 +3774,7 @@ function renderMinWageCalculator(bill, mountElement) {
         <button type="button" class="calc-reset">Reset to ${money(Number(defaults.wage))} an hour, ${escapeHtml(defaults.hours)} hours</button>
       </div>
       <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours, starting ${escapeHtml(calc.effectiveDate)}, if ${billRef(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment.</p>
-      <p class="disclaimer calc-review">Checked on ${formatDate(calc.review.date)}: the person who runs FiscalLens confirmed ${escapeHtml(calc.review.section)}'s ${escapeHtml(calc.review.byPerson)} against ${escapeHtml(calc.review.version)}. The arithmetic was checked by an AI assistant and is re-checked by automated tests, not by a person.</p>
+      <p class="disclaimer calc-review">Checked on ${formatDate(calc.review.date)}: the person who runs FiscalLens confirmed ${escapeHtml(calc.review.section)}'s ${escapeHtml(calc.review.byPerson)} against ${escapeHtml(calc.review.version)}, and checked its arithmetic. Automated tests re-check the arithmetic on every change.</p>
     </section>`;
 
   const wageText = mountElement.querySelector("#current-wage");

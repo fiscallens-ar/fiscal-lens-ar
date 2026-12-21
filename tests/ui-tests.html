@@ -119,6 +119,7 @@ async function run() {
   const indexHtml = await fetchText("../index.html");
   const css = await fetchText("../styles.css");
   const aboutHtml = await fetchText("../about.html");
+  const reviewData = JSON.parse(await fetchText("../data/reviews.json"));
   const byId = Object.fromEntries(data.map((bill) => [bill.bill_id, bill]));
   const freshMeta = { ...meta, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
   // The test page and the site share an origin, so this clears what earlier runs saved.
@@ -373,8 +374,8 @@ async function run() {
   ok("calculator says it is not an official projection",
     /not an official fiscal projection/.test(content.querySelector(".calculator .disclaimer")?.textContent || ""));
   const review = w.eval("VERIFIED_CALCULATORS.HB1008.review");
-  ok("its review label (E01) says what a person checked, from the dated record, and credits the arithmetic to AI and tests, not a person",
-    spaces(content.querySelector(".calc-review")?.textContent) === "Checked on Dec 21, 2026: the person who runs FiscalLens confirmed Section 2's $15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces against the bill as filed on November 20, 2026. The arithmetic was checked by an AI assistant and is re-checked by automated tests, not by a person."
+  ok("its review label (E01) says what a person checked, from the dated record, including the arithmetic that tests re-check",
+    spaces(content.querySelector(".calc-review")?.textContent) === "Checked on Dec 21, 2026: the person who runs FiscalLens confirmed Section 2's $15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces against the bill as filed on November 20, 2026, and checked its arithmetic. Automated tests re-check the arithmetic on every change."
     && review?.date === "2026-12-21" && review?.version === w.eval("VERIFIED_CALCULATORS.HB1008.textVersion"),
     content.querySelector(".calc-review")?.textContent);
 
@@ -2324,6 +2325,53 @@ async function run() {
     await until(() => allListed() && !w.eval("bills.some((bill) => bill.summary_basis)"));
   }
 
+  /* ===== A person's checks of the AI-written parts (K06), from data/reviews.json ===== */
+  {
+    const reviewed = Object.keys(reviewData.summaries).sort();
+    const prints = [w.fingerprint("abc"), w.fingerprint("Taxes & Economy\nWould cut it \u2019now\u2019 \u2014 yes"), w.fingerprint("a\u{1F600}b")];
+    ok("the page fingerprints text exactly as scripts/record_reviews.py does (tests/test_record_reviews.py pins the same values)",
+      prints.join() === "7aigaz,eln323,13waept", prints.join());
+    await until(() => w.eval("summaryReviews.size") > 0);
+    const matched = JSON.parse(w.eval("JSON.stringify(bills.filter((bill) => summaryReview(bill)).map((bill) => bill.bill_id))")).sort();
+    ok("every check recorded in data/reviews.json matches its bill as published, so each one shows",
+      reviewed.length > 0 && matched.join() === reviewed.join(), `${matched.length} of ${reviewed.length}`);
+    let content = await openCard(reviewed[0]);
+    const note = spaces(content.querySelector("#summary-heading")?.closest(".detail-section")?.textContent);
+    const date = w.formatDate(reviewData.summaries[reviewed[0]].date);
+    ok("a checked bill's summary note says a person checked it and when, and still says AI wrote it",
+      note.includes(`The person who runs FiscalLens checked it against the official bill page on ${date}. Check the official bill page before relying on it.`)
+      && note.includes("Written by AI") && !note.includes("not reviewed by a person"), note);
+    ok("...and so does the note under its possible arguments",
+      spaces(content.querySelector(".ai-note")?.textContent).includes(`They are not statements made by identified people or groups. The person who runs FiscalLens checked them on ${date}.`),
+      content.querySelector(".ai-note")?.textContent);
+    $("#modal-close").click();
+    await wait(60);
+    const nativeFetch = w.fetch;
+    const rewritten = reviewed[0];
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === rewritten ? { ...bill, what_it_does: `${bill.what_it_does} Rewritten.` } : bill)))),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      "reviews.json": () => w.Promise.resolve(jsonResponse(w, reviewData)),
+      "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
+    });
+    w.loadBills();
+    await until(() => w.eval(`bills.some((bill) => bill.what_it_does?.endsWith(" Rewritten."))`) && w.eval("summaryReviews.size") > 0);
+    change($("#summary-filter"), "reviewed");
+    const shown = JSON.parse(w.eval("JSON.stringify(visibleBills.map((bill) => bill.bill_id))")).sort();
+    ok("the \"Checked by a person\" filter shows exactly the checked bills, kept in the address, and a rewritten summary drops out",
+      shown.join() === reviewed.filter((id) => id !== rewritten).join() && new URL(w.location).searchParams.get("summary") === "reviewed",
+      `${shown.length} shown; ${rewritten} ${shown.includes(rewritten) ? "kept" : "dropped"}`);
+    w.resetFilters();
+    content = await openCard(rewritten);
+    ok("...and its bill view goes back to saying no person reviewed it",
+      !/The person who runs FiscalLens checked/.test(content.textContent) && /not reviewed by a person|may miss or misstate details/.test(content.textContent));
+    $("#modal-close").click();
+    await wait(60);
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => allListed() && !w.eval(`bills.some((bill) => bill.what_it_does?.endsWith(" Rewritten."))`));
+  }
+
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
   {
     const nativeFetch = w.fetch;
@@ -2453,19 +2501,28 @@ async function run() {
     const line = d.getElementById("summary-counts");
     await until(() => !line.hidden);
     const said = spaces(line.textContent);
-    ok("the about page counts each kind of summary from the list, as of its last change, and says no person has reviewed one",
+    // The checks block above shows every recorded check still matches its bill.
+    const checked = Object.keys(reviewData.summaries).length;
+    ok("the about page counts each kind of summary from the list, as of its last change, and how many a person has checked",
       new RegExp(`^Of the ${data.length} measures in the list as of [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \\d{1,2}:\\d{2} [AP]M C[SD]T, `
         + `${count("text")} ha(s|ve) a summary written from the full bill text, ${count("title")} ha(s|ve) one written from the title and short description only, `
-        + `and ${count("pending")} (is|are) waiting for a new or updated summary\\. None has been reviewed by a person yet\\.$`).test(said)
+        + `and ${count("pending")} (is|are) waiting for a new or updated summary\\. `
+        + (checked ? `${checked} ha(s|ve) been checked by a person against the official bill page\\.$` : "None has been checked by a person yet\\.$")).test(said)
       && count("text") + count("title") + count("pending") === data.length, said);
     const links = [...line.querySelectorAll("a")].map((link) => link.getAttribute("href"));
     ok("...and each count above zero links to the list showing exactly those bills",
-      links.join() === ["text", "title", "pending"].filter((kind) => count(kind) > 0).map((kind) => `./?summary=${kind}`).join(), links.join());
+      links.join() === [...["text", "title", "pending"].filter((kind) => count(kind) > 0), ...(checked ? ["reviewed"] : [])].map((kind) => `./?summary=${kind}`).join(), links.join());
     w = await loadSite(`../index.html?summary=${kindOf(data[0])}`);
     d = w.document;
     await until(() => cardsShown(d).length > 0);
     ok("following one opens the list with that filter chosen",
       $("#summary-filter").value === kindOf(data[0]) && w.eval("visibleBills.length") === count(kindOf(data[0])), `${$("#summary-filter").value} ${w.eval("visibleBills.length")}`);
+    w = await loadSite("../index.html?summary=reviewed");
+    d = w.document;
+    await until(() => w.eval("summaryReviews.size") > 0 && cardsShown(d).length > 0);
+    ok("...and the checked count opens exactly the checked bills, never more than the list holds",
+      $("#summary-filter").value === "reviewed" && w.eval("visibleBills.length") === checked && checked <= data.length,
+      `${$("#summary-filter").value} ${w.eval("visibleBills.length")} of ${checked}`);
   }
 
   /* ===== A fresh visit: where panels grow from, and the five events ===== */

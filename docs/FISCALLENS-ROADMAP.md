@@ -454,7 +454,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Inventory local storage, Google Fonts, Cloudflare analytics, external links and calculator inputs. Explain what leaves the browser and how to clear saved preferences.
   - **Complete when** Compare the notice to actual network requests and storage on load, search and calculation. Any unsupported privacy claim is removed.
 
-- [ ] **K06** · #74 · D2 · 3–6k · **Show the extent of the review backlog**
+- [x] **K06** · #74 · D2 · 3–6k · **Show the extent of the review backlog**
   - Summarize how many measures have full-text explanations, title-only summaries, pending work and dated human reviews. Keep counts tied to a snapshot.
   - **Complete when** Basis counts reconcile to the total and independent review counts cannot double it. Clicking a count shows exactly those bills.
   - **Needs** A05
