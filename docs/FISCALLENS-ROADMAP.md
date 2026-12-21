@@ -45,7 +45,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - The importer takes the first session starting in 2027. Match Arkansas, year and session type before reading any bill IDs.
   - **Complete when** A special session listed first cannot replace the regular session. An ambiguous match leaves the published snapshot intact and reports why.
 
-- [ ] **A02** · #05 · D3 · 6–12k · **Identify the latest official text**
+- [x] **A02** · #05 · D3 · 6–12k · **Identify the latest official text**
   - Keep the source document ID, version label, issue date, URL and content fingerprint. Resolve ties with authoritative ordering, never array position.
   - **Complete when** Shuffled versions still select the same latest text. Conflicting metadata puts the summary on hold and links to the official record.
   - **Needs** A01

@@ -212,6 +212,18 @@ class ValidateBillsTest(unittest.TestCase):
     def test_a_good_detail_file_passes(self):
         self.assertEqual(self.detail_problems(), ([], []))
 
+    def test_a_version_2_file_names_its_latest_text_or_null(self):
+        text = dict(self.DETAIL["texts"][0], doc_id=5, text_hash="0" * 32)
+        self.assertEqual(self.detail_problems(version=2, texts=[text], latest_text=text), ([], []))
+        self.assertEqual(self.detail_problems(version=2, latest_text=None), ([], []))
+
+    def test_a_held_summary_must_be_pending(self):
+        errors, warnings = validate_bills.validate([bill(summary_status="pending", summary_hold="text_versions")])
+        self.assertEqual(errors, [])
+        self.assertTrue(any("on hold" in message for message in warnings), warnings)
+        for changes in ({"summary_hold": "text_versions"}, {"summary_status": "pending", "summary_hold": "other"}):
+            self.assertTrue(any("summary_hold" in message for message in validate_bills.validate([bill(**changes)])[0]), changes)
+
     def test_detail_files_are_checked_entry_by_entry(self):
         cases = {
             "doesn't match the file name": {"bill_id": "HB1009"},
@@ -223,6 +235,9 @@ class ValidateBillsTest(unittest.TestCase):
             "needs a type or a title": {"supplements": [{"date": "2027-01-01"}]},
             "'history' must be a list": {"history": {"0": "Filed"}},
             "chamber 'Joint'": {"referrals": [{"name": "Rules", "chamber": "Joint"}]},
+            "doc_id must be a positive whole number": {"texts": [{"type": "Introduced", "doc_id": 0}]},
+            "text_hash must be 32 lowercase hex digits": {"texts": [{"type": "Introduced", "text_hash": "ABC"}]},
+            "latest_text must be one of the listed texts": {"latest_text": {"type": "Engrossed"}},
         }
         for fragment, changes in cases.items():
             errors, _ = self.detail_problems(**changes)

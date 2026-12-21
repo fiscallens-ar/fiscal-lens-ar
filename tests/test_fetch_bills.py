@@ -7,7 +7,9 @@ No network and no API keys: every request goes to the fakes below. If the
 `requests` package isn't installed, a small stand-in is used, because these
 tests never send a real request.
 """
+import base64
 import copy
+import itertools
 import json
 import sys
 import tempfile
@@ -423,7 +425,7 @@ class BillDetailsTest(SyncTestCase):
                          [(101, "primary"), (202, "cosponsor"), (303, "cosponsor")])
         self.assertEqual(record["sponsors"], ["Jamie Smith", "Jamie Smith", "Joint Budget Committee"])
         self.assertEqual(record["sponsor_refs"][2], {"id": 303, "name": "Joint Budget Committee", "type": "cosponsor", "committee": True})
-        self.assertEqual((detail["version"], detail["bill_id"], detail["change_hash"]), (1, "HB1", "h-moving"))
+        self.assertEqual((detail["version"], detail["bill_id"], detail["change_hash"]), (2, "HB1", "h-moving"))
         self.assertEqual(detail["fetched"], "2027-01-05T12:00:00Z")
         self.assertNotIn("history", record, "the full history stays out of bills.json")
 
@@ -444,7 +446,7 @@ class BillDetailsTest(SyncTestCase):
 
     def test_only_official_links_are_kept_and_votes_keep_their_own_result(self):
         _, detail = self.run_moving_bill()
-        self.assertEqual(detail["texts"], [{"date": "2027-01-12", "type": "Introduced",
+        self.assertEqual(detail["texts"], [{"date": "2027-01-12", "type": "Introduced", "doc_id": 1,
                                             "url": "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1.pdf"}])
         self.assertEqual(detail["amendments"], [{"date": "2027-01-30", "title": "House Amendment No. 1", "chamber": "House", "adopted": False}],
                          "a javascript: link and another site's link are both dropped")
@@ -469,6 +471,89 @@ class BillDetailsTest(SyncTestCase):
         moved = {"0": dict(master_entry("HB1", "h-later", "2027-02-10"), last_action="Do pass")}
         self.run_sync(FakeLegiScan([SESSION], moved, failing={"HB1"}), now="2027-02-10T12:00:00Z")
         self.assertEqual((self.bills()["HB1"]["change_hash"], self.detail("HB1")["change_hash"]), ("h-moving", "h-moving"))
+
+
+class LatestTextTest(unittest.TestCase):
+    """Roadmap A02: the latest official text comes from its date and ID, never its place in the list."""
+
+    TEXTS = [
+        {"doc_id": 11, "date": "2027-01-12", "type": "Introduced", "text_hash": "a" * 32},
+        {"doc_id": 25, "date": "2027-02-01", "type": "Amended", "text_hash": "b" * 32},
+        {"doc_id": 31, "date": "2027-02-01", "type": "Engrossed", "text_hash": "c" * 32},
+        {"doc_id": 18, "date": "2027-01-20", "type": "Amended", "text_hash": "d" * 32},
+    ]
+
+    def test_shuffled_versions_select_the_same_latest_text(self):
+        for order in itertools.permutations(self.TEXTS):
+            self.assertEqual(fetch_bills.latest_text(list(order))["doc_id"], 31, "same day: the later document ID")
+
+    def test_conflicting_metadata_names_no_latest_text(self):
+        undated = [*self.TEXTS, {"doc_id": 40, "type": "Enrolled"}]
+        tie_without_id = [self.TEXTS[0], {"date": "2027-01-12", "type": "Amended"}]
+        one_id_two_documents = [*self.TEXTS, {"doc_id": 11, "date": "2027-03-01", "type": "Enrolled"}]
+        for texts in (undated, tie_without_id, one_id_two_documents, []):
+            self.assertIsNone(fetch_bills.latest_text(texts), texts)
+        self.assertEqual(fetch_bills.latest_text([{"date": "2027-01-12", "type": "Draft"}])["type"], "Draft",
+                         "a single version needs no ID")
+
+    def test_details_keep_each_versions_id_and_fingerprint(self):
+        bill = {"texts": [
+            {"doc_id": 31, "date": "2027-02-01", "type": "Engrossed", "text_hash": "C" * 32},
+            {"doc_id": 11, "date": "2027-01-12", "type": "Introduced", "text_hash": "not-a-hash"},
+        ]}
+        details = fetch_bills.bill_details("HB1", bill, "h", "2027-02-02T00:00:00Z")
+        self.assertEqual([(text["doc_id"], text.get("text_hash")) for text in details["texts"]], [(11, None), (31, "c" * 32)])
+        self.assertEqual(details["latest_text"]["doc_id"], 31)
+
+    def test_the_text_excerpt_comes_from_the_latest_version_not_the_first_listed(self):
+        asked = []
+
+        def fake(op, key, **params):
+            asked.append((op, params.get("id")))
+            return {"status": "OK", "text": {"doc": base64.b64encode(b"Section 1.").decode()}}
+        with mock.patch.object(fetch_bills, "legiscan", fake):
+            self.assertEqual(fetch_bills.decode_bill_text("key", {"texts": self.TEXTS}), "Section 1.")
+            self.assertEqual(fetch_bills.decode_bill_text("key", {"texts": [*self.TEXTS, {"doc_id": 40, "type": "Enrolled"}]}), "")
+        self.assertEqual(asked, [("getBillText", 31)], "no version is fetched when none can be called the latest")
+
+
+CONFLICTING_TEXTS = {"texts": [{"doc_id": 1, "date": "2027-01-12", "type": "Introduced"}, {"date": "2027-01-12", "type": "Amended"}]}
+
+
+class TextHoldTest(SyncTestCase):
+    """Roadmap A02: versions that can't be put in order hold the summary, with no AI call."""
+
+    def test_conflicting_versions_hold_the_summary_until_the_bill_changes(self):
+        master = {"0": master_entry("HB1", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master))
+        written = self.bills()["HB1"]["what_it_does"]
+        summarize, calls = summary_counter()
+        master["0"] = master_entry("HB1", "h2", "2027-01-12")
+        for now in ("2027-01-12T12:00:00Z", "2027-01-12T18:00:00Z"):
+            self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": CONFLICTING_TEXTS}), summarize=summarize, now=now)
+        held = self.bills()["HB1"]
+        self.assertEqual((held["summary_status"], held["summary_hold"], held["what_it_does"]), ("pending", "text_versions", written))
+        self.assertEqual(calls, [], "a held summary is not retried while the bill stays the same")
+        self.assertIsNone(self.detail("HB1")["latest_text"])
+        self.assertEqual(validate_bills.validate(json.loads(self.data.read_text(encoding="utf-8")))[0], [])
+
+        master["0"] = master_entry("HB1", "h3", "2027-01-13")
+        ordered = {"texts": CONFLICTING_TEXTS["texts"][:1]}
+        self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": ordered}), summarize=summarize, now="2027-01-13T12:00:00Z")
+        fresh = self.bills()["HB1"]
+        self.assertEqual((len(calls), "summary_hold" in fresh, "summary_status" in fresh), (1, False, False))
+        self.assertEqual(self.detail("HB1")["latest_text"]["doc_id"], 1)
+
+    def test_a_backfilled_record_with_conflicting_versions_is_held_without_an_ai_call(self):
+        master = {"0": master_entry("HB1", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master))
+        (self.details / "HB1.json").unlink()
+        summarize, calls = summary_counter()
+        result = self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": CONFLICTING_TEXTS}), summarize=summarize,
+                               now="2027-01-06T00:00:00Z")
+        held = self.bills()["HB1"]
+        self.assertEqual((result["backfilled"], calls, held["summary_status"], held["summary_hold"]), (1, [], "pending", "text_versions"))
+        self.assertTrue(held["what_it_does"].startswith("Would change HB1"), "the earlier summary stays")
 
 
 class CommitteeTest(unittest.TestCase):

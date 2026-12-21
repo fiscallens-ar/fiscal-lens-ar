@@ -814,6 +814,7 @@ async function run() {
       if (bill.bill_id === "HB1007") { const copy = { ...bill }; delete copy.fiscal_note; return copy; }
       if (bill.bill_id === "HB1010") return { ...bill, fiscal_note: "No fiscal note filed" };
       if (bill.bill_id === "HB1009") return { ...bill, summary_status: "pending" };
+      if (bill.bill_id === "HB1015") return { ...bill, summary_status: "pending", summary_hold: "text_versions" };
       return bill;
     });
     mockFetch(w, {
@@ -857,6 +858,11 @@ async function run() {
     view = await openOdd("HB1009");
     ok("a bill that changed after its summary was written says an update is pending",
       /changed after its summary was written/.test(view.querySelector(".record-notice")?.textContent || ""));
+    await closeOdd();
+    view = await openOdd("HB1015");
+    ok("a summary held because the text versions can't be put in order says so, not that an update is pending (A02)",
+      /summary is on hold: LegiScan lists versions of its text that can't be put in order.*official bill page/.test(view.querySelector(".record-notice")?.textContent || "")
+      && !/changed after its summary was written/.test(view.textContent), view.querySelector(".record-notice")?.textContent);
     await closeOdd();
     view = await openOdd("HB1007");
     const noFieldText = view.querySelector(".so-what").textContent;
@@ -1694,6 +1700,7 @@ async function run() {
         { date: "2026-11-20", type: "Introduced", url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1008.pdf" },
         { date: "2026-12-01", type: "Amended", url: "http://example.invalid/HB1008.pdf" },
       ],
+      latest_text: { date: "2026-12-01", type: "Amended", url: "http://example.invalid/HB1008.pdf" },
       amendments: [{ date: "2026-12-01", title: "House Amendment No. 1", description: "Changes the effective date.", adopted: true, chamber: "House",
         url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FAmendments%2FHB1008-H1.pdf" }],
       votes: [
@@ -1703,6 +1710,7 @@ async function run() {
       ],
       supplements: [{ date: "2026-11-25", type: "Fiscal Note", title: "Fiscal Note", url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FFiscalNotes%2FHB1008.pdf" }],
     };
+    const sb9Text = { doc_id: 7, date: "2026-11-30", type: "Draft", text_hash: "0".repeat(32), url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB9.pdf" };
     const brief = (id, history, extra = {}) => ({ version: 1, bill_id: id, change_hash: byId[id].change_hash, history, ...extra });
     const fetched = {};
     let sb9Fails = true;
@@ -1712,13 +1720,14 @@ async function run() {
       "bills.json": () => w.Promise.resolve(jsonResponse(w, listData)),
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
       "details/HB1008.json": detailRoute("HB1008", () => w.Promise.resolve(jsonResponse(w, details))),
-      "details/HB1011.json": detailRoute("HB1011", () => w.Promise.resolve(jsonResponse(w, brief("HB1011", [{ date: "2026-12-10", action: "Filed", chamber: "House" }])))),
+      "details/HB1011.json": detailRoute("HB1011", () => w.Promise.resolve(jsonResponse(w, brief("HB1011", [{ date: "2026-12-10", action: "Filed", chamber: "House" }],
+        { texts: [{ date: "2026-12-10", type: "Introduced" }, { date: "2026-12-10", type: "Amended" }], latest_text: null })))),
       "details/HB1012.json": detailRoute("HB1012", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1012", [{ date: "2026-12-10", action: "Filed", chamber: "House" }]), change_hash: "newer" }))),
       "details/HB1014.json": detailRoute("HB1014", () => w.Promise.resolve(jsonResponse(w, { error: "not found" }, 404))),
       "details/HB1016.json": detailRoute("HB1016", () => w.Promise.resolve(jsonResponse(w, { oops: true }, 500))),
       "details/HB1013.json": detailRoute("HB1013", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1013", []), bill_id: "HB9999" }))),
       "details/SB9.json": detailRoute("SB9", () => (sb9Fails ? w.Promise.reject(new w.TypeError("Failed to fetch"))
-        : w.Promise.resolve(jsonResponse(w, brief("SB9", [{ date: "2026-11-30", action: "Filed", chamber: "Senate" }]))))),
+        : w.Promise.resolve(jsonResponse(w, brief("SB9", [{ date: "2026-11-30", action: "Filed", chamber: "Senate" }], { texts: [sb9Text], latest_text: sb9Text }))))),
       "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
     });
     const committeeSelect = $("#committee-filter");
@@ -1849,6 +1858,8 @@ async function run() {
       && /House Amendment No\. 1 \(House\), Dec 1, 2026\. Adopted\. Changes the effective date\. Read it/.test(spaces(history.textContent))
       && /Introduced, Nov 20, 2026\. Read this version/.test(spaces(history.textContent)) && /Amended, Dec 1, 2026\.(?! Read)/.test(spaces(history.textContent))
       && /Fiscal Note, Nov 25, 2026\. Open it/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
+    ok("the newest text version is named above the list, without a link when its link isn't official (A02)",
+      /Versions of the bill text\s*Latest official text: Amended, Dec 1, 2026\. Introduced/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
     const links = [...history.querySelectorAll("a")];
     ok("every link in it goes to the legislature (or LegiScan) over https and opens in a new tab; others are dropped",
       links.length === 5 && links.every((link) => /^https:\/\/(?:www\.)?arkleg\.state\.ar\.us\/|^https:\/\/legiscan\.com\//.test(link.href)
@@ -1869,6 +1880,11 @@ async function run() {
     await until(() => !view.querySelector(".history-body[aria-busy]"));
     ok("if the list's latest action isn't in the history yet, it says so instead of quietly disagreeing",
       /The latest action shown on the list \(Dec 18, 2026\) isn't the last entry here yet\. The official bill page is the record\./.test(spaces(view.querySelector(".history").textContent)),
+      spaces(view.querySelector(".history").textContent));
+    const versionNote = [...view.querySelectorAll(".history-note")].find((note) => /which version is the latest/.test(note.textContent));
+    ok("versions that can't be put in order name no latest text and link the official record instead (A02)",
+      /^The record doesn't say which version is the latest, so FiscalLens doesn't name one\. See every version on arkleg\.state\.ar\.us/.test(spaces(versionNote?.textContent || ""))
+      && versionNote.querySelector("a")?.href === w.safeOfficialUrl(byId.HB1011) && versionNote.querySelector("a").target === "_blank",
       spaces(view.querySelector(".history").textContent));
     await closeBill();
     view = await openCard("HB1014");
@@ -1895,6 +1911,10 @@ async function run() {
     ok("'Try again' keeps focus just above, on the History heading", d.activeElement === view.querySelector("#history-heading"));
     await until(() => !!view.querySelector(".history .timeline"));
     ok("...and shows the history once it arrives", /Senate Filed\./.test(spaces(view.querySelector(".timeline").textContent)) && fetched.SB9 === 2);
+    const latestText = [...view.querySelectorAll(".history-note")].find((note) => /^Latest official text/.test(note.textContent));
+    ok("an official latest text links straight to that version (A02)",
+      /^Latest official text: Draft, Nov 30, 2026\. Read it/.test(spaces(latestText?.textContent || "")) && latestText.querySelector("a")?.href === sb9Text.url,
+      spaces(latestText?.textContent || ""));
     await closeBill();
 
     const opensBefore = eventsOf(w, "bill_opened").length;

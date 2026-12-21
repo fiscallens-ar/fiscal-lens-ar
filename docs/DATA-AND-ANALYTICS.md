@@ -34,6 +34,7 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 
 - The model (Gemini) is asked for a category, a two-sentence summary and possible arguments. It is not asked about fiscal impact, because it is never given fiscal data.
 - A failed summary is published as `summary_status: "pending"` with empty text, not filler, and is retried on the next run even if the bill didn't change.
+- **A summary is held** (`summary_hold: "text_versions"`, with `summary_status: "pending"`) when LegiScan's text versions can't be put in order. The earlier summary stays, the bill view says why, and no AI call is made until the bill changes and its versions agree.
 - At most `MAX_SUMMARY_CALLS` summaries are written per run (default 150).
 - **A summary is kept, not rewritten, when the model would be asked exactly the same thing.** `summary_input_hash` is a fingerprint of the prompt (bill number, title, description and any text excerpt) and the model. A bill that moved (a new action, say) but kept its title and description keeps its summary, so a busy session doesn't spend an AI call on every action. A new title, description, prompt or model writes a new one. Records written before this field existed have no fingerprint, so they're summarized again the next time they change, as they always were.
 
@@ -60,12 +61,15 @@ Both come from the bill's details, so they cost no extra request, and both are a
 The same LegiScan answer that refreshes a bill's record also writes its details file, which the bill view's History section reads. A reader downloads it only when they open that bill.
 
 ```json
-{ "version": 1, "bill_id": "HB1008", "change_hash": "…", "fetched": "2026-12-17T18:00:00Z",
+{ "version": 2, "bill_id": "HB1008", "change_hash": "…", "fetched": "2026-12-17T18:00:00Z",
   "history": [{ "date": "2026-11-20", "action": "Filed", "chamber": "House" }],
-  "referrals": [], "texts": [], "amendments": [], "votes": [], "supplements": [] }
+  "referrals": [], "texts": [{ "date": "2026-11-20", "type": "Introduced", "doc_id": 3101, "text_hash": "…", "url": "…" }],
+  "latest_text": { "date": "2026-11-20", "type": "Introduced", "doc_id": 3101, "text_hash": "…", "url": "…" },
+  "amendments": [], "votes": [], "supplements": [] }
 ```
 
 - **What's in it:** every action, oldest first, keeping LegiScan's order within a day; every committee referral; the versions of the bill text; amendments; roll calls with their totals and reported result; and other filed documents, such as fiscal notes.
+- **The latest text** is chosen by issue date, then LegiScan's document ID, never by its place in the list. Each version keeps its `doc_id` and `text_hash` (LegiScan's fingerprint of the file). `latest_text` is `null` when the versions can't be put in order (an undated version, a same-day tie without IDs, or one ID on two documents); the bill view then names no latest version and links the official page. Version 1 files have no `latest_text` and stay valid until they're fetched again.
 - **Nothing is reworded.** Actions keep their official wording. A vote keeps its own description ("Third reading and final passage", or an amendment), so a passed amendment vote is never shown as the bill passing.
 - **Links** are kept only if they are https links to arkleg.state.ar.us or legiscan.com.
 - **Size limits:** at most 400 actions, 120 votes, 120 amendments and 60 each of referrals, texts and documents, keeping the newest. The validator refuses a file over 512 KB.

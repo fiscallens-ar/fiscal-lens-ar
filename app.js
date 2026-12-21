@@ -338,6 +338,7 @@ function applySnapshot(data, meta, source) {
         headline: getPlainHeadline(bill),
         calculator: VERIFIED_CALCULATORS[bill.bill_id] ?? null,
         summaryPending: bill.summary_status === "pending",
+        summaryHold: bill.summary_hold === "text_versions",
         chamber: measure.chamber,
         isBill: measure.isBill,
         isConstitutionalAmendment: isConstitutionalAmendment(bill),
@@ -1993,7 +1994,9 @@ function recordNotices(bill) {
   if (bill.stale_since && !Number.isNaN(Date.parse(bill.stale_since))) {
     notes.push(`FiscalLens couldn't refresh this bill's record at its recent checks (since ${formatArkansasTime(new Date(bill.stale_since))}). Details may be out of date, so check the official bill page.`);
   }
-  if (bill.summaryPending && bill.what_it_does) {
+  if (bill.summaryHold) {
+    notes.push("This bill's summary is on hold: LegiScan lists versions of its text that can't be put in order, so FiscalLens can't tell which one is current. Check the official bill page, which has every version.");
+  } else if (bill.summaryPending && bill.what_it_does) {
     notes.push("This bill changed after its summary was written. An updated summary is pending, so check the official bill page for what changed.");
   }
   if (bill.sameTitleAs?.length) {
@@ -2232,7 +2235,14 @@ function historyMarkup(bill, result) {
   }
   const texts = entriesOf(details, "texts", (text) => isText(text.type));
   if (texts.length > 0) {
-    parts.push(`<h4 class="history-subhead">Versions of the bill text</h4>
+    // The sync names the newest version, or null when the versions can't be put in order (roadmap A02).
+    const latest = details.latest_text;
+    const latestNote = latest && typeof latest === "object" && isText(latest.type)
+      ? `<p class="history-note">Latest official text: ${escapeHtml(latest.type)}${datedLabel(latest)}.${documentLink(latest.url, "Read it")}</p>`
+      : latest === null
+        ? `<p class="history-note">The record doesn't say which version is the latest, so FiscalLens doesn't name one. <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">See every version on arkleg.state.ar.us${NEW_TAB_MARK}</a></p>`
+        : "";
+    parts.push(`<h4 class="history-subhead">Versions of the bill text</h4>${latestNote}
       <ul class="history-list">${texts.map((text) => `<li>${escapeHtml(text.type)}${datedLabel(text)}.${documentLink(text.url, "Read this version")}</li>`).join("")}</ul>`);
   }
   const amendments = entriesOf(details, "amendments", (item) => isText(item.title) || isText(item.description));

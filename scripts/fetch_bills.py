@@ -39,7 +39,9 @@ Bill details (data/details/<BILL>.json)
 ---------------------------------------
 LegiScan's getBill answer already holds each bill's full action history,
 committee referrals, text versions, amendments, roll-call totals and filed
-documents. They are kept in one small file per bill, which the site loads only
+documents. Each text version keeps LegiScan's document ID and fingerprint, and
+the file names the latest one, or null when the versions can't be put in order;
+then the summary is held until they can (roadmap A02). They are kept in one small file per bill, which the site loads only
 when someone opens that bill, so data/bills.json stays small as the session
 grows. Each file carries the bill's change_hash: the site shows it only when
 it matches the list, so an old list never sits beside newer details.
@@ -73,7 +75,7 @@ GEMINI_API_URL = (
 DATA_PATH = Path("./data/bills.json")
 META_PATH = Path("./data/meta.json")
 DETAILS_DIR = Path("./data/details")
-DETAIL_VERSION = 1  # raise it when a detail file gains fields: older files are then fetched again
+DETAIL_VERSION = 2  # raise it when a detail file gains fields: older files are then fetched again
 
 SESSION_YEAR = 2027
 ARKANSAS_STATE_ID = 4  # LegiScan numbers states alphabetically: AL 1, AK 2, AZ 3, AR 4
@@ -463,9 +465,50 @@ def document_entries(bill, field, label_keys):
         link = official_link(item)
         if link:
             entry["url"] = link
+        if field == "texts":
+            # Which document this version is, and a fingerprint of its file (roadmap A02).
+            doc_id = whole_number(item.get("doc_id"))
+            if doc_id:
+                entry["doc_id"] = doc_id
+            text_hash = str(item.get("text_hash") or "").lower()
+            if re.fullmatch(r"[0-9a-f]{32}", text_hash):
+                entry["text_hash"] = text_hash
         entries.append(entry)
-    entries.sort(key=lambda entry: entry.get("date", ""))
+    entries.sort(key=lambda entry: (entry.get("date", ""), entry.get("doc_id", 0)))
     return entries[-DETAIL_LIMITS[field]:]
+
+
+def latest_text(texts):
+    """The newest text version, or None when the record can't say which it is (roadmap A02).
+
+    Chosen by issue date, then LegiScan's document ID, never by list position, so
+    the same versions in any order give the same answer. An undated version, a
+    same-day tie without IDs, or one ID on two different documents is a conflict.
+    """
+    if not texts or any("date" not in text for text in texts):
+        return None
+    seen = {}
+    for text in texts:
+        if "doc_id" in text and seen.setdefault(text["doc_id"], text) != text:
+            return None
+    newest = max(text["date"] for text in texts)
+    candidates = [text for text in texts if text["date"] == newest]
+    if len(candidates) > 1 and any("doc_id" not in text for text in candidates):
+        return None
+    return max(candidates, key=lambda text: text.get("doc_id", 0))
+
+
+def hold_for_text_versions(record, previous, texts):
+    """Holds the summary while the text versions can't be put in order (roadmap A02).
+
+    The earlier summary stays, marked pending, and the AI isn't asked again until
+    the record says which version is the latest. Returns whether it held.
+    """
+    if not texts or latest_text(texts) is not None:
+        return False
+    apply_summary(record, None, previous)
+    record["summary_hold"] = "text_versions"
+    return True
 
 
 def vote_entries(bill):
@@ -499,6 +542,7 @@ def vote_entries(bill):
 
 def bill_details(bill_id, bill, change_hash, fetched):
     """The contents of data/details/<bill_id>.json."""
+    texts = document_entries(bill, "texts", ("type",))
     return {
         "version": DETAIL_VERSION,
         "bill_id": bill_id,
@@ -506,7 +550,8 @@ def bill_details(bill_id, bill, change_hash, fetched):
         "fetched": fetched,
         "history": history_entries(bill),
         "referrals": referral_entries(bill),
-        "texts": document_entries(bill, "texts", ("type",)),
+        "texts": texts,
+        "latest_text": latest_text(texts),
         "amendments": document_entries(bill, "amendments", ("title", "description")),
         "votes": vote_entries(bill),
         "supplements": document_entries(bill, "supplements", ("type", "title")),
@@ -548,11 +593,8 @@ def needs_details(record):
 
 
 def decode_bill_text(legiscan_key, bill):
-    texts = bill.get("texts")
-    if not isinstance(texts, list) or not texts:
-        return ""
-    first_doc = texts[0] if isinstance(texts[0], dict) else {}
-    doc_id = first_doc.get("doc_id")
+    latest = latest_text(document_entries(bill, "texts", ("type",)))
+    doc_id = latest.get("doc_id") if latest else None
     if not doc_id:
         return ""
     try:
@@ -873,9 +915,10 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             # Same bill, same date: the master list's wording fills in records
             # written before last_action was kept. Costs no extra request.
             previous = with_latest_action(previous, last_action)
-            if previous.get("summary_status") == "pending":
+            if previous.get("summary_status") == "pending" and not previous.get("summary_hold"):
                 # The bill didn't change but its summary failed last time: retry the
-                # summary alone. This costs no LegiScan request.
+                # summary alone. This costs no LegiScan request. A held summary
+                # waits for the bill to change instead.
                 description = html.unescape(str(metadata.get("description") or ""))
                 previous = summarize(dict(previous), previous, previous.get("title") or bill_id, description)
             updated.append(previous)
@@ -909,8 +952,10 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         bill = get_json_field(payload, "bill")
         record = build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date)
         description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
-        excerpt = decode_bill_text(legiscan_key, bill)[:12000] if include_text else ""
-        updated.append(summarize(record, previous, record["title"], description, excerpt))
+        if not hold_for_text_versions(record, previous, document_entries(bill, "texts", ("type",))):
+            excerpt = decode_bill_text(legiscan_key, bill)[:12000] if include_text else ""
+            record = summarize(record, previous, record["title"], description, excerpt)
+        updated.append(record)
         save_details(bill_id, bill, change_hash)
 
     # Bills published before detail files existed get theirs from what is left of
@@ -939,6 +984,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         for key in (*SUMMARY_KEYS, "category", "summary_status", "summary_input_hash", "summary_basis"):
             if key in current:
                 record[key] = current[key]
+        hold_for_text_versions(record, current, document_entries(bill, "texts", ("type",)))
         updated[position] = record
         save_details(bill_id, bill, record["change_hash"])
         backfilled += 1

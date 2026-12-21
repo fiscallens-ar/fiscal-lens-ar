@@ -53,7 +53,7 @@ ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
 # Keep these in step with SPONSOR_TYPES, NAME_MAX_LENGTH and DETAIL_VERSION in scripts/fetch_bills.py.
 SPONSOR_TYPES = {"primary", "cosponsor", "joint", "sponsor"}
 NAME_MAX_LENGTH = 160
-DETAIL_VERSION = 1
+DETAIL_VERSIONS = (1, 2)  # version 1 files stay valid until the sync fetches them again
 DETAIL_LISTS = ("history", "referrals", "texts", "amendments", "votes", "supplements")
 DETAIL_MAX_BYTES = 512 * 1024
 VOTE_COUNTS = ("yea", "nay", "not_voting", "absent", "total")
@@ -210,7 +210,12 @@ def validate(bills, previous=None):
         summary_status = bill.get("summary_status")
         if summary_status is not None and summary_status not in SUMMARY_STATUSES:
             errors.append(f"{where}: summary_status {summary_status!r} must be 'pending' or absent")
-        if summary_status == "pending":
+        hold = bill.get("summary_hold")
+        if hold is not None and (hold != "text_versions" or summary_status != "pending"):
+            errors.append(f"{where}: summary_hold must be 'text_versions' on a pending summary, or absent")
+        if hold:
+            warnings.append(f"{where}: summary on hold until LegiScan's text versions can be put in order")
+        elif summary_status == "pending":
             warnings.append(f"{where}: summary pending (it will be retried on the next sync)")
         elif not str(bill.get("what_it_does") or "").strip():
             warnings.append(f"{where}: has no summary yet")
@@ -287,6 +292,10 @@ def detail_entry_problems(field, entry):
         problems.extend(f"{key} must be text of at most 200 characters" for key in labels if not is_short_text(entry[key], 200))
         if "adopted" in entry and not isinstance(entry["adopted"], bool):
             problems.append("adopted must be true or false")
+        if "doc_id" in entry and not (is_count(entry["doc_id"]) and entry["doc_id"] > 0):
+            problems.append("doc_id must be a positive whole number")
+        if "text_hash" in entry and not (isinstance(entry["text_hash"], str) and re.fullmatch(r"[0-9a-f]{32}", entry["text_hash"])):
+            problems.append("text_hash must be 32 lowercase hex digits")
     return problems
 
 
@@ -306,8 +315,8 @@ def validate_details(details, bills=None):
             continue
         if detail.get("bill_id") != name:
             errors.append(f"{where}: bill_id {detail.get('bill_id')!r} doesn't match the file name")
-        if detail.get("version") != DETAIL_VERSION:
-            warnings.append(f"{where}: version {detail.get('version')!r}; this checker knows version {DETAIL_VERSION}")
+        if detail.get("version") not in DETAIL_VERSIONS:
+            warnings.append(f"{where}: version {detail.get('version')!r}; this checker knows versions {DETAIL_VERSIONS}")
         if detail.get("change_hash") is not None and not isinstance(detail["change_hash"], str):
             errors.append(f"{where}: change_hash must be a string")
         if detail.get("fetched") is not None and not is_iso_datetime(detail["fetched"]):
@@ -319,6 +328,10 @@ def validate_details(details, bills=None):
                 continue
             for index, entry in enumerate(entries):
                 errors.extend(f"{where}: {field}[{index}] {problem}" for problem in detail_entry_problems(field, entry))
+        # The newest text version (roadmap A02): one of the listed texts, or null when they can't be put in order.
+        latest = detail.get("latest_text")
+        if latest is not None and (not isinstance(detail.get("texts"), list) or latest not in detail["texts"]):
+            errors.append(f"{where}: latest_text must be one of the listed texts or null")
         if records is not None:
             record = records.get(name)
             if record is None:
