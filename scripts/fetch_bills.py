@@ -35,6 +35,15 @@ are the same, the earlier summary is kept and no AI call is made. If the run's
 summary budget is used up, the bill's facts are still published, with the
 summary marked pending and retried next run without another LegiScan request.
 
+A summary written with an earlier prompt or another model is rewritten with
+what is left of the run's summary budget, after changed bills; the rest wait
+for the next run, still showing their earlier summary (roadmap A06). Summaries
+from before the prompt and model were recorded are left alone. `--dry-run`
+lists the summaries the next run would write, with an estimate of their input
+tokens, from the master list alone: no getBill, no model call, nothing written.
+
+    LEGISCAN_API_KEY=... python scripts/fetch_bills.py --dry-run
+
 Bill details (data/details/<BILL>.json)
 ---------------------------------------
 LegiScan's getBill answer already holds each bill's full action history,
@@ -663,6 +672,13 @@ def reusable_summary(previous, input_hash):
     return {key: previous[key] for key in (*SUMMARY_KEYS, "category", *PROVENANCE_KEYS) if key in previous}
 
 
+def outdated_summary(record):
+    """True for a published summary written with an earlier prompt or another model; unrecorded ones never are."""
+    # shortcut: full-text summaries wait for their bill to change, since rewriting one needs its text; upgrade when FETCH_BILL_TEXT is turned on
+    return record.get("summary_basis") == "title_description" and record.get("summary_status") != "pending" \
+        and (record.get("summary_prompt"), record.get("summary_model")) != (PROMPT_REVISION, SUMMARY_MODEL)
+
+
 def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -884,8 +900,51 @@ def read_json(path, default):
         return default
 
 
+def plan_summaries(entries, existing_by_id, *, max_detail_calls, max_summary_calls, include_text=False):
+    """The summaries the next run would write, in its order, read from the master list alone (roadmap A06).
+
+    The master list repeats getBill's title and description, so no getBill, no
+    model call and nothing written. With FETCH_BILL_TEXT a changed bill's text
+    can't be compared this way, so it counts only if its title or description did.
+    """
+    due, later, fetches = [], [], 0
+    for metadata in entries:
+        bill_id = metadata["number"]
+        previous = existing_by_id.get(bill_id)
+        description = html.unescape(str(metadata.get("description") or ""))
+        if previous and previous.get("change_hash") == metadata.get("change_hash") \
+                and previous.get("last_action_date") == (metadata.get("last_action_date") or "")[:10]:
+            title = previous.get("title") or bill_id
+            if previous.get("summary_status") == "pending" and not previous.get("summary_hold"):
+                due.append((bill_id, "its summary is pending", title, description))
+            elif outdated_summary(previous):
+                later.append((bill_id, "written with an earlier prompt or model", title, description))
+            continue
+        fetches += 1
+        title = html.unescape(str(metadata.get("title") or bill_id))
+        if fetches > max_detail_calls or reusable_summary(previous, summary_input_hash(bill_id, title, description)):
+            continue  # deferred to a later run, or its summary is kept
+        due.append((bill_id, "new bill" if not previous
+                    else "its summary is pending" if previous.get("summary_status") == "pending"
+                    else "no fingerprint of its earlier summary" if not previous.get("summary_input_hash")
+                    else "written with an earlier prompt or model" if outdated_summary(previous)
+                    else "new title or description", title, description))
+    queue = due + later  # refreshes get only what changed bills leave of the budget
+    batch, waiting = queue[:max_summary_calls], queue[max_summary_calls:]
+    tokens = sum(-(-len(_build_summary_prompt(bill_id, title, description, "")) // 4) for bill_id, _, title, description in batch)
+    for bill_id, reason, *_ in queue:
+        print(f"  {bill_id}: {reason}")
+    print(f"Dry run: {len(queue)} summaries due. The next run would write {len(batch)} (MAX_SUMMARY_CALLS is "
+          f"{max_summary_calls}), about {tokens:,} input tokens at 4 characters a token, and leave {len(waiting)} "
+          f"for later runs. No getBill, no model call, nothing written.")
+    if include_text:
+        print("FETCH_BILL_TEXT is on: each summary also sends up to 12,000 characters of text, and a changed text isn't seen here.")
+    return {"written": False, "reason": "dry-run", "due": [item[0] for item in queue],
+            "batch": [item[0] for item in batch], "waiting": [item[0] for item in waiting], "tokens": tokens}
+
+
 def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_MAX_DETAIL_CALLS,
-         max_summary_calls=DEFAULT_MAX_SUMMARY_CALLS, now=None, pause_seconds=4):
+         max_summary_calls=DEFAULT_MAX_SUMMARY_CALLS, now=None, pause_seconds=4, dry_run=False):
     """One sync run. Returns a dict describing what happened (used by the tests)."""
     now = now or utc_now()
     existing = read_json(DATA_PATH, [])
@@ -908,10 +967,14 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     if not entries:
         print("LegiScan returned an empty master list; keeping the published files.")
         return {"written": False, "reason": "empty-master"}
+    if dry_run:
+        return plan_summaries(entries, existing_by_id, max_detail_calls=max_detail_calls,
+                              max_summary_calls=max_summary_calls, include_text=include_text)
 
     updated, deferred, failed, summary_waiting = [], [], [], []
     backfill = []  # (position in `updated`, master list entry): unchanged bills still without details
-    detail_calls = summary_calls = reused = backfilled = details_written = 0
+    refresh = []  # the same, for unchanged bills whose summary came from an earlier prompt or model
+    detail_calls = summary_calls = reused = backfilled = details_written = refreshed = 0
     rate_limited = False
 
     def summarize(record, previous, title, description, excerpt="", text_id=None):
@@ -957,6 +1020,8 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
                 description = html.unescape(str(metadata.get("description") or ""))
                 previous = summarize(dict(previous), previous, previous.get("title") or bill_id, description)
             updated.append(previous)
+            if outdated_summary(previous):
+                refresh.append((len(updated) - 1, metadata))
             if needs_details(previous):
                 backfill.append((len(updated) - 1, metadata))
             continue
@@ -1025,6 +1090,23 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         save_details(bill_id, bill, record["change_hash"])
         backfilled += 1
 
+    # Summaries from an earlier prompt or model are rewritten with what is left of
+    # the summary budget. One that fails or doesn't fit keeps its earlier summary,
+    # not marked pending, since the bill didn't change; the next run tries again.
+    for position, metadata in refresh:
+        if summary_calls >= max_summary_calls:
+            break
+        current = updated[position]
+        title = current.get("title") or current["bill_id"]
+        description = html.unescape(str(metadata.get("description") or ""))
+        summary_calls += 1
+        summary = make_llm_summary(title, description, current["bill_id"], llm_key)
+        if summary:
+            record = apply_summary(dict(current), {**summary, **summary_provenance("", None, now)}, current)
+            record["summary_input_hash"] = summary_input_hash(current["bill_id"], title, description)
+            updated[position] = record
+            refreshed += 1
+
     # Bills LegiScan no longer lists stay published; the validator would refuse
     # to drop them anyway, and a short master list is more likely an upstream hiccup.
     known = {b["bill_id"] for b in updated}
@@ -1059,7 +1141,8 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
 
     print(
         f"Checked {len(entries)} Arkansas bills: {detail_calls} fetched from LegiScan "
-        f"({backfilled} only to add their details), {summary_calls} summarized, "
+        f"({backfilled} only to add their details), {summary_calls} summarized"
+        f"{f' ({refreshed} of them rewritten for a new prompt or model)' if refreshed else ''}, "
         f"{reused} summaries kept because their input didn't change, "
         f"{len(failed)} kept from the last good run, {len(deferred)} deferred to the next run"
         f"{f', {len(summary_waiting)} summaries waiting for the next run' if summary_waiting else ''}"
@@ -1070,17 +1153,19 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     )
     return {"written": True, "changed": changed, "failed": failed, "deferred": deferred,
             "detail_calls": detail_calls, "summary_calls": summary_calls, "rate_limited": rate_limited,
-            "reused": reused, "backfilled": backfilled, "summary_waiting": summary_waiting,
+            "reused": reused, "backfilled": backfilled, "summary_waiting": summary_waiting, "refreshed": refreshed,
             "details_written": details_written, "details_missing": details_missing}
 
 
 def main():
+    dry_run = "--dry-run" in sys.argv[1:]
     sync(
         required_env("LEGISCAN_API_KEY"),
-        required_env("LLM_API_KEY"),
+        None if dry_run else required_env("LLM_API_KEY"),
         include_text=os.environ.get("FETCH_BILL_TEXT", "").lower() in {"1", "true", "yes"},
         max_detail_calls=env_int("MAX_DETAIL_CALLS", DEFAULT_MAX_DETAIL_CALLS),
         max_summary_calls=env_int("MAX_SUMMARY_CALLS", DEFAULT_MAX_SUMMARY_CALLS),
+        dry_run=dry_run,
     )
 
 

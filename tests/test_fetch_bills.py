@@ -743,6 +743,100 @@ class SummaryReuseTest(SyncTestCase):
         self.assertEqual(retry.bill_fetches(), [], "the retry spends no LegiScan request")
 
 
+class SummaryRefreshTest(SyncTestCase):
+    """Roadmap A06: only summaries that need work are rewritten, a bounded batch at a time."""
+
+    @staticmethod
+    def master(*numbers):
+        return {str(i): master_entry(number, "h1") for i, number in enumerate(numbers)}
+
+    def written_with_an_earlier_prompt(self, master, **options):
+        with mock.patch.object(fetch_bills, "PROMPT_REVISION", "00000000"):
+            self.run_sync(FakeLegiScan([SESSION], master), **options)
+
+    def test_an_earlier_prompt_is_rewritten_a_bounded_batch_at_a_time_without_duplicates(self):
+        master = self.master("HB1", "HB2", "HB3")
+        self.written_with_an_earlier_prompt(master)
+        summarize, calls = summary_counter()
+        fake = FakeLegiScan([SESSION], master)
+        first = self.run_sync(fake, summarize=summarize, now="2027-01-06T12:00:00Z", max_summary_calls=2)
+        self.assertEqual(([bill_id for bill_id, _ in calls], first["refreshed"]), (["HB1", "HB2"], 2))
+        bills = self.bills()
+        self.assertEqual((bills["HB1"]["summary_prompt"], bills["HB1"]["summary_generated"]),
+                         (fetch_bills.PROMPT_REVISION, "2027-01-06"))
+        self.assertEqual(bills["HB3"]["summary_prompt"], "00000000")
+        self.assertNotIn("summary_status", bills["HB3"], "waiting for the budget isn't pending: the bill didn't change")
+
+        self.run_sync(fake, summarize=summarize, now="2027-01-06T18:00:00Z", max_summary_calls=2)
+        self.assertEqual([bill_id for bill_id, _ in calls], ["HB1", "HB2", "HB3"], "the next run resumes with HB3 alone")
+        self.run_sync(fake, summarize=summarize, now="2027-01-07T00:00:00Z", max_summary_calls=2)
+        self.assertEqual(len(calls), 3, "nothing is left to rewrite")
+        self.assertEqual(fake.bill_fetches(), [], "and no LegiScan request was spent")
+
+    def test_changed_bills_go_before_rewrites(self):
+        self.written_with_an_earlier_prompt(self.master("HB1", "HB2"))
+        summarize, calls = summary_counter()
+        changed = {"0": master_entry("HB1", "h1"), "1": master_entry("HB2", "h2", "2027-01-20")}
+        fake = FakeLegiScan([SESSION], changed, extra={"HB2": {"title": "A New Title"}})
+        self.run_sync(fake, summarize=summarize, now="2027-01-20T12:00:00Z", max_summary_calls=1)
+        self.assertEqual(calls, [("HB2", "A New Title")])
+        self.assertEqual(self.bills()["HB1"]["summary_prompt"], "00000000", "HB1 waits for the next run")
+
+    def test_a_failed_rewrite_keeps_the_earlier_summary_without_marking_it_pending(self):
+        self.written_with_an_earlier_prompt(self.master("HB1"))
+        before = self.bills()["HB1"]
+        self.run_sync(FakeLegiScan([SESSION], self.master("HB1")), summarize=lambda *args, **kwargs: None,
+                      now="2027-01-06T12:00:00Z")
+        self.assertEqual(self.bills()["HB1"], before)
+
+    def test_a_summary_from_before_provenance_is_left_alone(self):
+        self.run_sync(FakeLegiScan([SESSION], self.master("HB1")))
+        legacy = [{key: value for key, value in bill.items() if key not in fetch_bills.PROVENANCE_KEYS}
+                  for bill in self.bills().values()]
+        self.data.write_text(json.dumps(legacy), encoding="utf-8")
+        summarize, calls = summary_counter()
+        self.run_sync(FakeLegiScan([SESSION], self.master("HB1")), summarize=summarize, now="2027-01-06T12:00:00Z")
+        self.assertEqual(calls, [], "nothing says it's outdated, so no AI call is spent on it")
+
+    def test_a_new_model_counts_as_outdated_but_pending_and_full_text_summaries_wait(self):
+        record = {"summary_basis": "title_description", "summary_prompt": fetch_bills.PROMPT_REVISION,
+                  "summary_model": fetch_bills.SUMMARY_MODEL}
+        self.assertFalse(fetch_bills.outdated_summary(record))
+        older = {**record, "summary_model": "gemini-1.0-pro"}
+        self.assertTrue(fetch_bills.outdated_summary(older))
+        self.assertFalse(fetch_bills.outdated_summary({**older, "summary_status": "pending"}))
+        self.assertFalse(fetch_bills.outdated_summary({**older, "summary_basis": "bill_text"}))
+
+    def test_a_dry_run_lists_what_the_next_run_would_write_and_spends_nothing(self):
+        self.written_with_an_earlier_prompt(self.master("HB1", "HB2"))
+        self.run_sync(FakeLegiScan([SESSION], self.master("HB1", "HB2", "HB3", "HB4")), max_summary_calls=1)
+        self.assertEqual(self.bills()["HB4"]["summary_status"], "pending")
+        data, meta = self.data.read_bytes(), self.meta.read_bytes()
+
+        master = {**self.master("HB1", "HB2"), "2": dict(master_entry("HB3", "h2"), title="A New Title"),
+                  "3": master_entry("HB4", "h1"), "4": master_entry("HB5", "h1")}
+        fake = FakeLegiScan([SESSION], master)
+
+        def no_model(*args, **kwargs):
+            raise AssertionError("a dry run never asks the model")
+        plan = self.run_sync(fake, summarize=no_model, dry_run=True, max_summary_calls=3)
+        self.assertEqual(plan["due"], ["HB3", "HB4", "HB5", "HB1", "HB2"], "changed bills in list order, rewrites last")
+        self.assertEqual((plan["batch"], plan["waiting"]), (["HB3", "HB4", "HB5"], ["HB1", "HB2"]))
+        prompts = [("HB3", "A New Title"), ("HB4", "Title of HB4"), ("HB5", "Title of HB5")]
+        self.assertEqual(plan["tokens"], sum(-(-len(fetch_bills._build_summary_prompt(
+            bill_id, title, f"An act about {bill_id}.", "")) // 4) for bill_id, title in prompts))
+        self.assertEqual(fake.bill_fetches(), [])
+        self.assertEqual((self.data.read_bytes(), self.meta.read_bytes()), (data, meta), "nothing is written")
+
+    def test_a_dry_run_needs_no_model_key(self):
+        with mock.patch.dict(fetch_bills.os.environ, {"LEGISCAN_API_KEY": "k"}, clear=True), \
+                mock.patch.object(fetch_bills.sys, "argv", ["fetch_bills.py", "--dry-run"]), \
+                mock.patch.object(fetch_bills, "sync") as sync:
+            fetch_bills.main()
+        self.assertEqual(sync.call_args.args, ("k", None))
+        self.assertTrue(sync.call_args.kwargs["dry_run"])
+
+
 class BackfillTest(SyncTestCase):
     """Bills published before detail files existed get one, without an AI call."""
 

@@ -74,6 +74,8 @@ python scripts/validate_bills.py --details data/details
 
 GitHub Actions does the same thing on a schedule, using repository secrets with those two names. Never put either key in a file in this repository.
 
+To see which summaries the next run would write before it spends any AI calls (after changing the prompt or the model, say), run `python scripts/fetch_bills.py --dry-run` with only `LEGISCAN_API_KEY` set. It reads LegiScan's master list, lists each bill due with the reason, estimates the input tokens, and writes nothing.
+
 ## Calculators: accuracy rule
 
 A calculator appears on a bill **only** if that bill is listed in `VERIFIED_CALCULATORS` in `app.js`, along with the exact provision it models. The `calculator_id` field in `data/bills.json` is ignored on purpose.

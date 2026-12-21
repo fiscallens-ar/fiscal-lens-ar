@@ -64,7 +64,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A detail view distinguishes legacy, full-text and pending records. A changed source cannot silently inherit the previous version’s explanation.
   - **Needs** A02, A04
 
-- [ ] **A06** · #40 · D4 · 12–24k · **Refresh only summaries that need work**
+- [x] **A06** · #40 · D4 · 12–24k · **Refresh only summaries that need work**
   - Separate changes to votes or sponsors from text revisions. Add a dry run reporting stale IDs, estimated input tokens, quota and batch size before any model call.
   - **Complete when** An action-only change costs zero model calls. A text or prompt change queues a bounded batch and a second run resumes without duplicates.
   - **Needs** A05
