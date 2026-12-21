@@ -275,7 +275,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## G. Hearings and participation
 
-- [ ] **G01** · #29 · D3 · 6–12k · **Identify the committee that has the bill**
+- [x] **G01** · #29 · D3 · 6–12k · **Identify the committee that has the bill**
   - Capture active referral, chamber, committee name and official committee link. Allow filtering by current committee separately from historical appearances.
   - **Complete when** A re-referral updates the filter and current contact target while the old referral remains in history. Unknown assignments are explicit.
   - **Needs** C03

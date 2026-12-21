@@ -1785,6 +1785,10 @@ async function run() {
       /^Judiciary \(Senate\)\. LegiScan lists HB 1008 as waiting in this committee\. Meeting times and agendas are on the legislature's calendar/.test(recordRow(view, "Committee"))
       && !!view.querySelector('.record-list a[href="https://arkleg.state.ar.us/Calendars"]')
       && !!view.querySelector('.record-list a[href="./guide.html#committee-visit"]'), recordRow(view, "Committee"));
+    const committeeLink = (open) => open.querySelector(".record-list [data-committee-page]");
+    ok("...and links the committee's own page on arkleg.state.ar.us, with its members and meetings (G01)",
+      committeeLink(view)?.href === "https://arkleg.state.ar.us/Committees/Detail?code=420&ddBienniumSession=2027%2F2027R"
+      && committeeLink(view).target === "_blank" && /the committee's page on arkleg\.state\.ar\.us/.test(committeeLink(view).textContent), committeeLink(view)?.href);
     await closeBill();
     listData = committeeData({ SB9: { committee: { id: 603, name: "STATE AGENCIES & GOVT'L AFFAIRS", chamber: "Senate" } } });
     w.loadBills();
@@ -1792,11 +1796,21 @@ async function run() {
     ok("a re-referral moves the bill: it leaves the old committee's list, and the new committee joins the filter",
       JSON.stringify(cardsShown(d)) === '["HB1008"]' && committeeSelect.value === "601"
       && [...committeeSelect.options].some((option) => option.value === "603" && option.textContent === "State Agencies & Govt'l Affairs"), cardsShown(d).join(","));
+    const pageOf = (name, chamber) => w.committeePage({ name, chamber });
+    ok("committee names in other spellings find the same page, and an unknown one links its chamber's committee list",
+      pageOf("Revenue and Taxation", "House").url.includes("code=850") && pageOf("REVENUE & TAX", "Senate").url.includes("code=450")
+      && pageOf("JOINT BUDGET COMMITTEE", "").url.includes("code=005") && pageOf("Public Retirement & Social Security Programs", "Senate").url.includes("code=531")
+      && !pageOf("Special Study", "House").exact && pageOf("Special Study", "House").url === "https://arkleg.state.ar.us/Committees/List?type=House&ddBienniumSession=2027%2F2027R");
     change($("#chamber-filter"), "senate");
     ok("when filters hide everything, the committee can be loosened on its own",
       cardsShown(d).length === 0 && [...d.querySelectorAll("#empty-state [data-loosen]")].map((button) => button.dataset.loosen).join() === "chamber,committee,all");
     $('#empty-state [data-loosen="committee"]').click();
     ok("'Show every committee' clears only that filter", committeeSelect.value === "All" && $("#chamber-filter").value === "senate" && cardsShown(d).length > 0);
+    // Read SB9's row without opening it: opening would fetch its history, which a later test counts.
+    const sb9Row = d.createElement("div");
+    sb9Row.innerHTML = `<dl class="record-list">${w.eval('committeeRow(bills.find((bill) => bill.bill_id === "SB9"))')}</dl>`;
+    ok("after a re-referral, the bill view points to the new committee's page (G01)",
+      committeeLink(sb9Row)?.href === "https://arkleg.state.ar.us/Committees/Detail?code=500&ddBienniumSession=2027%2F2027R", committeeLink(sb9Row)?.href);
     change($("#chamber-filter"), "All");
     listData = fixture;
     w.loadBills();

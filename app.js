@@ -899,6 +899,47 @@ function committeeKeyOf(committee) {
   return committee.name ? `${committee.chamber}:${committee.name}` : "";
 }
 
+/**
+ * The legislature's own page for each standing committee of the 2027 session (roadmap G01),
+ * with its members and meetings. Names are as arkleg.state.ar.us lists them.
+ * shortcut: codes copied from arkleg.state.ar.us/Committees/List on Dec 20, 2026; recheck if the 2027 committees are reorganized.
+ */
+const COMMITTEE_PAGES = [
+  ["House", "860", "AGING, CHILDREN AND YOUTH, & LEGISLATIVE AFFAIRS"], ["House", "870", "AGRICULTURE, FORESTRY & ECONOMIC DEVELOPMENT"],
+  ["House", "880", "CITY, COUNTY & LOCAL AFFAIRS"], ["House", "810", "EDUCATION"], ["House", "890", "INSURANCE & COMMERCE"],
+  ["House", "820", "JUDICIARY"], ["House", "830", "PUBLIC HEALTH, WELFARE AND LABOR"], ["House", "840", "PUBLIC TRANSPORTATION"],
+  ["House", "850", "REVENUE & TAXATION"], ["House", "900", "STATE AGENCIES & GOVT'L AFFAIRS"], ["House", "962", "HOUSE RULES"],
+  ["House", "963", "HOUSE MANAGEMENT"], ["House", "688", "ADVANCED COMMUNICATIONS AND INFORMATION TECHNOLOGY"],
+  ["Senate", "470", "AGRICULTURE, FORESTRY & ECONOMIC DEVELOPMENT"], ["Senate", "550", "CHILDREN AND YOUTH"],
+  ["Senate", "480", "CITY, COUNTY & LOCAL AFFAIRS"], ["Senate", "410", "EDUCATION"], ["Senate", "490", "INSURANCE & COMMERCE"],
+  ["Senate", "420", "JUDICIARY"], ["Senate", "430", "PUBLIC HEALTH, WELFARE AND LABOR"],
+  ["Senate", "531", "PUBLIC RETIREMENT AND SOCIAL SECURITY PROGRAMS"], ["Senate", "450", "REVENUE & TAX"],
+  ["Senate", "500", "STATE AGENCIES & GOVT'L AFFAIRS"], ["Senate", "440", "TRANSPORTATION, TECHNOLOGY & LEGISLATIVE AFFAIRS"],
+  ["Senate", "951", "SENATE EFFICIENCY"], ["Senate", "952", "SENATE RULES, RESOLUTIONS & MEMORIALS"],
+  ["Joint", "005", "JOINT BUDGET COMMITTEE"], ["Joint", "530", "PUBLIC RETIREMENT & SOCIAL SECURITY PROGRAMS"], ["Joint", "510", "ENERGY"],
+  ["Joint", "560", "JOINT COMMITTEE ON MILITARY AND VETERANS AFFAIRS"], ["Joint", "685", "ADVANCED COMMUNICATIONS AND INFORMATION TECHNOLOGY"],
+  ["Joint", "905", "LEGISLATIVE JOINT AUDITING"],
+];
+const COMMITTEE_FILLER = new Set(["the", "committee", "on", "and", "house", "senate", "joint"]);
+const COMMITTEE_SYNONYMS = { tax: "taxation", govtl: "governmental", govt: "governmental", gov: "governmental" };
+
+/** "REVENUE & TAX - SENATE" and "Revenue and Taxation" both fold to "revenue taxation". */
+function committeeKey(name) {
+  return String(name ?? "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z]+/g, " ").trim().split(" ")
+    .filter((word) => word && !COMMITTEE_FILLER.has(word)).map((word) => COMMITTEE_SYNONYMS[word] || word).join(" ");
+}
+
+const committeeCodes = new Map(COMMITTEE_PAGES.map(([chamber, code, name]) => [`${chamber}:${committeeKey(name)}`, code]));
+
+/** { url, exact }: the committee's own page, or its chamber's committee list when the name isn't one FiscalLens knows. */
+function committeePage(committee) {
+  const chamber = /\bjoint\b/i.test(committee.name) || !committee.chamber ? "Joint" : committee.chamber;
+  const code = committeeCodes.get(`${chamber}:${committeeKey(committee.name)}`);
+  if (code) return { url: `https://arkleg.state.ar.us/Committees/Detail?code=${code}&ddBienniumSession=2027%2F2027R`, exact: true };
+  const type = chamber === "Joint" ? "" : `type=${chamber}&`;
+  return { url: `https://arkleg.state.ar.us/Committees/List?${type}ddBienniumSession=2027%2F2027R`, exact: false };
+}
+
 /** "Judiciary (Senate)": the committee's name tidied, with its chamber once (never "(Senate) (Senate)"). */
 function committeeLabel(committee) {
   const name = committeeName(committee.name, committee.chamber);
@@ -2116,8 +2157,10 @@ function committeeRow(bill) {
   } else if (!committee.name) {
     text = `In a committee LegiScan doesn't name. The ${official} shows which one.`;
   } else {
+    const page = committeePage(committee);
     text = `${escapeHtml(committeeLabel(committee))}. <span class="record-explainer">LegiScan lists ${billRef(bill.displayId)} as waiting in this committee.
-      Meeting times and agendas are on the <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">legislature's calendar${NEW_TAB_MARK}</a>.</span>
+      Meeting times and agendas are on the <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">legislature's calendar${NEW_TAB_MARK}</a>.
+      Members and contacts: <a href="${escapeAttribute(page.url)}" target="_blank" rel="noopener noreferrer" data-committee-page>${page.exact ? "the committee's page" : `the ${committee.chamber || "legislature"}'s committee list`} on arkleg.state.ar.us${NEW_TAB_MARK}</a>.</span>
       <a class="record-more" href="./guide.html#committee-visit">Going to a committee meeting</a>`;
   }
   return `<div><dt>Committee</dt><dd>${text}</dd></div>`;
