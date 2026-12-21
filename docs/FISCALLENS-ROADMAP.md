@@ -360,7 +360,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Add a session-scoped watchlist with a saved-only view. Explain where it lives, how to clear it and what happens in private browsing.
   - **Complete when** Save two bills, reload and remove one. When storage is blocked, the list works for the tab with a visible warning and requires no signup.
 
-- [ ] **I02** · #55 · D4 · 12–24k · **Show changes since the last visit**
+- [x] **I02** · #55 · D4 · 12–24k · **Show changes since the last visit**
   - Compare saved action, version and hearing IDs locally. Distinguish legislative movement from a rewritten summary and allow an explicit mark-as-read.
   - **Complete when** A second visit identifies only changed items and the reason. A failed sync cannot mark everything as changed or read.
   - **Needs** I01, C03, A02

@@ -1265,7 +1265,7 @@ let cardCache = new WeakMap(); // bill -> { key, card }
 
 function cardFor(bill) {
   const alias = aliasMatches.get(bill.bill_id);
-  const key = `${savedBills.has(bill.bill_id) ? `saved:${changeSinceSaved(bill)}` : ""}|${alias ? `${alias.typed}|${alias.other}` : ""}`;
+  const key = `${savedBills.has(bill.bill_id) ? `saved:${changeSinceSaved(bill)}|${summaryRewritten(bill)}` : ""}|${alias ? `${alias.typed}|${alias.other}` : ""}`;
   const cached = cardCache.get(bill);
   if (cached?.key === key) return cached.card;
   const card = createBillCard(bill);
@@ -1604,13 +1604,14 @@ function createBillCard(bill) {
   const action = cardActionText(bill);
   const saved = savedBills.has(bill.bill_id);
   const change = saved ? changeSinceSaved(bill) : "";
+  const rewritten = saved && summaryRewritten(bill);
   const alias = aliasMatches.get(bill.bill_id);
   card.setAttribute("aria-label", [
     `${bill.displayId}, ${statusLabel(bill.status)}: ${bill.headline}.`,
     action ? `Latest action: ${action}` : "",
     twins ? `Same official title as ${twins}.` : "",
     bill.summaryPending && !bill.what_it_does ? "Summary pending." : "",
-    saved ? (change ? `Saved. New since you saved it: ${change}` : "Saved.") : "",
+    saved ? `Saved.${change ? ` New since you saved it: ${change}` : ""}${rewritten ? " Its summary was rewritten since then." : ""}` : "",
     alias ? `Found because it says “${alias.other}”, another name for “${alias.typed}”.` : "",
     "Open bill details.",
   ].filter(Boolean).join(" "));
@@ -1632,7 +1633,7 @@ function createBillCard(bill) {
       ${bill.calculator ? '<span class="calc-chip">Calculator</span>' : ""}
       ${bill.summaryPending && !bill.what_it_does ? '<span class="pending-chip">Summary pending</span>' : ""}
       ${saved ? '<span class="saved-chip">Saved</span>' : ""}
-      ${change ? '<span class="new-chip">New activity</span>' : ""}
+      ${change ? '<span class="new-chip">New activity</span>' : rewritten ? '<span class="new-chip">Summary rewritten</span>' : ""}
       <span class="card-cta" aria-hidden="true">Details <span class="card-arrow">→</span></span>
     </div>`;
   return card;
@@ -2015,7 +2016,7 @@ function sourceBar(bill) {
 
 /** A saved bill that moved since it was saved (or last marked as seen) says how. */
 function savedChangeNotice(bill) {
-  const change = changeSinceSaved(bill);
+  const change = [changeSinceSaved(bill), summaryRewritten(bill) ? "FiscalLens rewrote its plain-English summary, which isn't the bill moving." : ""].filter(Boolean).join(" ");
   if (!change) return "";
   return `<p class="record-notice saved-change"><strong>New since you saved ${billRef(bill.displayId)}:</strong> ${escapeHtml(change)}
       <button type="button" class="link-button" data-mark-seen>Mark as seen</button></p>`;
@@ -2330,6 +2331,17 @@ async function loadHistory(bill) {
   const law = modalContent.querySelector("[data-law-row]");
   if (law && result.status === "ok" && (result.data.change_hash ?? null) === (bill.change_hash ?? null)) {
     law.outerHTML = lawRow(bill, entriesOf(result.data, "history", (entry) => isDay(entry.date) && isText(entry.action)));
+  }
+  // A saved bill: the first details seen set its text version; a newer one is known only once they arrive (roadmap I02).
+  const saved = savedBills.get(bill.bill_id);
+  const textId = String(loadedLatestText(bill)?.doc_id ?? "");
+  if (saved && textId && !saved.textId) {
+    savedBills.set(bill.bill_id, { ...saved, textId });
+    persistSavedBills();
+  } else if (saved && textId && textId !== saved.textId) {
+    modalContent.querySelector(".saved-change")?.remove();
+    modalContent.querySelector(".modal-header")?.insertAdjacentHTML("afterend", savedChangeNotice(bill));
+    renderBills(); // the card behind gets its New activity chip
   }
 }
 
@@ -2752,14 +2764,17 @@ function flashButton(button, label) {
 }
 
 /* ------------------------------------------------------------------ *
- * Saved bills (roadmap I01)
+ * Saved bills (roadmaps I01, I02)
  *
  * A private list on this device: localStorage, never sent anywhere, no account.
- * Each entry keeps the bill's status and last action date from when it was
- * saved (or last marked as seen), so a later visit can say what moved. Only
- * the official status and dates count as movement, never a rewritten summary,
- * and an old saved copy of the data can't mark anything as new. If the browser
- * blocks storage, saving still works for the open tab, and the page says so.
+ * Each entry keeps the bill's status, latest action and its date, text version
+ * and a fingerprint of its summary from when it was saved (or last marked as
+ * seen), so a later visit can say what moved and why. Only the official status,
+ * actions and text versions count as movement; a rewritten summary is named
+ * apart from it. An old saved copy of the data, or a status the sync couldn't
+ * confirm, can't mark anything as new, and only "Mark as seen" marks it read.
+ * If the browser blocks storage, saving still works for the open tab, and the
+ * page says so.
  * ------------------------------------------------------------------ */
 const SAVED_KEY = "fiscallens-saved-v1";
 const SAVED_SESSION = "2027R"; // a list belongs to one session: 2029's HB1004 is a different bill
@@ -2781,10 +2796,14 @@ function loadSavedBills() {
     if (parsed?.session === SAVED_SESSION && parsed.bills && typeof parsed.bills === "object") {
       Object.entries(parsed.bills).forEach(([id, info]) => {
         if (!SAVED_ID.test(id) || !info || typeof info !== "object") return;
+        const textOf = (value) => (typeof value === "string" ? value : "");
         next.set(id, {
           savedAt: Number(info.savedAt) || 0,
-          status: typeof info.status === "string" ? info.status : "",
-          lastActionDate: typeof info.lastActionDate === "string" ? info.lastActionDate : "",
+          status: textOf(info.status),
+          lastActionDate: textOf(info.lastActionDate),
+          lastAction: textOf(info.lastAction),
+          summary: textOf(info.summary),
+          textId: textOf(info.textId),
         });
       });
     }
@@ -2804,29 +2823,71 @@ function persistSavedBills() {
   }
 }
 
-function savedSnapshotOf(bill) {
-  return { status: String(bill.status ?? ""), lastActionDate: String(bill.last_action_date ?? "") };
+/** A short fingerprint of a text, so a rewritten summary is noticed without keeping a copy of it. */
+function fingerprint(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return "";
+  let hash = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(36);
 }
 
-/** What moved since the bill was saved (or last marked as seen), or "" if nothing did. */
+/** The newest text version in this bill's loaded details (roadmap A02), when they match the list, or null. */
+function loadedLatestText(bill) {
+  const cached = detailCache.get(bill.bill_id);
+  const text = cached?.status === "ok" && (cached.data.change_hash ?? null) === (bill.change_hash ?? null) ? cached.data.latest_text : null;
+  return text && Number.isInteger(text.doc_id) ? text : null;
+}
+
+function savedSnapshotOf(bill) {
+  return {
+    status: String(bill.status ?? ""),
+    lastActionDate: String(bill.last_action_date ?? ""),
+    lastAction: String(bill.last_action ?? ""),
+    summary: fingerprint(bill.what_it_does),
+    textId: String(loadedLatestText(bill)?.doc_id ?? ""),
+  };
+}
+
+/**
+ * Official movement since the bill was saved (or last marked as seen), with its reasons, or "".
+ * shortcut: a card names a new text version only once that bill's details are loaded; the action that comes with it shows sooner.
+ */
 function changeSinceSaved(bill) {
   const saved = savedBills.get(bill.bill_id);
-  if (!saved) return "";
+  // An older copy of the list (the network failed) can't say what's new.
+  if (!saved || dataSource?.kind === "fallback") return "";
   const now = savedSnapshotOf(bill);
-  if (saved.status && now.status && saved.status !== now.status) {
-    return `Status changed from ${statusLabel(saved.status)} to ${statusLabel(now.status)}.`;
+  const reasons = [];
+  // A status the sync couldn't confirm isn't movement, so a bad sync can't flag every bill.
+  if (saved.status && now.status && saved.status !== now.status && !isUnconfirmed(saved.status) && !isUnconfirmed(now.status)) {
+    reasons.push(`Status changed from ${statusLabel(saved.status)} to ${statusLabel(now.status)}.`);
   }
-  // YYYY-MM-DD dates compare correctly as text.
-  if (saved.lastActionDate && now.lastActionDate > saved.lastActionDate) {
-    return `New action on ${formatDate(now.lastActionDate)}.`;
+  // YYYY-MM-DD dates compare correctly as text. A second action on the same day changes the wording.
+  if (saved.lastActionDate && (now.lastActionDate > saved.lastActionDate
+    || (now.lastActionDate === saved.lastActionDate && saved.lastAction && now.lastAction && saved.lastAction !== now.lastAction))) {
+    reasons.push(`New action on ${formatDate(now.lastActionDate)}.`);
   }
-  return "";
+  const text = loadedLatestText(bill);
+  if (saved.textId && text && String(text.doc_id) !== saved.textId) {
+    reasons.push(`New version of its text: ${text.type}${isDay(text.date) ? `, ${formatDate(text.date)}` : ""}.`);
+  }
+  return reasons.join(" ");
+}
+
+/** A rewritten plain-English summary since then: named apart from movement, since the bill itself may not have moved. */
+function summaryRewritten(bill) {
+  const saved = savedBills.get(bill.bill_id);
+  if (!saved?.summary || dataSource?.kind === "fallback") return false;
+  const now = fingerprint(bill.what_it_does);
+  return Boolean(now) && now !== saved.summary;
 }
 
 function markSeen(bill) {
   const saved = savedBills.get(bill.bill_id);
   if (!saved) return;
-  savedBills.set(bill.bill_id, { ...saved, ...savedSnapshotOf(bill) });
+  const now = savedSnapshotOf(bill);
+  savedBills.set(bill.bill_id, { ...saved, ...now, textId: now.textId || saved.textId });
   persistSavedBills();
 }
 

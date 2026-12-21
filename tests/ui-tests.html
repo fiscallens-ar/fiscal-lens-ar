@@ -1605,9 +1605,9 @@ async function run() {
     view.querySelector("[data-save-bill]").click();
     await closeBill();
     const stored = JSON.parse(w.localStorage.getItem(SAVED_KEY) || "{}");
-    ok("two saved bills are kept on this device with only the session and each bill's status and last action date",
+    ok("two saved bills are kept on this device with only the session and each bill's status, latest action, text version and summary fingerprint",
       stored.session === "2027R" && Object.keys(stored.bills || {}).sort().join() === "HB1008,SB9"
-      && Object.values(stored.bills).every((entry) => Object.keys(entry).sort().join() === "lastActionDate,savedAt,status"), JSON.stringify(stored));
+      && Object.values(stored.bills).every((entry) => Object.keys(entry).sort().join() === "lastAction,lastActionDate,savedAt,status,summary,textId"), JSON.stringify(stored));
     ok("the switch appears with a count, and only the saved cards say Saved",
       !$("#view-switch").hidden && $("#saved-count").textContent === "2"
       && [...d.querySelectorAll(".bill-card .saved-chip")].map((chip) => chip.closest(".bill-card").dataset.billId).sort().join() === "HB1008,SB9");
@@ -1681,6 +1681,83 @@ async function run() {
     w.fetch = nativeFetch;
     w.loadBills();
     await until(() => allListed() && !d.querySelector('.status-badge[data-tone="moving"]'));
+  }
+  localStorage.removeItem(SAVED_KEY);
+
+  /* --- What changed since the last visit, and why (I02) ------------------------------ */
+  {
+    w = await loadSite("../index.html");
+    d = w.document;
+    await until(() => allListed());
+    for (const id of ["HB1008", "SB9", "HB1011"]) {
+      const view = await openCard(id);
+      view.querySelector("[data-save-bill]").click();
+      await closeBill();
+    }
+    const nativeFetch = w.fetch;
+    const chips = () => Object.fromEntries([...d.querySelectorAll(".bill-card .new-chip")].map((chip) => [chip.closest(".bill-card").dataset.billId, chip.textContent]));
+    let round = 0;
+    // Publish a changed list; HB1014's title marks when it has been drawn. With fail, the network is down instead.
+    const publish = async (change, { fail = false, details = {} } = {}) => {
+      round += 1;
+      const marker = `Marker ${round}`;
+      mockFetch(w, {
+        ...details,
+        "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
+        "bills.json": () => (fail ? w.Promise.reject(new w.TypeError("offline"))
+          : w.Promise.resolve(jsonResponse(w, data.map((bill) => ({ ...bill, ...(bill.bill_id === "HB1014" ? { title: marker } : {}), ...change(bill) }))))),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      });
+      w.loadBills();
+      if (fail) await until(() => w.eval("dataSource?.kind") === "fallback");
+      else await until(() => cardOf("HB1014")?.querySelector(".legal-title")?.textContent === marker);
+    };
+
+    await publish(() => ({ status: "Unconfirmed" }));
+    ok("a sync that can't confirm any status flags no saved bill", Object.keys(chips()).length === 0, JSON.stringify(chips()));
+
+    await publish((bill) => ({
+      HB1008: { last_action: `${byId.HB1008.last_action} (a second action that day)` },
+      SB9: { what_it_does: "A rewritten summary of SB 9." },
+    }[bill.bill_id] || {}));
+    ok("a second visit flags only the saved bills that changed: a same-day action as activity, a rewritten summary apart from it",
+      JSON.stringify(chips()) === JSON.stringify({ HB1008: "New activity", SB9: "Summary rewritten" })
+      && new RegExp(`New since you saved it: New action on ${w.formatDate(byId.HB1008.last_action_date)}\\.`).test(cardOf("HB1008").getAttribute("aria-label"))
+      && /Saved\. Its summary was rewritten since then\./.test(cardOf("SB9").getAttribute("aria-label")), JSON.stringify(chips()));
+    let view = await openCard("SB9");
+    ok("the bill view says the summary was rewritten, that this isn't the bill moving, and offers Mark as seen",
+      spaces(view.querySelector(".saved-change")?.textContent) === "New since you saved SB 9: FiscalLens rewrote its plain-English summary, which isn't the bill moving. Mark as seen",
+      spaces(view.querySelector(".saved-change")?.textContent));
+    await closeBill();
+
+    await publish(() => ({}), { fail: true });
+    ok("when the list can't load and a copy kept on this device fills in, nothing is flagged, and nothing is marked seen",
+      Object.keys(chips()).length === 0 && JSON.parse(w.localStorage.getItem(SAVED_KEY)).bills.SB9.summary !== w.fingerprint("A rewritten summary of SB 9."),
+      JSON.stringify(chips()));
+
+    const hb1011 = (docId, type, date) => () => w.Promise.resolve(jsonResponse(w, {
+      version: 2, bill_id: "HB1011", change_hash: byId.HB1011.change_hash, fetched: "2026-12-17T18:00:00Z",
+      history: [{ date: "2026-11-20", action: "Filed", chamber: "House" }],
+      texts: [{ date, type, doc_id: docId }], latest_text: { date, type, doc_id: docId },
+    }));
+    await publish(() => ({}), { details: { "details/HB1011": hb1011(111, "Introduced", "2026-11-20") } });
+    view = await openCard("HB1011");
+    await until(() => JSON.parse(w.localStorage.getItem(SAVED_KEY)).bills.HB1011.textId === "111");
+    ok("the first text version seen is kept, with nothing flagged", !view.querySelector(".saved-change") && !chips().HB1011);
+    await closeBill();
+    await publish(() => ({}), { details: { "details/HB1011": hb1011(222, "Amended", "2026-12-01") } });
+    view = await openCard("HB1011");
+    await until(() => !!view.querySelector(".saved-change"));
+    ok("a new text version is named once the history loads, in the bill view and on its card",
+      spaces(view.querySelector(".saved-change").textContent) === "New since you saved HB 1011: New version of its text: Amended, Dec 1, 2026. Mark as seen"
+      && chips().HB1011 === "New activity", spaces(view.querySelector(".saved-change").textContent));
+    view.querySelector("[data-mark-seen]").click();
+    ok("'Mark as seen' keeps the new version as the one seen", !view.querySelector(".saved-change") && !chips().HB1011
+      && JSON.parse(w.localStorage.getItem(SAVED_KEY)).bills.HB1011.textId === "222");
+    await closeBill();
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => allListed() && cardOf("HB1014")?.querySelector(".legal-title")?.textContent === byId.HB1014.title);
   }
   localStorage.removeItem(SAVED_KEY);
 
