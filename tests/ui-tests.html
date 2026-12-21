@@ -372,6 +372,11 @@ async function run() {
     !!sourceLink && sourceLink.href.startsWith("https://arkleg.state.ar.us/") && sourceLink.href.includes("HB1008.pdf"));
   ok("calculator says it is not an official projection",
     /not an official fiscal projection/.test(content.querySelector(".calculator .disclaimer")?.textContent || ""));
+  const review = w.eval("VERIFIED_CALCULATORS.HB1008.review");
+  ok("its review label (E01) says what a person checked, from the dated record, and credits the arithmetic to AI and tests, not a person",
+    spaces(content.querySelector(".calc-review")?.textContent) === "Checked on Dec 21, 2026: the person who runs FiscalLens confirmed Section 2's $15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces against the bill as filed on November 20, 2026. The arithmetic was checked by an AI assistant and is re-checked by automated tests, not by a person."
+    && review?.date === "2026-12-21" && review?.version === w.eval("VERIFIED_CALCULATORS.HB1008.textVersion"),
+    content.querySelector(".calc-review")?.textContent);
 
   const wage = content.querySelector("#current-wage");
   const hours = content.querySelector("#hours-worked");
@@ -2592,6 +2597,27 @@ async function run() {
     post.click();
     ok("feedback_sent is recorded with the part of the page and how it was sent, not the text",
       JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "github" }));
+    // K03: the same report by email, for readers without a GitHub account.
+    const email = view.querySelector(".report-email");
+    const mail = new URL(email.href);
+    ok("the report can be emailed instead: the same title and text, addressed to the maintainer",
+      mail.protocol === "mailto:" && mail.pathname === "ricefarmer1113@gmail.com"
+      && `${mail.searchParams.get("subject")}\n\n${mail.searchParams.get("body")}` === reportText, email.href);
+    email.click();
+    ok("...and that is recorded as feedback_sent (method 'email')",
+      JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "email" }));
+    const lines = reportText.split("\n").slice(2, 8).map((line) => line.split(":")[0]);
+    const pageLink = reportText.match(/^FiscalLens page: (.+)$/m)?.[1] || "";
+    ok("a report holds only the bill, the part of the page, its two public links, the check time and the text version: no search or saved bills",
+      lines.join("|") === "Bill|Part of the page|FiscalLens page|Official page|Data checked|Bill text version"
+      && new URL(pageLink).search === "?bill=HB1008", `${lines.join("|")} ${pageLink}`);
+    w.eval(`detailCache.set("HB1004", { status: "ok", data: { change_hash: bills.find((bill) => bill.bill_id === "HB1004").change_hash,
+      latest_text: { doc_id: 3051234, date: "2026-12-08", type: "Introduced" } } })`);
+    const versioned = w.eval(`buildReport(bills.find((bill) => bill.bill_id === "HB1004"), "summary", "").body`);
+    w.eval(`detailCache.delete("HB1004")`);
+    ok("once the bill's history has loaded, a report names the text version it was read against",
+      versioned.includes("Bill text version: Introduced of 2026-12-08, LegiScan document 3051234")
+      && reportText.includes("Bill text version: not in FiscalLens's record yet"), versioned);
     view.querySelector(".report-copy").click();
     await until(() => eventsOf(w, "feedback_sent").at(-1)?.data.method === "copy");
     ok("copying the report copies exactly the preview and records feedback_sent (method 'copy')",

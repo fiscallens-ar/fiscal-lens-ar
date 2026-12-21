@@ -127,6 +127,8 @@ const mobileQuery = window.matchMedia("(max-width: 768px), (max-height: 500px)")
 const OFFICIAL_BILL_SEARCH_URL = "https://arkleg.state.ar.us/Bills/Search";
 const STATE_TRACKING_URL = "https://arkleg.state.ar.us/Bills/TrackingLogin";
 const REPORT_ISSUE_URL = "https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new";
+/** The non-GitHub way to send a report (roadmap K03), confirmed by the maintainer on 2026-12-21. */
+const REPORT_EMAIL = "ricefarmer1113@gmail.com";
 /** Ends the text of a link that opens a new tab: the arrow stays on the line of the
  *  word before it, and screen readers hear "opens in a new tab" instead of the glyph. */
 /** A bill number inside a sentence, kept on one line ("HB 1008", never "HB" / "1008"). */
@@ -2761,6 +2763,10 @@ modalContent.addEventListener("click", (event) => {
     trackEvent("feedback_sent", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "github" });
     return;
   }
+  if (event.target.closest(".report-email")) {
+    trackEvent("feedback_sent", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "email" });
+    return;
+  }
   const copyContact = event.target.closest(".contact-copy");
   if (copyContact) {
     copyText(modalContent.querySelector(".contact-text")?.textContent || "").then((copied) => {
@@ -3300,16 +3306,17 @@ function reportMarkup(bill) {
         </fieldset>
         <label class="report-label" for="report-details">What should it say instead? <span>(optional)</span></label>
         <textarea id="report-details" name="details" rows="3" maxlength="600"></textarea>
-        <p class="report-warning">Reports are posted publicly on GitHub, where anyone can read them. Don't include your name, address, wage or other personal details.</p>
+        <p class="report-warning">A report posted on GitHub is public: anyone can read it. An emailed report goes only to the person who runs FiscalLens. Either way, don't include your name, address, wage or other personal details.</p>
         <button type="submit" class="report-preview-button">Preview report</button>
         <div class="report-preview" hidden>
-          <p class="report-preview-label" tabindex="-1">This is exactly what will be posted:</p>
+          <p class="report-preview-label" tabindex="-1">This is exactly what will be sent:</p>
           <pre class="report-text"></pre>
           <div class="report-actions">
             <a class="report-post" href="${REPORT_ISSUE_URL}" target="_blank" rel="noopener noreferrer">Post on GitHub<span class="sr-only">, opens in a new tab</span><span aria-hidden="true">↗</span></a>
+            <a class="report-email" href="mailto:${REPORT_EMAIL}">Email it instead</a>
             <button type="button" class="report-copy">Copy report</button>
           </div>
-          <p class="report-note">Posting needs a free GitHub account. FiscalLens doesn't have another way to receive reports yet.</p>
+          <p class="report-note">Posting on GitHub needs a free account. Email doesn't: it opens your email app with this report filled in, addressed to ${REPORT_EMAIL}.</p>
         </div>
       </form>
     </details>`;
@@ -3319,8 +3326,9 @@ function reportKindChosen() {
   return modalContent.querySelector(".report-form input[name='report-kind']:checked")?.value || "other";
 }
 
-/** Builds the report text and the prefilled GitHub issue address. Pure: tests call it directly. */
+/** Builds the report text, the prefilled GitHub issue address and the same report as an email. */
 function buildReport(bill, kindId, details) {
+  const text = loadedLatestText(bill);
   const kind = REPORT_KINDS.find((item) => item.id === kindId) || REPORT_KINDS[REPORT_KINDS.length - 1];
   const title = `${formatBillId(bill.bill_id)}: problem with ${kind.label.toLowerCase().replace(/^the /, "the ")}`;
   const body = [
@@ -3329,13 +3337,14 @@ function buildReport(bill, kindId, details) {
     `FiscalLens page: ${shareUrlFor(bill)}`,
     `Official page: ${safeOfficialUrl(bill)}`,
     `Data checked: ${dataMeta?.last_checked || "not recorded"}`,
-    "Bill text version: not recorded by FiscalLens yet",
+    `Bill text version: ${text ? `${text.type || "Text"} of ${text.date || "an unknown date"}, LegiScan document ${text.doc_id}` : "not in FiscalLens's record yet"}`,
     "",
     "What should it say instead?",
     String(details || "").trim().slice(0, 600) || "(not given)",
   ].join("\n");
   const url = `${REPORT_ISSUE_URL}?${new URLSearchParams({ title, body })}`;
-  return { title, body, url };
+  const email = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  return { title, body, url, email };
 }
 
 modalContent.addEventListener("submit", (event) => {
@@ -3348,6 +3357,7 @@ modalContent.addEventListener("submit", (event) => {
   const preview = form.querySelector(".report-preview");
   preview.querySelector(".report-text").textContent = `${report.title}\n\n${report.body}`;
   preview.querySelector(".report-post").href = report.url;
+  preview.querySelector(".report-email").href = report.email;
   preview.hidden = false;
   preview.querySelector(".report-preview-label").focus({ preventScroll: false });
 });
@@ -3560,9 +3570,18 @@ const VERIFIED_CALCULATORS = {
     gains: "Workers paid less than $15.00 an hour in jobs covered by Arkansas's minimum wage law.",
     pays: "Their employers, through the higher wages plus 7.65% payroll tax on each raise.",
     sourceUrl: "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1008.pdf",
-    // Review record. Not shown to visitors. Never claim a human checked something
-    // unless one did. Update this line when a person confirms the figures.
-    review: "2026-12-15: figures and dates checked against the official PDF by an AI assistant; awaiting human confirmation.",
+    // Review record (roadmap E01), shown under the calculator. Credit a person only with
+    // what a person checked; AI work stays labeled as AI. Re-check after any amendment.
+    review: {
+      date: "2026-12-21",
+      section: "Section 2",
+      version: "the bill as filed on November 20, 2026",
+      byPerson: "$15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces",
+      // Independent arithmetic, worked by an AI assistant (not a person) and matched by the calculator:
+      // ($15.00 - $12.50) x 30 hours = $75.00 a week; x 52 = $3,900 a year; / 12 = $325.00 a month;
+      // 7.65% of $3,900 = $298.35 employer payroll tax. tests/ui-tests.html checks the same case.
+      earlier: "2026-12-15: figures and dates checked against the official PDF by an AI assistant.",
+    },
   },
 };
 
@@ -3724,6 +3743,7 @@ function renderMinWageCalculator(bill, mountElement) {
         <button type="button" class="calc-reset">Reset to ${money(Number(defaults.wage))} an hour, ${escapeHtml(defaults.hours)} hours</button>
       </div>
       <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours, starting ${escapeHtml(calc.effectiveDate)}, if ${billRef(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment.</p>
+      <p class="disclaimer calc-review">Checked on ${formatDate(calc.review.date)}: the person who runs FiscalLens confirmed ${escapeHtml(calc.review.section)}'s ${escapeHtml(calc.review.byPerson)} against ${escapeHtml(calc.review.version)}. The arithmetic was checked by an AI assistant and is re-checked by automated tests, not by a person.</p>
     </section>`;
 
   const wageText = mountElement.querySelector("#current-wage");

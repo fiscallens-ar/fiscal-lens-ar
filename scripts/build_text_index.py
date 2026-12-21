@@ -141,6 +141,7 @@ def build(bills, meta):
     </p>
     <p class="footer-about">
       FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
+      It's built and run for free by one person, with no ads, no political affiliation and no stake in any bill.
       <a href="../guide.html">How Arkansas bills work</a> ·
       <a href="../about.html">About and privacy</a> ·
       <a href="https://github.com/fiscallens-ar/fiscal-lens-ar">Source code on GitHub</a>

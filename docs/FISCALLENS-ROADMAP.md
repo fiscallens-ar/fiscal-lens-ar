@@ -199,7 +199,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 
 ## E. Household estimates
 
-- [ ] **E01** · #03 · D2 · 6–12k · **Record a human review of the wage calculator**
+- [x] **E01** · #03 · D2 · 6–12k · **Record a human review of the wage calculator**
   - Check the HB1008 registry entry against the filed document and applicable baseline. Show review status honestly and suspend the estimate if the review cannot be completed.
   - **Complete when** A dated review records section, version, inputs and independent arithmetic. The published label agrees with the record and never credits AI work to a person.
 
@@ -441,7 +441,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Publish a plain walkthrough from official filing through LegiScan and AI to the site. Explain refresh lag, input limitations, human checks and possible omissions.
   - **Complete when** One worked example ties each displayed section to its source and review status. The explanation agrees with the current importer and labels.
 
-- [ ] **K03** · #12 · D2 · 3–6k · **Let readers report an error from a bill**
+- [x] **K03** · #12 · D2 · 3–6k · **Let readers report an error from a bill**
   - Provide a correction path carrying bill ID, version and section. Explain public issue visibility, discourage private details and offer a confirmed non-GitHub alternative.
   - **Complete when** Preview a report without submitting. It contains the correct public link and no wage, address, search history or watchlist values.
 

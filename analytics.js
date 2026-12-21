@@ -10,7 +10,7 @@
  *                                                      bill_id, calculator, field
  *   link_copied     "Copy link" succeeded              bill_id, category
  *   source_clicked  an official arkleg link was opened bill_id, kind
- *   feedback_sent   a problem report was posted/copied bill_id, kind, method
+ *   feedback_sent   a problem report was posted/emailed/copied bill_id, kind, method
  *
  * Where events go: to a cookie-free analytics script that supports custom
  * events, if the page loads one (Umami's `umami.track` or Plausible's

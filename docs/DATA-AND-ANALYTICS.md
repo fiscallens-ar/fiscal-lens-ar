@@ -217,7 +217,7 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save b
 | `calc_used` | The calculator changed. Recorded once after a 1.2 s pause, or when the view closes. | `bill_id`, `calculator`, `field` (which input, not its value) |
 | `link_copied` | "Copy link" worked | `bill_id`, `category` |
 | `source_clicked` | An official link was opened | `bill_id`, `kind` (`bill_page` or `bill_text`) |
-| `feedback_sent` | A problem report was posted or copied | `bill_id`, `kind`, `method` (`github` or `copy`) |
+| `feedback_sent` | A problem report was posted, emailed or copied | `bill_id`, `kind`, `method` (`github`, `email` or `copy`) |
 
 **Never sent:** search text, wages, hours, report text, or anything else a person typed.
 
