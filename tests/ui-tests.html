@@ -1604,12 +1604,12 @@ async function run() {
       && $("#chamber-filter").value === "house" && $("#type-filter").value === "bills" && $("#sort-filter").value === "bill");
     ok("...and the search text leaves the address once the page has read it", w.location.search === settings, w.location.search);
 
-    w = await loadSite("../index.html?topic=astrology&status=bogus&chamber=moon&type=poems&tools=hammer&sort=sideways&exact=maybe");
+    w = await loadSite("../index.html?topic=astrology&status=bogus&chamber=moon&type=poems&tools=hammer&summary=vibes&sort=sideways&exact=maybe");
     d = w.document;
     await until(() => allListed());
     ok("unknown or misspelled options are ignored: every bill shows in the usual order, and the address is tidied",
       allListed() && w.eval("activeCategory") === "All"
-      && ["#status-filter", "#chamber-filter", "#type-filter", "#calculator-filter"].every((selector) => $(selector).value === "All")
+      && ["#status-filter", "#chamber-filter", "#type-filter", "#calculator-filter", "#summary-filter"].every((selector) => $(selector).value === "All")
       && $("#sort-filter").value === "newest" && w.location.search === "", w.location.search);
   }
 
@@ -2292,6 +2292,33 @@ async function run() {
       && !say({ summary_generated: "2027-01-05", summary_model: "<script>" }).includes("<script>"));
   }
 
+  /* ===== The review backlog: each kind of summary opens exactly its bills (K06) ===== */
+  {
+    const nativeFetch = w.fetch;
+    const kinds = { HB1004: { summary_basis: "bill_text" }, HB1005: { summary_status: "pending" }, HB1006: { summary_status: "pending", what_it_does: "" } };
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => ({ ...bill, ...(kinds[bill.bill_id] || {}) })))),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
+    });
+    w.loadBills();
+    await until(() => w.eval("bills.some((bill) => bill.summary_basis === 'bill_text')") && allListed());
+    const shown = (value) => { change($("#summary-filter"), value); return JSON.parse(w.eval("JSON.stringify(visibleBills.map((bill) => bill.bill_id))")).sort(); };
+    const fromText = shown("text");
+    const pending = shown("pending");
+    const fromTitle = shown("title");
+    ok("the summary filter shows exactly the bills of each kind, and the three kinds add up to the list",
+      fromText.join() === "HB1004" && pending.join() === "HB1005,HB1006"
+      && fromTitle.length === data.length - 3 && !fromTitle.some((id) => id in kinds), `${fromText} | ${pending} | ${fromTitle.length}`);
+    const kept = new URL(w.location).searchParams.get("summary") === "title" && $("#filter-count").textContent === "1";
+    w.resetFilters();
+    ok("...is kept in the address, counted as a filter and cleared by Reset",
+      kept && $("#summary-filter").value === "All" && allListed() && !/summary=/.test(w.location.search), w.location.search);
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => allListed() && !w.eval("bills.some((bill) => bill.summary_basis)"));
+  }
+
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
   {
     const nativeFetch = w.fetch;
@@ -2410,6 +2437,30 @@ async function run() {
       contents.length >= 7 && contents.every((link) => link.tabIndex === 0 && !!d.querySelector(link.getAttribute("href")) && boxOf(link).height >= 24),
       contents.map((link) => `${link.getAttribute("href")}:${Math.round(boxOf(link).height)}`).join(" "));
     ok("a link to a term lands on it", d.querySelector(":target")?.id === "veto", d.querySelector(":target")?.id);
+  }
+
+  /* --- The about page counts the summaries from the list itself (K06) ----------------- */
+  {
+    const kindOf = (bill) => (bill.summary_status === "pending" || !bill.what_it_does ? "pending" : bill.summary_basis === "bill_text" ? "text" : "title");
+    const count = (kind) => data.filter((bill) => kindOf(bill) === kind).length;
+    w = await loadSite("../about.html");
+    d = w.document;
+    const line = d.getElementById("summary-counts");
+    await until(() => !line.hidden);
+    const said = spaces(line.textContent);
+    ok("the about page counts each kind of summary from the list, as of its last change, and says no person has reviewed one",
+      new RegExp(`^Of the ${data.length} measures in the list as of [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \\d{1,2}:\\d{2} [AP]M C[SD]T, `
+        + `${count("text")} ha(s|ve) a summary written from the full bill text, ${count("title")} ha(s|ve) one written from the title and short description only, `
+        + `and ${count("pending")} (is|are) waiting for a new or updated summary\\. None has been reviewed by a person yet\\.$`).test(said)
+      && count("text") + count("title") + count("pending") === data.length, said);
+    const links = [...line.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    ok("...and each count above zero links to the list showing exactly those bills",
+      links.join() === ["text", "title", "pending"].filter((kind) => count(kind) > 0).map((kind) => `./?summary=${kind}`).join(), links.join());
+    w = await loadSite(`../index.html?summary=${kindOf(data[0])}`);
+    d = w.document;
+    await until(() => cardsShown(d).length > 0);
+    ok("following one opens the list with that filter chosen",
+      $("#summary-filter").value === kindOf(data[0]) && w.eval("visibleBills.length") === count(kindOf(data[0])), `${$("#summary-filter").value} ${w.eval("visibleBills.length")}`);
   }
 
   /* ===== A fresh visit: where panels grow from, and the five events ===== */

@@ -94,8 +94,12 @@
     </ol>
     <p>
       A summary is kept until the bill's title or short description changes, so a bill amended in committee can still show
-      a summary written before the amendment. Its record and history update at the next check.
+      a summary written before the amendment. Its record and history update at the next check. When FiscalLens changes what
+      it asks the AI or which model it uses, summaries that record how they were written are rewritten a batch at a time;
+      older ones, which don't record it, wait until their bill changes.
     </p>
+    <!-- Where the summaries stand, counted from the list itself (script below, roadmap K06). -->
+    <p id="summary-counts" hidden></p>
 
     <h3 id="worked-example">A worked example: HB 1014</h3>
     <p>Open <a href="./?bill=HB1014">HB 1014</a> beside this page. From the top, each part comes from here:</p>
@@ -294,6 +298,32 @@
       });
 
       describe();
+    })();
+
+    /* Where the summaries stand (roadmap K06), counted from the same list the main page shows. */
+    (function () {
+      const line = document.getElementById("summary-counts");
+      const json = (url) => fetch(url, { cache: "no-store" }).then((response) => (response.ok ? response.json() : null));
+      Promise.all([json("./data/bills.json"), json("./data/meta.json").catch(() => null)]).then(([bills, meta]) => {
+        if (!Array.isArray(bills) || bills.length === 0) return;
+        // The rule of summaryKind() in app.js, so each count opens exactly its bills: every measure is one of the three.
+        const counts = { text: 0, title: 0, pending: 0 };
+        bills.forEach((bill) => {
+          counts[bill.summary_status === "pending" || !bill.what_it_does ? "pending" : bill.summary_basis === "bill_text" ? "text" : "title"] += 1;
+        });
+        const n = (count) => count.toLocaleString("en-US");
+        const plural = (count, one, many) => (count === 1 ? one : many);
+        const part = (kind, text) => (counts[kind] ? `<a href="./?summary=${kind}">${n(counts[kind])} ${text}</a>` : `${n(counts[kind])} ${text}`);
+        const changed = meta && Date.parse(meta.last_changed);
+        const asOf = changed ? ` as of ${new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric",
+          year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(changed))}` : "";
+        line.innerHTML = `Of the ${n(bills.length)} ${plural(bills.length, "measure", "measures")} in the list${asOf}, `
+          + `${part("text", `${plural(counts.text, "has", "have")} a summary written from the full bill text`)}, `
+          + `${part("title", `${plural(counts.title, "has one", "have one")} written from the title and short description only`)}, and `
+          + `${part("pending", `${plural(counts.pending, "is", "are")} waiting for a new or updated summary`)}. `
+          + "None has been reviewed by a person yet.";
+        line.hidden = false;
+      }).catch(() => {});
     })();
   </script>
 </body>

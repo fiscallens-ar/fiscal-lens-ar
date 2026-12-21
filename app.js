@@ -73,6 +73,7 @@ const searchNote = document.querySelector("#search-note");
 const statusFilter = document.querySelector("#status-filter");
 const sortFilter = document.querySelector("#sort-filter");
 const calculatorFilter = document.querySelector("#calculator-filter");
+const summaryFilter = document.querySelector("#summary-filter");
 const chamberFilter = document.querySelector("#chamber-filter");
 const typeFilter = document.querySelector("#type-filter");
 const committeeFilter = document.querySelector("#committee-filter");
@@ -1146,7 +1147,7 @@ if (motion) {
 function countActiveFilters() {
   return [activeCategory !== "All", statusFilter.value !== "All", chamberFilter.value !== "All",
     typeFilter.value !== "All", calculatorFilter.value !== "All", committeeFilter.value !== "All",
-    sponsorFilter !== null].filter(Boolean).length;
+    summaryFilter.value !== "All", sponsorFilter !== null].filter(Boolean).length;
 }
 
 /** Updates the mobile "Filters" badge, the Reset button and the Done label. */
@@ -1162,7 +1163,7 @@ function updateFilterSummary() {
 
 function resetFilters() {
   activeCategory = "All";
-  [statusFilter, chamberFilter, typeFilter, calculatorFilter, committeeFilter].forEach((select) => { select.value = "All"; });
+  [statusFilter, chamberFilter, typeFilter, calculatorFilter, committeeFilter, summaryFilter].forEach((select) => { select.value = "All"; });
   sponsorFilter = null;
   leadOnly = false;
   syncCategoryPills();
@@ -1270,6 +1271,7 @@ function passesFilters(bill) {
     && (type === "All" || (type === "bills" ? bill.isBill : !bill.isBill))
     && (calculatorFilter.value === "All" || Boolean(bill.calculator))
     && (committeeFilter.value === "All" || bill.committeeKey === committeeFilter.value)
+    && (summaryFilter.value === "All" || summaryKind(bill) === summaryFilter.value)
     && (sponsorFilter === null || (leadOnly ? bill.leadIds : bill.sponsorIds).has(sponsorFilter))
     && (!savedOnly || savedBills.has(bill.bill_id));
 }
@@ -1504,6 +1506,7 @@ function renderEmptyState(search, queryMatches) {
   if (typeFilter.value !== "All") buttons.push(["type", "Show every type"]);
   if (calculatorFilter.value !== "All") buttons.push(["calculator", "Include bills without a calculator"]);
   if (committeeFilter.value !== "All") buttons.push(["committee", "Show every committee"]);
+  if (summaryFilter.value !== "All") buttons.push(["summary", "Show every summary"]);
   if (sponsorFilter !== null) buttons.push(["sponsor", leadOnly ? "Include bills they cosponsor" : "Show every sponsor's bills"]);
   const exactButton = search.aliasesOff
     ? `<button type="button" class="empty-action" data-exact="off">Also find other names for “${escapeHtml(search.variants[0].typed)}”</button>`
@@ -1551,6 +1554,7 @@ emptyState.addEventListener("click", (event) => {
     if (loosen === "type" || loosen === "all") typeFilter.value = "All";
     if (loosen === "calculator" || loosen === "all") calculatorFilter.value = "All";
     if (loosen === "committee" || loosen === "all") committeeFilter.value = "All";
+    if (loosen === "summary" || loosen === "all") summaryFilter.value = "All";
     if (loosen === "sponsor" && leadOnly) leadOnly = false;
     else if (loosen === "sponsor" || loosen === "all") {
       sponsorFilter = null;
@@ -2568,6 +2572,16 @@ function detailSection(title, text, note = "", modifier = "", headingId = "") {
  * decoded PDFs as plain text anyway. So "title only" is the default until the
  * pipeline records a `summary_basis` for each bill.
  */
+/**
+ * Where a bill's summary stands (roadmap K06): pending (none yet, or an update is due),
+ * else written from the full text or from the title and description. Every bill is
+ * exactly one, so the counts on the about page add up to the list.
+ */
+function summaryKind(bill) {
+  if (bill.summaryPending || !bill.what_it_does) return "pending";
+  return bill.summary_basis === "bill_text" ? "text" : "title";
+}
+
 function summaryProvenance(bill) {
   // When and with which model (roadmap A05); summaries from before that was recorded say so.
   const made = isDay(bill.summary_generated) && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(String(bill.summary_model ?? ""))
@@ -3024,7 +3038,7 @@ function showSponsorBills({ id = null, name = "" }) {
   closeModal({ restoreFocus: false });
   afterHistoryBack(() => {
     activeCategory = "All";
-    [statusFilter, chamberFilter, typeFilter, calculatorFilter, committeeFilter].forEach((select) => { select.value = "All"; });
+    [statusFilter, chamberFilter, typeFilter, calculatorFilter, committeeFilter, summaryFilter].forEach((select) => { select.value = "All"; });
     savedOnly = false;
     updateViewSwitch();
     syncCategoryPills({ animate: false });
@@ -3100,7 +3114,7 @@ const TOPIC_SLUGS = {
   "Tech & Energy": "tech-energy",
   "Business & Law": "business-law",
 };
-const LIST_PARAM_KEYS = ["topic", "status", "chamber", "type", "committee", "sponsor", "lead", "tools", "sort", "exact", "q"];
+const LIST_PARAM_KEYS = ["topic", "status", "chamber", "type", "committee", "sponsor", "lead", "tools", "summary", "sort", "exact", "q"];
 const MAX_QUERY_LENGTH = 200;
 
 /** The list's settings as [key, value] pairs, in a fixed order, leaving out defaults. */
@@ -3114,6 +3128,7 @@ function listParamEntries({ includeSearch = false } = {}) {
   if (sponsorFilter !== null) entries.push(["sponsor", String(sponsorFilter)]);
   if (sponsorFilter !== null && leadOnly) entries.push(["lead", "1"]);
   if (calculatorFilter.value !== "All") entries.push(["tools", "calculator"]);
+  if (summaryFilter.value !== "All") entries.push(["summary", summaryFilter.value]);
   if (sortFilter.value === "bill") entries.push(["sort", "bill"]);
   if (exactOnly) entries.push(["exact", "1"]);
   const query = searchInput.value.trim().slice(0, MAX_QUERY_LENGTH);
@@ -3123,7 +3138,7 @@ function listParamEntries({ includeSearch = false } = {}) {
 
 function listStateKey() {
   return JSON.stringify([activeCategory, statusFilter.value, chamberFilter.value, typeFilter.value,
-    committeeFilter.value, sponsorFilter, leadOnly, calculatorFilter.value, sortFilter.value, exactOnly, searchInput.value]);
+    committeeFilter.value, sponsorFilter, leadOnly, calculatorFilter.value, summaryFilter.value, sortFilter.value, exactOnly, searchInput.value]);
 }
 
 /**
@@ -3157,6 +3172,7 @@ function applyListParams(params, { includeSearch = false } = {}) {
   }
   leadOnly = (sponsorFilter !== null || pendingSponsorParam !== null) && value("lead") === "1";
   calculatorFilter.value = value("tools") === "calculator" ? "Calculator" : "All";
+  summaryFilter.value = ["text", "title", "pending"].includes(value("summary")) ? value("summary") : "All";
   sortFilter.value = value("sort") === "bill" ? "bill" : "newest";
   exactOnly = value("exact") === "1";
   if (includeSearch) {
@@ -3368,7 +3384,7 @@ searchInput.addEventListener("keydown", (event) => {
     searchExpander.collapse();
   }
 });
-[statusFilter, sortFilter, calculatorFilter, chamberFilter, typeFilter, committeeFilter].forEach((select) => {
+[statusFilter, sortFilter, calculatorFilter, chamberFilter, typeFilter, committeeFilter, summaryFilter].forEach((select) => {
   select.addEventListener("change", () => renderBills());
 });
 // Keep focus in the field while pressing Clear, so it doesn't collapse mid-click.

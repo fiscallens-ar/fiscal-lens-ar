@@ -156,6 +156,7 @@ The list's settings are mirrored into the address as they change (`history.repla
 | `sponsor` | a sponsor's LegiScan person ID (`9001`): every bill that member sponsors, in any role |
 | `lead` | `1`: with `sponsor`, only the bills they lead (lead sponsor, LegiScan's `primary`) |
 | `tools` | `calculator` |
+| `summary` | `text` (written from the full bill text), `title` (from the title and short description only), `pending` (none yet, or an update is due). Every bill is exactly one of the three, and the about page counts them from the same list, each count linking here |
 | `sort` | `bill` (newest action is the default) |
 | `exact` | `1`: exact words only, no other names |
 | `q` | the search text, only in links made with "Copy link to this list"; read once on arrival, then removed from the address |
