@@ -498,7 +498,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** After a successful visit, disconnect and reload. The list is dated, hearings warn readers to verify, and reconnecting restores fresh data. First visits retain the existing retry path.
   - **Needs** A08, L04
 
-- [ ] **L07** · #94 · D2 · 6–12k · **Check source links without hiding bills**
+- [x] **L07** · #94 · D2 · 6–12k · **Check source links without hiding bills**
   - Sample official bill, report and agency URLs on a schedule. Check the final session and measure identity as well as HTTP success.
   - **Complete when** A link returning a generic search page or wrong session is flagged. A temporary timeout prompts a retry and never removes the bill.
   - **Needs** A01

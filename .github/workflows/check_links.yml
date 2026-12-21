@@ -1,0 +1,32 @@
+name: Check official links
+
+# Once a day, checks that a sample of the official links FiscalLens shows still reach
+# the right page (scripts/check_links.py, roadmap L07). A wrong or broken link fails
+# the run, and GitHub emails the maintainers. It only reads: bills are never hidden
+# or removed because of a link.
+on:
+  schedule:
+    # 09:41 UTC (3:41 a.m. in Arkansas): quiet hours for the state's servers, and
+    # off the top of the hour, when GitHub delays and drops scheduled runs.
+    - cron: "41 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Standard library only, so nothing to install.
+      - name: Check a sample of official links
+        run: python scripts/check_links.py
