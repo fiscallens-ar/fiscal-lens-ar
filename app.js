@@ -2569,10 +2569,13 @@ function detailSection(title, text, note = "", modifier = "", headingId = "") {
  * pipeline records a `summary_basis` for each bill.
  */
 function summaryProvenance(bill) {
+  // When and with which model (roadmap A05); summaries from before that was recorded say so.
+  const made = isDay(bill.summary_generated) && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(String(bill.summary_model ?? ""))
+    ? ` It was written on ${formatDate(bill.summary_generated)} by ${bill.summary_model}.` : "";
   if (bill.summary_basis === "bill_text") {
-    return "Written by AI from the bill's full text and not reviewed by a person. Check the official bill page before relying on it.";
+    return `Written by AI from the bill's full text and not reviewed by a person.${made} Check the official bill page before relying on it.`;
   }
-  return "Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details. Check the official bill page before relying on it.";
+  return `Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details.${made || " It's an older summary: FiscalLens didn't record when or with which model it was written."} Check the official bill page before relying on it.`;
 }
 
 /**

@@ -2277,6 +2277,21 @@ async function run() {
     await until(() => allListed() && !w.eval("bills.some((bill) => bill.actNumber)"));
   }
 
+  /* ===== How each summary was made (A05) ===== */
+  {
+    const say = (fields) => w.summaryProvenance({ bill_id: "HB1004", ...fields });
+    const recorded = { summary_generated: "2027-01-05", summary_model: "gemini-3.5-flash-lite" };
+    ok("an older summary keeps its title-only label and says its date and model weren't recorded",
+      say({}) === "Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details. It's an older summary: FiscalLens didn't record when or with which model it was written. Check the official bill page before relying on it.", say({}));
+    ok("a recorded summary says when and by which model, and whether it came from the title or the full text",
+      say({ ...recorded, summary_basis: "title_description" }) === "Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details. It was written on Jan 5, 2027 by gemini-3.5-flash-lite. Check the official bill page before relying on it."
+      && say({ ...recorded, summary_basis: "bill_text", summary_text_id: 4321 }) === "Written by AI from the bill's full text and not reviewed by a person. It was written on Jan 5, 2027 by gemini-3.5-flash-lite. Check the official bill page before relying on it.",
+      say({ ...recorded, summary_basis: "bill_text" }));
+    ok("a pending update reads apart from both, and a model name that isn't one is never shown",
+      /An updated summary is pending/.test(w.recordNotices({ displayId: "HB 1004", summaryPending: true, what_it_does: "Would do a thing." }))
+      && !say({ summary_generated: "2027-01-05", summary_model: "<script>" }).includes("<script>"));
+  }
+
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
   {
     const nativeFetch = w.fetch;

@@ -23,6 +23,7 @@ ROOT = Path(".")
 SITE = "https://fiscallens-ar.github.io/fiscal-lens-ar/"
 AI_NOTE = ("Written by AI from the bill's title and short official description only, not the full bill text, "
            "so it may miss or misstate details. Check the official bill page before relying on it.")
+AI_TEXT_NOTE = "Written by AI from the bill's full text and not reviewed by a person. Check the official bill page before relying on it."
 
 
 def attr(value):
@@ -66,7 +67,7 @@ def page(bill):
     sponsors = [str(name) for name in bill.get("sponsors") or [] if str(name).strip()]
     sponsor_line = f"\n    <p><strong>Sponsors:</strong> {text(', '.join(sponsors))}</p>" if sponsors else ""
     summary = str(bill.get("what_it_does") or "").strip()
-    summary_block = (f'\n    <h2>In plain English</h2>\n    <p>{text(summary)}</p>\n    <p class="about-small">{text(AI_NOTE)}</p>'
+    summary_block = (f'\n    <h2>In plain English</h2>\n    <p>{text(summary)}</p>\n    <p class="about-small">{text(AI_TEXT_NOTE if bill.get("summary_basis") == "bill_text" else AI_NOTE)}</p>'
                      if summary else "")
     return f"""<!doctype html>
 <html lang="en">

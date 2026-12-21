@@ -91,6 +91,9 @@ class BillPageTest(unittest.TestCase):
         html = pages.page({**BILL, "what_it_does": "Cuts the state sales tax on groceries."})
         self.assertIn("In plain English", html)
         self.assertIn(pages.text(pages.AI_NOTE), html)
+        from_text = pages.page({**BILL, "what_it_does": "Cuts the tax.", "summary_basis": "bill_text"})
+        self.assertIn(pages.AI_TEXT_NOTE, from_text)
+        self.assertNotIn("title and short official description only", from_text)
 
     def test_description_is_capped(self):
         text = pages.description({**BILL, "title": "word " * 200}, "HB 1008")

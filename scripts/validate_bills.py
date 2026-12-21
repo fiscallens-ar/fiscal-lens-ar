@@ -50,6 +50,27 @@ OPTIONAL_TEXT_FIELDS = (
 SUMMARY_STATUSES = {"pending"}
 ACTION_CHAMBERS = {"House", "Senate"}  # last_action_chamber, from the bill's LegiScan history
 ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
+SUMMARY_BASES = {"title_description", "bill_text"}
+
+
+def provenance_problems(bill):
+    """What is wrong with how a summary says it was made (roadmap A05); every field is optional."""
+    problems = []
+    basis, text_id = bill.get("summary_basis"), bill.get("summary_text_id")
+    if basis is not None and basis not in SUMMARY_BASES:
+        problems.append(f"summary_basis {basis!r} must be one of {sorted(SUMMARY_BASES)}")
+    if text_id is not None and (isinstance(text_id, bool) or not isinstance(text_id, int) or text_id <= 0 or basis != "bill_text"):
+        problems.append("summary_text_id must be a positive whole number, on a summary written from the bill's text")
+    model = bill.get("summary_model")
+    if model is not None and not (isinstance(model, str) and re.fullmatch(r"[a-z0-9][a-z0-9.\-]{0,63}", model)):
+        problems.append(f"summary_model {model!r} is not a model name")
+    prompt = bill.get("summary_prompt")
+    if prompt is not None and not (isinstance(prompt, str) and re.fullmatch(r"[0-9a-f]{8}", prompt)):
+        problems.append(f"summary_prompt {prompt!r} must be 8 lowercase hex characters")
+    generated = bill.get("summary_generated")
+    if generated is not None and not is_iso_date(generated):
+        problems.append(f"summary_generated {generated!r} is not a YYYY-MM-DD date")
+    return problems
 # Keep these in step with SPONSOR_TYPES, NAME_MAX_LENGTH and DETAIL_VERSION in scripts/fetch_bills.py.
 SPONSOR_TYPES = {"primary", "cosponsor", "joint", "sponsor"}
 NAME_MAX_LENGTH = 160
@@ -189,6 +210,7 @@ def validate(bills, previous=None):
             errors.append(f"{where}: last_action_chamber {chamber!r} must be 'House' or 'Senate'")
         elif chamber is not None and not action:
             errors.append(f"{where}: last_action_chamber is set but last_action is missing")
+        errors.extend(f"{where}: {problem}" for problem in provenance_problems(bill))
         act = bill.get("act_number")  # roadmap C08, from the history's "is now Act N" notice
         if act is not None and (isinstance(act, bool) or not isinstance(act, int) or not 0 < act < 10000):
             errors.append(f"{where}: act_number {act!r} must be a whole number from 1 to 9999")

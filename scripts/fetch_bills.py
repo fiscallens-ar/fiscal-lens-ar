@@ -105,6 +105,8 @@ UNCONFIRMED_STATUS = "Unconfirmed"
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 SUMMARY_KEYS = ("what_it_does", "supporters_argue", "critics_argue")
+# How a summary was made (roadmap A05): its input, the text version read, the model, the prompt and the day.
+PROVENANCE_KEYS = ("summary_basis", "summary_text_id", "summary_model", "summary_prompt", "summary_generated")
 DEFAULT_MAX_DETAIL_CALLS = 150
 DEFAULT_MAX_SUMMARY_CALLS = 150
 
@@ -628,6 +630,19 @@ Do not state dollar amounts, costs or savings, and do not say whether a fiscal i
 If support or opposition arguments are not supplied, describe general tradeoffs neutrally rather than attributing claims to named groups."""
 
 
+SUMMARY_MODEL = GEMINI_API_URL.rsplit("/", 1)[1].split(":", 1)[0]  # "gemini-3.5-flash-lite"
+PROMPT_REVISION = hashlib.sha256(_build_summary_prompt("", "", "", "").encode("utf-8")).hexdigest()[:8]  # changes with the wording
+
+
+def summary_provenance(excerpt, text_id, now):
+    """The provenance fields for a summary written now: from the text excerpt if there was one, else the title and description."""
+    made = {"summary_basis": "bill_text" if excerpt else "title_description", "summary_model": SUMMARY_MODEL,
+            "summary_prompt": PROMPT_REVISION, "summary_generated": str(now)[:10]}
+    if excerpt and text_id:
+        made["summary_text_id"] = text_id
+    return made
+
+
 def summary_input_hash(bill_id, clean_title, clean_description, bill_text_excerpt=""):
     """A fingerprint of exactly what the model would be sent: the prompt and the model.
 
@@ -645,7 +660,7 @@ def reusable_summary(previous, input_hash):
         return None
     if not all(str(previous.get(key) or "").strip() for key in SUMMARY_KEYS):
         return None
-    return {key: previous[key] for key in (*SUMMARY_KEYS, "category") if key in previous}
+    return {key: previous[key] for key in (*SUMMARY_KEYS, "category", *PROVENANCE_KEYS) if key in previous}
 
 
 def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
@@ -819,6 +834,8 @@ def apply_summary(record, summary, previous):
     but never invents one. The category of a pending bill stays what it was, or
     "Uncategorized", instead of a default topic that filters would trust.
     """
+    for key in PROVENANCE_KEYS:  # never left over from another summary
+        record.pop(key, None)
     if summary:
         record.update(summary)
         record.pop("summary_status", None)
@@ -826,6 +843,9 @@ def apply_summary(record, summary, previous):
     earlier = previous if previous and str(previous.get("what_it_does") or "").strip() else None
     for key in SUMMARY_KEYS:
         record[key] = earlier.get(key, "") if earlier else ""
+    for key in PROVENANCE_KEYS:  # the summary still shown keeps its own provenance
+        if earlier and key in earlier:
+            record[key] = earlier[key]
     record["category"] = (previous or {}).get("category") or UNCATEGORIZED
     if record["category"] not in CATEGORIES:
         record["category"] = UNCATEGORIZED
@@ -894,7 +914,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     detail_calls = summary_calls = reused = backfilled = details_written = 0
     rate_limited = False
 
-    def summarize(record, previous, title, description, excerpt=""):
+    def summarize(record, previous, title, description, excerpt="", text_id=None):
         """Keeps the earlier summary if its input is unchanged; otherwise asks the model, budget allowing."""
         nonlocal summary_calls, reused
         input_hash = summary_input_hash(record["bill_id"], title, description, excerpt)
@@ -904,6 +924,8 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         elif summary_calls < max_summary_calls:
             summary_calls += 1
             summary = make_llm_summary(title, description, record["bill_id"], llm_key, excerpt)
+            if summary:
+                summary = {**summary, **summary_provenance(excerpt, text_id, now)}
         else:
             summary_waiting.append(record["bill_id"])  # published as pending, retried next run
         record = apply_summary(record, summary, previous)
@@ -965,9 +987,10 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         bill = get_json_field(payload, "bill")
         record = build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date)
         description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
-        if not hold_for_text_versions(record, previous, document_entries(bill, "texts", ("type",))):
+        texts = document_entries(bill, "texts", ("type",))
+        if not hold_for_text_versions(record, previous, texts):
             excerpt = decode_bill_text(legiscan_key, bill)[:12000] if include_text else ""
-            record = summarize(record, previous, record["title"], description, excerpt)
+            record = summarize(record, previous, record["title"], description, excerpt, (latest_text(texts) or {}).get("doc_id"))
         updated.append(record)
         save_details(bill_id, bill, change_hash)
 
@@ -994,7 +1017,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             clean_action(metadata.get("last_action")) or current.get("last_action") or "",
             current.get("last_action_date") or "",
         )
-        for key in (*SUMMARY_KEYS, "category", "summary_status", "summary_input_hash", "summary_basis"):
+        for key in (*SUMMARY_KEYS, "category", "summary_status", "summary_input_hash", *PROVENANCE_KEYS):
             if key in current:
                 record[key] = current[key]
         hold_for_text_versions(record, current, document_entries(bill, "texts", ("type",)))

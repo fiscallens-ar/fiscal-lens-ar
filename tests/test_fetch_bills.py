@@ -134,6 +134,41 @@ class SyncTestCase(unittest.TestCase):
         return json.loads((self.details / f"{bill_id}.json").read_text(encoding="utf-8"))
 
 
+class ProvenanceTest(SyncTestCase):
+    """Roadmap A05: how each summary was made travels with it."""
+
+    def test_a_fresh_summary_records_its_input_model_prompt_and_day(self):
+        self.run_sync(FakeLegiScan([SESSION], {"0": master_entry("HB1", "h1")}))
+        record = self.bills()["HB1"]
+        self.assertEqual({key: record.get(key) for key in fetch_bills.PROVENANCE_KEYS}, {
+            "summary_basis": "title_description", "summary_text_id": None, "summary_model": "gemini-3.5-flash-lite",
+            "summary_prompt": fetch_bills.PROMPT_REVISION, "summary_generated": "2027-01-05"})
+
+    def test_a_reused_summary_keeps_the_day_it_was_written(self):
+        self.run_sync(FakeLegiScan([SESSION], {"0": master_entry("HB1", "h1")}))
+        self.run_sync(FakeLegiScan([SESSION], {"0": master_entry("HB1", "h2")}), now="2027-01-09T12:00:00Z")
+        self.assertEqual(self.bills()["HB1"]["summary_generated"], "2027-01-05")
+
+    def test_a_pending_update_keeps_the_provenance_of_the_summary_still_shown(self):
+        self.run_sync(FakeLegiScan([SESSION], {"0": master_entry("HB1", "h1")}))
+        changed = FakeLegiScan([SESSION], {"0": master_entry("HB1", "h2")}, extra={"HB1": {"description": "A new description."}})
+        self.run_sync(changed, summarize=lambda *args, **kwargs: None, now="2027-01-09T12:00:00Z")
+        record = self.bills()["HB1"]
+        self.assertEqual((record["summary_status"], record["summary_generated"], record["summary_basis"]),
+                         ("pending", "2027-01-05", "title_description"))
+
+    def test_a_summary_from_the_text_names_the_version_read(self):
+        made = fetch_bills.summary_provenance("Section 1. The law is amended.", 4321, "2027-01-05T12:00:00Z")
+        self.assertEqual((made["summary_basis"], made["summary_text_id"]), ("bill_text", 4321))
+        self.assertNotIn("summary_text_id", fetch_bills.summary_provenance("", 4321, "2027-01-05T12:00:00Z"))
+
+    def test_an_older_summary_is_never_given_a_made_up_provenance(self):
+        legacy = {"what_it_does": "Would do a thing.", "supporters_argue": "Yes.", "critics_argue": "No.", "summary_input_hash": "abc"}
+        self.assertFalse(set(fetch_bills.reusable_summary(legacy, "abc")) & set(fetch_bills.PROVENANCE_KEYS))
+        pending = fetch_bills.apply_summary({"bill_id": "HB1", "summary_basis": "bill_text"}, None, legacy)
+        self.assertFalse(set(pending) & set(fetch_bills.PROVENANCE_KEYS))
+
+
 class SessionSelectionTest(unittest.TestCase):
     """Roadmap A01."""
 

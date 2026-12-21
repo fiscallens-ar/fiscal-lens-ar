@@ -94,6 +94,17 @@ class ValidateBillsTest(unittest.TestCase):
         for value in (0, 10000, "12", True, 1.5):
             self.assert_error([bill(act_number=value)], "act_number")
 
+    def test_how_a_summary_was_made_is_checked(self):
+        """Roadmap A05."""
+        good = dict(summary_basis="bill_text", summary_text_id=4321, summary_model="gemini-3.5-flash-lite",
+                    summary_prompt="0a1b2c3d", summary_generated="2027-01-05")
+        errors, _ = validate_bills.validate([bill(**good)])
+        self.assertEqual(errors, [])
+        for field, value in (("summary_basis", "vibes"), ("summary_text_id", 0), ("summary_model", "Gemini Pro!"),
+                             ("summary_prompt", "XYZ"), ("summary_generated", "Jan 5")):
+            self.assert_error([bill(**{**good, field: value})], field)
+        self.assert_error([bill(summary_basis="title_description", summary_text_id=4321)], "summary_text_id")
+
     def test_a_chamber_without_an_action_is_rejected(self):
         self.assert_error([bill(last_action_chamber="Senate")], "last_action is missing")
 

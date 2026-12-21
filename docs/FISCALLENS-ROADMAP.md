@@ -59,7 +59,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Replace canned explanations and the default Business & Law category on failure with a visible pending state. Retry pending bills independently of their change hash.
   - **Complete when** Simulate one failed response among three bills. The other two publish, the failed bill has its official link and a later run fills it in without a legislative change.
 
-- [ ] **A05** · #17 · D3 · 12–24k · **Track the evidence behind each explanation**
+- [x] **A05** · #17 · D3 · 12–24k · **Track the evidence behind each explanation**
   - Save the input basis, text version, prompt revision, model and generation date. Keep the honest existing title-only label on older records.
   - **Complete when** A detail view distinguishes legacy, full-text and pending records. A changed source cannot silently inherit the previous version’s explanation.
   - **Needs** A02, A04
