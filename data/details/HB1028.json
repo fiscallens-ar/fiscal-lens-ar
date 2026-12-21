@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "bill_id": "HB1028",
+  "change_hash": "70946a3c5880c57926c9e41b5c2419e5",
+  "fetched": "2026-12-20T21:35:32Z",
+  "history": [
+    {
+      "date": "2026-12-15",
+      "action": "Filed",
+      "chamber": "House"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-12-15",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1028.pdf"
+    }
+  ],
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}

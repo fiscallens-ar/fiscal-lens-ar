@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "bill_id": "SB2",
+  "change_hash": "d36409ce03ca72c9b66467960e749f2a",
+  "fetched": "2026-12-20T21:35:32Z",
+  "history": [
+    {
+      "date": "2026-11-16",
+      "action": "Filed",
+      "chamber": "Senate"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-11-16",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB2.pdf"
+    }
+  ],
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}

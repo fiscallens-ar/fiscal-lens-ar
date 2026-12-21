@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "bill_id": "SB11",
+  "change_hash": "090ffab4f328345186afcef6f0843637",
+  "fetched": "2026-12-20T21:35:32Z",
+  "history": [
+    {
+      "date": "2026-12-02",
+      "action": "Filed",
+      "chamber": "Senate"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-12-02",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB11.pdf"
+    }
+  ],
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}
