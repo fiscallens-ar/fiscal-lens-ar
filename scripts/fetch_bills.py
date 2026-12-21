@@ -767,6 +767,16 @@ def official_url(bill):
     )
 
 
+ACT_NOTICE = re.compile(r"\bis now act (\d{1,4})\b", re.IGNORECASE)  # "Notification that HB1001 is now Act 12"
+
+
+def act_number(bill):
+    """The act number from the history's latest "is now Act N" notice (roadmap C08), or None."""
+    numbers = [int(match.group(1)) for entry in bill.get("history") or [] if isinstance(entry, dict)
+               for match in [ACT_NOTICE.search(str(entry.get("action") or ""))] if match and int(match.group(1)) > 0]
+    return numbers[-1] if numbers else None
+
+
 def build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date):
     """The bills.json record for one bill from LegiScan's getBill answer, before its summary.
 
@@ -796,6 +806,9 @@ def build_record(bill_id, bill, metadata, previous, change_hash, last_action, la
         record["status_raw"] = status_raw
     record["committee"] = current_committee(bill)
     record["sponsor_refs"] = sponsors
+    act = act_number(bill)
+    if act:
+        record["act_number"] = act
     return record
 
 

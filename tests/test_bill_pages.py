@@ -75,6 +75,11 @@ class BillPageTest(unittest.TestCase):
         self.assertNotEqual(first.meta["og:title"], second.meta["og:title"])
         self.assertTrue(second.meta["description"].startswith("SB 9 in the 2027 Arkansas regular session: Passed"))
 
+    def test_an_act_number_is_in_the_preview_and_the_status_line(self):
+        html = pages.page({**BILL, "status": "Passed", "act_number": 12})
+        self.assertIn("Passed, Act 12 of 2027", read(html).meta["description"])
+        self.assertIn("<strong>Status:</strong> Passed, Act 12 of 2027", html)
+
     def test_title_is_escaped(self):
         html = pages.page({**BILL, "title": 'Quotes " and <script>alert(1)</script>'})
         self.assertNotIn("<script>", html)

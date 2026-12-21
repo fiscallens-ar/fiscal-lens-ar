@@ -340,6 +340,7 @@ function applySnapshot(data, meta, source) {
         calculator: VERIFIED_CALCULATORS[bill.bill_id] ?? null,
         summaryPending: bill.summary_status === "pending",
         summaryHold: bill.summary_hold === "text_versions",
+        actNumber: Number.isInteger(bill.act_number) && bill.act_number > 0 ? bill.act_number : null,
         chamber: measure.chamber,
         isBill: measure.isBill,
         isConstitutionalAmendment: isConstitutionalAmendment(bill),
@@ -1227,12 +1228,15 @@ mobileQuery.addEventListener("change", (event) => {
 function interpretQuery(raw) {
   const trimmed = String(raw ?? "").trim();
   const billNumber = normalizeBillNumber(trimmed);
-  const terms = billNumber ? [] : queryTerms(trimmed);
-  const variants = billNumber ? [] : aliasVariants(trimmed, terms);
+  // "Act 12": the bill that became Act 12 of this session (roadmap C08).
+  const actNumber = billNumber ? null : Number(trimmed.match(/^act\s*(?:no\.?|number|#)?\s*(\d{1,4})$/i)?.[1]) || null;
+  const terms = billNumber || actNumber ? [] : queryTerms(trimmed);
+  const variants = billNumber || actNumber ? [] : aliasVariants(trimmed, terms);
   return {
     raw: trimmed,
-    text: billNumber ? trimmed.toLowerCase() : terms.join(" "),
+    text: billNumber || actNumber ? trimmed.toLowerCase() : terms.join(" "),
     billNumber,
+    actNumber,
     terms,
     variants,
     // Other names are searched too, unless the reader asked for exact words only.
@@ -1251,6 +1255,7 @@ function matchesQuery(bill, search) {
   // "SB1" matches SB1 itself and numbers that start with it (SB10, SB11); renderBills
   // puts an exact match first and says so when there is none.
   if (search.billNumber) return bill.bill_id.toUpperCase().startsWith(search.billNumber);
+  if (search.actNumber) return bill.actNumber === search.actNumber;
   return hasAllTerms(bill, search.terms);
 }
 
@@ -2078,6 +2083,9 @@ function recordNotices(bill) {
   } else if (bill.summaryPending && bill.what_it_does) {
     notes.push("This bill changed after its summary was written. An updated summary is pending, so check the official bill page for what changed.");
   }
+  if (bill.actNumber) {
+    notes.push(`${bill.displayId} became Act ${bill.actNumber} of 2027. The plain-English summary here describes the bill as it was proposed, so read it as history: the act's text is the law. FiscalLens doesn't link agency guidance on carrying out acts.`);
+  }
   if (bill.sameTitleAs?.length) {
     const others = bill.sameTitleAs.map(formatBillId).join(" and ");
     notes.push(`${bill.displayId} has the same official title as ${others}. FiscalLens hasn't checked how their texts differ, and neither replaces the other unless the legislature says so. Compare their official pages.`);
@@ -2250,7 +2258,7 @@ function nextStepRow(bill) {
  * time passed: a bill left with the governor isn't assumed to have become law
  * (roadmap C05). Without the full history, the latest action stands in for it.
  */
-function lawRow(bill, history = null) {
+function lawRow(bill, history = null, texts = []) {
   const status = String(bill.status ?? "").trim().toLowerCase();
   const events = history ?? (bill.last_action ? [{ date: bill.last_action_date, action: bill.last_action, chamber: bill.last_action_chamber }] : []);
   let act = null;
@@ -2265,6 +2273,9 @@ function lawRow(bill, history = null) {
     else if (plain === "Sent to the governor.") sent = entry;
     else if (plain === "Passed the House." || plain === "Passed the Senate.") passed[entry.chamber] = entry;
   }
+  if (!act && bill.actNumber) act = { number: String(bill.actNumber) }; // the list knows it even when the latest action doesn't say
+  // The enacted version, as LegiScan names it (roadmap C08).
+  const finalText = texts.filter((version) => /^chaptered$/i.test(String(version.type ?? "")) && safeLink(version.url)).at(-1);
   const on = (entry) => (isDay(entry?.date) ? ` on ${formatDate(entry.date)}` : "");
   const start = " When it takes effect isn't in the record FiscalLens has. Acts without an emergency clause or their own effective date generally take effect on the 91st day after the session ends; the act's text on the official bill page says which applies.";
   const home = passed.House ? "House" : passed.Senate ? "Senate" : { house: "House", senate: "Senate" }[measureInfo(bill.bill_id).chamber] || "";
@@ -2277,7 +2288,9 @@ function lawRow(bill, history = null) {
   else if (sent || status === "enrolled") text = `Not yet. Both chambers passed it${sent ? `, and it went to the governor${on(sent)}` : ""}. The governor can sign it, veto it or let it become law without signing; FiscalLens shows which only when the record does.`;
   else if (passed.House && passed.Senate) text = `Not yet. It passed the House${on(passed.House)} and the Senate${on(passed.Senate)}. It becomes law only after the governor acts, and the record will show that.`;
   else if ((passed[home] || status === "engrossed") && other) text = `Not yet. It passed the ${home}${on(passed[home])}. The ${other} has to pass it too before it goes to the governor.`;
-  return `<div data-law-row${text ? "" : " hidden"}><dt>Is it law yet</dt><dd>${escapeHtml(text)}</dd></div>`;
+  const read = text && act && finalText
+    ? ` <a href="${escapeAttribute(safeLink(finalText.url))}" target="_blank" rel="noopener noreferrer">Read Act ${escapeHtml(act.number)}'s text${NEW_TAB_MARK}</a>` : "";
+  return `<div data-law-row${text ? "" : " hidden"}><dt>Is it law yet</dt><dd>${escapeHtml(text)}${read}</dd></div>`;
 }
 
 /** A sponsor with more than one bill here becomes a button that lists them all (older data: names only). */
@@ -2367,7 +2380,8 @@ async function loadHistory(bill) {
   // The full history can confirm an act number or a date the latest action alone doesn't give.
   const law = modalContent.querySelector("[data-law-row]");
   if (law && result.status === "ok" && (result.data.change_hash ?? null) === (bill.change_hash ?? null)) {
-    law.outerHTML = lawRow(bill, entriesOf(result.data, "history", (entry) => isDay(entry.date) && isText(entry.action)));
+    law.outerHTML = lawRow(bill, entriesOf(result.data, "history", (entry) => isDay(entry.date) && isText(entry.action)),
+      entriesOf(result.data, "texts", (version) => isText(version.type)));
   }
   // A saved bill: the first details seen set its text version; a newer one is known only once they arrive (roadmap I02).
   const saved = savedBills.get(bill.bill_id);

@@ -189,6 +189,9 @@ def validate(bills, previous=None):
             errors.append(f"{where}: last_action_chamber {chamber!r} must be 'House' or 'Senate'")
         elif chamber is not None and not action:
             errors.append(f"{where}: last_action_chamber is set but last_action is missing")
+        act = bill.get("act_number")  # roadmap C08, from the history's "is now Act N" notice
+        if act is not None and (isinstance(act, bool) or not isinstance(act, int) or not 0 < act < 10000):
+            errors.append(f"{where}: act_number {act!r} must be a whole number from 1 to 9999")
 
         url = bill.get("official_url")
         if not is_allowed_url(url):

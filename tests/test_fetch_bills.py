@@ -334,6 +334,22 @@ class LatestActionTest(SyncTestCase):
         self.assertEqual(record["last_action"], "Filed")
         self.assertNotIn("last_action_chamber", record)
 
+    def test_an_act_number_is_kept_from_the_history(self):
+        """Roadmap C08."""
+        notice = "Notification that HB1 is now Act 12"
+        master = {"0": dict(master_entry("HB1", "h1"), last_action=notice)}
+        history = [{"date": "2027-02-01", "action": "Filed", "chamber": "H"}, {"date": "2027-03-01", "action": notice, "chamber": "H"}]
+        self.run_sync(self.with_history(FakeLegiScan([SESSION], master), history))
+        self.assertEqual(self.bills()["HB1"]["act_number"], 12)
+
+    def test_no_act_number_without_the_notice(self):
+        master = {"0": dict(master_entry("SB2", "h1"), last_action="Filed")}
+        history = [{"date": "2026-11-30", "action": "Filed", "chamber": "S"}, {"date": "2026-12-01", "action": "To amend Act 5 of 2025", "chamber": "S"}]
+        self.run_sync(self.with_history(FakeLegiScan([SESSION], master), history))
+        self.assertNotIn("act_number", self.bills()["SB2"])
+        for odd in ({"history": {"0": "x"}}, {"history": [None, {"action": "is now Act 0"}]}, {}):
+            self.assertIsNone(fetch_bills.act_number(odd))
+
     def test_older_records_get_the_wording_without_spending_a_request(self):
         master = {"0": master_entry("HB1", "h1")}
         self.run_sync(FakeLegiScan([SESSION], master), now="2027-01-05T12:00:00Z")

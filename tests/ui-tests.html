@@ -2236,6 +2236,47 @@ async function run() {
       [law({}), law({ status: "Failed" }, [filed, housePassed]), law({ last_action: "Withdrawn by Author" }), law({ bill_id: "HR1001", isBill: false, status: "Engrossed" })].join("") === "");
   }
 
+  /* ===== Enacted measures: found by act number, summary read as history (C08) ===== */
+  {
+    const nativeFetch = w.fetch;
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1008" ? { ...bill, status: "Passed", act_number: 12 } : bill)))),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
+    });
+    w.loadBills();
+    await until(() => w.eval("bills.some((bill) => bill.actNumber === 12)") && allListed());
+    type(w, $("#search"), "Act 12");
+    const byAct = JSON.stringify(cardsShown(d));
+    type(w, $("#search"), "act no. 12");
+    const byActNo = JSON.stringify(cardsShown(d));
+    type(w, $("#search"), "HB1008");
+    ok("an enacted bill is found by its act number, written either way, and still by its bill number",
+      byAct === '["HB1008"]' && byActNo === '["HB1008"]' && cardsShown(d)[0] === "HB1008", `${byAct} ${byActNo}`);
+    type(w, $("#search"), "Act 13");
+    ok("an act number no bill here has finds nothing, not every bill that says 'act' and '13'", cardsShown(d).length === 0, cardsShown(d).join(","));
+    type(w, $("#search"), "");
+    const view = await openCard("HB1008");
+    const notes = spaces([...view.querySelectorAll(".record-notice")].map((note) => note.textContent).join(" "));
+    ok("its summary is marked as describing the proposal, and the missing agency guidance is said outright",
+      /HB 1008 became Act 12 of 2027\. The plain-English summary here describes the bill as it was proposed, so read it as history: the act's text is the law\. FiscalLens doesn't link agency guidance on carrying out acts\./.test(notes), notes);
+    ok("'Is it law yet' names the act from the list before any history loads, and the official bill page stays linked",
+      spaces(view.querySelector("[data-law-row] dd")?.textContent || "").startsWith("Yes. It became Act 12. When it takes effect isn't in the record FiscalLens has.")
+      && !!view.querySelector('a[data-source-kind="bill_page"]'), view.querySelector("[data-law-row]")?.outerHTML);
+    await closeBill();
+    const box = d.createElement("div");
+    const enacted = { bill_id: "HB1004", isBill: true, status: "Passed", last_action: "Filed", actNumber: 12 };
+    const actPdf = "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FACTS%2F2027R%2FPublic%2F12.pdf";
+    box.innerHTML = w.lawRow(enacted, [], [{ date: "2027-02-01", type: "Introduced", url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1004.pdf" }, { date: "2027-03-01", type: "Chaptered", url: actPdf }]);
+    const readLink = box.querySelector("dd a");
+    ok("with the enacted text in the record, 'Is it law yet' links it", readLink?.href === actPdf && /^Read Act 12's text/.test(readLink.textContent), box.innerHTML);
+    box.innerHTML = w.lawRow(enacted, [], [{ date: "2027-03-01", type: "Chaptered", url: "javascript:alert(1)" }]);
+    ok("...but never a link that isn't the legislature's", !box.querySelector("dd a"));
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => allListed() && !w.eval("bills.some((bill) => bill.actNumber)"));
+  }
+
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
   {
     const nativeFetch = w.fetch;

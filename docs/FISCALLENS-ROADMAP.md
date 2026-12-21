@@ -151,7 +151,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A renumbered section, a deleted threshold and an amendment filed but not adopted are distinguished. Both source versions remain accessible.
   - **Needs** A03, C03
 
-- [ ] **C08** · #87 · D3 · 6–12k · **Connect enacted measures to implementation**
+- [x] **C08** · #87 · D3 · 6–12k · **Connect enacted measures to implementation**
   - Link a confirmed act number to its final text and any published agency implementation guidance. Keep the original proposal URL usable.
   - **Complete when** An enacted fixture resolves by both bill and act number. Obsolete proposal language is marked historical, and missing guidance is explicit.
   - **Needs** C05

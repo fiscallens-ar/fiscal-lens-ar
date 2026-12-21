@@ -41,9 +41,15 @@ def is_day(value):
         return False
 
 
+def act_text(bill):
+    """", Act 12 of 2027" for an enacted bill (roadmap C08), else ""."""
+    act = bill.get("act_number")
+    return f", Act {act} of 2027" if isinstance(act, int) and not isinstance(act, bool) and act > 0 else ""
+
+
 def description(bill, shown):
     when = f", last action {day_text(bill['last_action_date'])}" if is_day(bill.get("last_action_date")) else ""
-    full = f"{shown} in the 2027 Arkansas regular session: {status_text(bill.get('status'))}{when}. {bill.get('title') or ''}".strip()
+    full = f"{shown} in the 2027 Arkansas regular session: {status_text(bill.get('status'))}{act_text(bill)}{when}. {bill.get('title') or ''}".strip()
     return full if len(full) <= 300 else full[:297].rsplit(" ", 1)[0] + "…"
 
 
@@ -96,7 +102,7 @@ def page(bill):
     <p class="section-kicker">2027 regular session</p>
     <h1>{text(shown)}</h1>
     <p class="about-lead">{text(title)}</p>
-    <p><strong>Status:</strong> {text(status_text(bill.get("status")))}{when}</p>{action}{sponsor_line}{summary_block}
+    <p><strong>Status:</strong> {text(status_text(bill.get("status")))}{text(act_text(bill))}{when}</p>{action}{sponsor_line}{summary_block}
     <p><a class="button-primary" href="../?bill={attr(bill_id)}">Open {text(shown)} in FiscalLens</a></p>
     <p>The record: <a href="{attr(official_link(bill))}">the official bill page on arkleg.state.ar.us</a>.
       Bill data from LegiScan, a copy of that record.</p>

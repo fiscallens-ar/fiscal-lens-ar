@@ -87,6 +87,13 @@ class ValidateBillsTest(unittest.TestCase):
     def test_the_action_chamber_must_be_house_or_senate(self):
         self.assert_error([bill(last_action="Filed", last_action_chamber="H")], "last_action_chamber")
 
+    def test_an_act_number_must_be_a_whole_number(self):
+        """Roadmap C08."""
+        errors, _ = validate_bills.validate([bill(act_number=12)])
+        self.assertEqual(errors, [])
+        for value in (0, 10000, "12", True, 1.5):
+            self.assert_error([bill(act_number=value)], "act_number")
+
     def test_a_chamber_without_an_action_is_rejected(self):
         self.assert_error([bill(last_action_chamber="Senate")], "last_action is missing")
 

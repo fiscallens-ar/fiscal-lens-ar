@@ -46,6 +46,12 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 - The page adds a short plain-English line only for actions it recognizes with certainty ("Sent to a committee: Revenue & Taxation."), and always shows the official wording too. Anything else is shown exactly as written.
 - The validator rejects an action over 300 characters, a chamber other than House or Senate, and a chamber without an action.
 
+### The act number (`act_number`)
+
+- Set only when the bill's history, fetched with its details, has a notice like "Notification that HB1001 is now Act 12" (the latest one wins). Nothing else makes a bill an act: not its status, not the time since it went to the governor.
+- The page finds the bill when someone searches "Act 12", marks its plain-English summary as describing the proposal, and links the enacted ("Chaptered") text when the history has it. Agency guidance on carrying out an act isn't tracked, and the page says so.
+- The validator accepts a whole number from 1 to 9999, or no field at all.
+
 ### The committee and the sponsors (`committee`, `sponsor_refs`)
 
 Both come from the bill's details, so they cost no extra request, and both are absent until a bill's details have been fetched once (the page then says "not recorded yet").
