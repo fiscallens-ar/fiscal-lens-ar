@@ -2231,7 +2231,7 @@ function historyMarkup(bill, result) {
   if (votes.length > 0) {
     parts.push(`<h4 class="history-subhead">Recorded votes</h4>
       <p class="history-note">Each vote is on the motion named, such as an amendment or a committee's recommendation, which isn't always the bill's final passage.</p>
-      <ul class="history-list">${votes.map(voteMarkup).join("")}</ul>`);
+      <ul class="history-list">${votes.map((vote) => voteMarkup(vote, bill)).join("")}</ul>`);
   }
   const texts = entriesOf(details, "texts", (text) => isText(text.type));
   if (texts.length > 0) {
@@ -2302,13 +2302,16 @@ function timelineEvent(entry, isLatest) {
 }
 
 /** One roll call: what it was on, the totals LegiScan gives, and the result reported for that motion. */
-function voteMarkup(vote) {
+/** One roll call on its own motion (roadmap H04). Without its own official link, it points to the bill page's votes. */
+function voteMarkup(vote, bill) {
   const counts = [["yea", "yes"], ["nay", "no"], ["not_voting", "not voting"], ["absent", "absent"]]
     .filter(([key]) => Number.isInteger(vote[key]) && vote[key] >= 0)
     .map(([key, label]) => `${vote[key]} ${label}`).join(", ");
   const result = vote.passed === true ? " Reported result: passed." : vote.passed === false ? " Reported result: failed." : "";
   const where = vote.chamber === "House" || vote.chamber === "Senate" ? ` · ${vote.chamber}` : "";
-  return `<li>${dayOf(vote)}${escapeHtml(where)} · <strong>${escapeHtml(vote.description)}</strong>${counts ? `: ${escapeHtml(counts)}.` : "."}${escapeHtml(result)}${documentLink(vote.url, "Roll call")}</li>`;
+  const record = documentLink(vote.url, "Roll call")
+    || ` <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Roll call on the official bill page${NEW_TAB_MARK}</a>`;
+  return `<li>${dayOf(vote)}${escapeHtml(where)} · <strong>${escapeHtml(vote.description)}</strong>${counts ? `: ${escapeHtml(counts)}.` : "."}${escapeHtml(result)}${record}</li>`;
 }
 
 function amendmentMarkup(item) {

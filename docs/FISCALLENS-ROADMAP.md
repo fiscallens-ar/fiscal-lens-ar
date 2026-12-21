@@ -329,7 +329,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A profile opens a reproducible list for that member. Withdrawn sponsorships stay out of current counts and corrections are visible.
   - **Needs** H02
 
-- [ ] **H04** · #48 · D4 · 12–24k · **Report what each vote was about**
+- [x] **H04** · #48 · D4 · 12–24k · **Report what each vote was about**
   - Identify chamber, date, motion and result for published votes. Keep amendments, procedural votes and final passage separate.
   - **Complete when** An amendment that passed and a bill that later failed cannot produce a misleading passed badge. Each tally links to the original roll call.
   - **Needs** C03

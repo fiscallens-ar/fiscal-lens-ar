@@ -1871,7 +1871,8 @@ async function run() {
     ok("roll calls say what each was on, the counts and the reported result, linking the official roll call",
       /^Dec 8, 2026 · House · Third reading and final passage: 92 yes, 5 no, 2 not voting, 1 absent\. Reported result: passed\. Roll call/.test(spaces(votes.children[0].textContent))
       && votes.children[0].querySelector("a")?.href === "https://arkleg.state.ar.us/Bills/Votes?id=HB1008&rcs=101"
-      && /^Dec 1, 2026 · House · Amendment No\. 2: 9 yes, 10 no\. Reported result: failed\.$/.test(spaces(votes.children[1].textContent)),
+      && /^Dec 1, 2026 · House · Amendment No\. 2: 9 yes, 10 no\. Reported result: failed\. Roll call on the official bill page/.test(spaces(votes.children[1].textContent))
+      && votes.children[1].querySelector("a")?.href === w.safeOfficialUrl(byId.HB1008),
       spaces(votes.textContent));
     ok("texts, amendments and other filed documents are listed with their dates",
       [...history.querySelectorAll(".history-subhead")].map((head) => head.textContent).join("|") === "Recorded votes|Versions of the bill text|Amendments|Other documents filed with it"
@@ -1882,7 +1883,7 @@ async function run() {
       /Versions of the bill text\s*Latest official text: Amended, Dec 1, 2026\. Introduced/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
     const links = [...history.querySelectorAll("a")];
     ok("every link in it goes to the legislature (or LegiScan) over https and opens in a new tab; others are dropped",
-      links.length === 5 && links.every((link) => /^https:\/\/(?:www\.)?arkleg\.state\.ar\.us\/|^https:\/\/legiscan\.com\//.test(link.href)
+      links.length === 6 && links.every((link) => /^https:\/\/(?:www\.)?arkleg\.state\.ar\.us\/|^https:\/\/legiscan\.com\//.test(link.href)
         && link.target === "_blank" && /noopener/.test(link.rel)) && !/example\.invalid|javascript:/.test(history.innerHTML),
       links.map((link) => link.href).join(" "));
     ok("it says where it comes from and when it was fetched, and that the official page is the record",
@@ -1969,6 +1970,41 @@ async function run() {
       allListed() && $("#committee-filter").value === "All" && $("#sponsor-note").hidden && w.location.search === "", w.location.search);
     w.loadBills();
     await until(() => allListed() && $("#committee-field").hidden === !data.some((bill) => bill.committee?.name));
+  }
+
+  /* ===== What each vote was about (H04) ===== */
+  {
+    const nativeFetch = w.fetch;
+    const rollCall = "https://arkleg.state.ar.us/Bills/Votes?id=HB1020&rcs=201";
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1020" ? { ...bill, status: "Failed" } : bill)))),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      "details/HB1020.json": () => w.Promise.resolve(jsonResponse(w, {
+        version: 2, bill_id: "HB1020", change_hash: byId.HB1020.change_hash, history: [{ date: "2027-02-03", action: "Filed", chamber: "House" }],
+        votes: [
+          { date: "2027-02-10", description: "Amendment No. 1", chamber: "House", yea: 60, nay: 30, passed: true, url: rollCall },
+          { date: "2027-02-12", description: "Third reading and final passage", chamber: "House", yea: 40, nay: 55, passed: false },
+        ],
+      })),
+      "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
+    });
+    w.loadBills();
+    await until(() => allListed() && cardOf("HB1020")?.querySelector(".status-badge")?.textContent === "Failed");
+    const view = await openCard("HB1020");
+    await until(() => !!view.querySelector(".history .history-list"));
+    const tallies = [...view.querySelector(".history .history-list").children].map((item) => ({ text: spaces(item.textContent), link: item.querySelector("a")?.href }));
+    ok("an amendment that passed on a bill that failed keeps its own result, and the bill still reads as failed (H04)",
+      view.querySelector(".status-badge")?.textContent === "Failed" && /^Failed/.test(recordRow(view, "Status"))
+      && /^Feb 10, 2027 · House · Amendment No\. 1: 60 yes, 30 no\. Reported result: passed\./.test(tallies[0]?.text)
+      && /^Feb 12, 2027 · House · Third reading and final passage: 40 yes, 55 no\. Reported result: failed\./.test(tallies[1]?.text),
+      JSON.stringify(tallies));
+    ok("each tally links to its roll call, or to the official bill page when it has no official link of its own",
+      tallies[0]?.link === rollCall && tallies[1]?.link === w.safeOfficialUrl(byId.HB1020) && /Roll call on the official bill page/.test(tallies[1]?.text),
+      JSON.stringify(tallies));
+    await closeBill();
+    w.fetch = nativeFetch;
+    w.loadBills();
+    await until(() => allListed() && cardOf("HB1020")?.querySelector(".status-badge")?.textContent === byId.HB1020.status);
   }
 
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */
