@@ -378,7 +378,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Offer the state’s daily tracking service as an immediate option alongside the unlaunched Sunday Brief. Clearly explain the separate site and account.
   - **Complete when** A reader can find the state tracking login from a bill, carry the ID over and understand that FiscalLens received no email address.
 
-- [ ] **I06** · #83 · D3 · 6–12k · **Offer an account-free updates feed**
+- [x] **I06** · #83 · D3 · 6–12k · **Offer an account-free updates feed**
   - Generate an Atom feed with separate entries for new filings, amended texts and procedural actions. Each item links back to the measure.
   - **Complete when** A feed reader accepts the file. Repeating a sync produces no duplicates, and editing a summary does not create legislative activity.
   - **Needs** C03, A02

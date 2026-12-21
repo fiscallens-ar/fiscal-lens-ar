@@ -61,6 +61,11 @@ jobs:
       - name: Build the plain list for readers without JavaScript
         run: python scripts/build_text_index.py
 
+      # An Atom feed of filings, new text versions and other actions (roadmap I06),
+      # from the same validated data. Summaries never feed it.
+      - name: Build the updates feed
+        run: python scripts/build_feed.py
+
       # meta.json changes on every successful run (its last_checked time), so the
       # site can say when the data was last confirmed, not just when it last
       # changed. That means one small bot commit per run even when no bill moved.
@@ -68,7 +73,7 @@ jobs:
       # never gets a list without the matching detail files.
       - name: Commit and push bill updates
         run: |
-          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/bills.html data/details)" ]; then
+          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/bills.html data/feed.xml data/details)" ]; then
             echo "Nothing to commit."
             exit 0
           fi
@@ -78,7 +83,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bills.json data/meta.json data/bills.html
+          git add data/bills.json data/meta.json data/bills.html data/feed.xml
           if [ -d data/details ]; then
             git add --all -- data/details
           fi

@@ -434,6 +434,8 @@ async function run() {
   ok("panel says the newsletter has not launched", /Not launched yet/.test(panel.textContent));
   ok("it points to the state's own bill tracking, and FiscalLens never sees the email",
     !!panel.querySelector('a[href="https://arkleg.state.ar.us/Bills/TrackingLogin"]') && /never sees your email/.test(panel.textContent));
+  ok("it offers the updates feed too, which needs no account (I06)",
+    !!panel.querySelector('a[href="./data/feed.xml"][type="application/atom+xml"]') && /No account at all\?/.test(panel.textContent));
   d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await wait(20);
   ok("Escape closes the panel", w.getComputedStyle(panel).display === "none" && trigger.getAttribute("aria-expanded") === "false");
@@ -651,6 +653,24 @@ async function run() {
     ok("the footer says FiscalLens is independent of the legislature and links to About and to the public code",
       /independent project\. It is not part of, or affiliated with, the Arkansas General Assembly/.test(spaces(footer?.textContent || ""))
       && !!footer?.querySelector('a[href="./about.html"]') && !!code && code.target === "_blank" && /noopener/.test(code.rel));
+  }
+
+  /* --- The updates feed (I06) ------------------------------------------------------ */
+  {
+    ok("feed readers can find the updates feed from the home page, and the footer links it",
+      d.querySelector('head link[rel="alternate"][type="application/atom+xml"]')?.getAttribute("href") === "./data/feed.xml"
+      && !!d.querySelector('.site-footer a[href="./data/feed.xml"]'));
+    const atom = "http://www.w3.org/2005/Atom";
+    const feed = new DOMParser().parseFromString(await (await fetch("../data/feed.xml", { cache: "no-store" })).text(), "application/xml");
+    const entries = [...feed.getElementsByTagNameNS(atom, "entry")];
+    const known = new Set(data.map((bill) => bill.bill_id));
+    const linksBack = (entry) => {
+      const match = /^https:\/\/fiscallens-ar\.github\.io\/fiscal-lens-ar\/\?bill=([A-Z]+\d+)$/.exec(entry.getElementsByTagNameNS(atom, "link")[0]?.getAttribute("href") || "");
+      return !!match && known.has(match[1]);
+    };
+    ok("the published feed is well-formed Atom, and every entry links back to a bill on FiscalLens",
+      !feed.querySelector("parsererror") && feed.documentElement.namespaceURI === atom && entries.length > 0 && entries.every(linksBack),
+      `${entries.length} entries`);
   }
 
   /* --- With JavaScript off (J08) --------------------------------------------------- */

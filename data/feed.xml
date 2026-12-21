@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:fiscallens-ar.github.io,2026:bill-activity</id>
+  <title>FiscalLens AR: Arkansas bill activity</title>
+  <subtitle>New filings, new versions of bill text and other actions in the 2027 Arkansas General Assembly, from LegiScan's copy of the official record.</subtitle>
+  <updated>2026-12-18T12:00:00Z</updated>
+  <link rel="self" type="application/atom+xml" href="https://fiscallens-ar.github.io/fiscal-lens-ar/data/feed.xml"/>
+  <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/"/>
+  <author><name>FiscalLens AR</name></author>
+  <rights>Legislative data from LegiScan, under CC BY 4.0.</rights>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1040/action/335194bdb54c3726</id>
+    <title>HB 1040 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1040"/>
+    <category term="filed"/>
+    <summary>To Create The Criminal Offense Of Unauthorized Operation Of An Unmanned Aircraft System Over Or In Close Proximity To A Military Installation; And To Declare An Emergency. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1039/action/335194bdb54c3726</id>
+    <title>HB 1039 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1039"/>
+    <category term="filed"/>
+    <summary>To Ensure Work Requirements For Certain Eligibility Populations Within The Arkansas Medicaid Program As Required By Federal Law. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1038/action/335194bdb54c3726</id>
+    <title>HB 1038 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1038"/>
+    <category term="filed"/>
+    <summary>To Create The Safety Net Fraud Prevention Act. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1037/action/335194bdb54c3726</id>
+    <title>HB 1037 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1037"/>
+    <category term="filed"/>
+    <summary>To Designate The Chickamauga Nation As A State-recognized Tribe. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1036/action/335194bdb54c3726</id>
+    <title>HB 1036 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1036"/>
+    <category term="filed"/>
+    <summary>To Clarify The Use Of Insurance Proceeds. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1035/action/335194bdb54c3726</id>
+    <title>HB 1035 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1035"/>
+    <category term="filed"/>
+    <summary>To Remove The Requirement To Participate In Training To Renew A License To Carry A Concealed Handgun; And To Remove The Requirement To Carry A Physical License To Carry A Concealed Handgun. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1034/action/335194bdb54c3726</id>
+    <title>HB 1034 filed</title>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1034"/>
+    <category term="filed"/>
+    <summary>To Create The Arkansas Safe And Accessible Changing Station Act. Filed Dec 18, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1033/action/61be124661369655</id>
+    <title>HB 1033 filed</title>
+    <updated>2026-12-17T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1033"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Concerning The Net Operating Loss Income Tax Deduction; And To Increase The Carry-forward Period For The Net Operating Loss Income Tax Deduction. Filed Dec 17, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1032/action/61be124661369655</id>
+    <title>HB 1032 filed</title>
+    <updated>2026-12-17T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1032"/>
+    <category term="filed"/>
+    <summary>To Create The Arkansas Farm And Food Protection Act; And To Prohibit Cultivated Food Products. Filed Dec 17, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1031/action/439e80c3f4538672</id>
+    <title>HB 1031 filed</title>
+    <updated>2026-12-16T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1031"/>
+    <category term="filed"/>
+    <summary>To Clarify The Certifying Authority Of Advanced Practice Registered Nurses And Physician Assistants. Filed Dec 16, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1030/action/439e80c3f4538672</id>
+    <title>HB 1030 filed</title>
+    <updated>2026-12-16T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1030"/>
+    <category term="filed"/>
+    <summary>To Establish The Medicaid Reimbursement Rate Review Act Of 2027; To Provide For Annual Medicaid Reimbursement Rate Reviews Of Medicaid Reimbursement Rates And Methodologies; And To Declare An Emergency. Filed Dec 16, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB13/action/b392a9c9072fb8a6</id>
+    <title>SB 13 filed</title>
+    <updated>2026-12-15T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB13"/>
+    <category term="filed"/>
+    <summary>To Establish Enhanced Public Notification Requirements For Data Centers; And To Provide Opportunities For Public Input. Filed Dec 15, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HJR1001/action/c1ca97fb145aca0d</id>
+    <title>HJR 1001 filed</title>
+    <updated>2026-12-15T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HJR1001"/>
+    <category term="filed"/>
+    <summary>An Amendment To The Arkansas Constitution To Create The Arkansas Taxpayer Bill Of Rights. Filed Dec 15, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1029/action/c1ca97fb145aca0d</id>
+    <title>HB 1029 filed</title>
+    <updated>2026-12-15T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1029"/>
+    <category term="filed"/>
+    <summary>To Include Genetic Counseling In The Definition Of "genetic Testing For An Inherited Gene Mutation" As The Definition Applies To Required Insurance Coverage For Testing For That Condition. Filed Dec 15, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1028/action/c1ca97fb145aca0d</id>
+    <title>HB 1028 filed</title>
+    <updated>2026-12-15T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1028"/>
+    <category term="filed"/>
+    <summary>To Prohibit Collection Of Retirement Benefits By Judges Who Have Been Convicted Of A Public Trust Crime. Filed Dec 15, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB12/action/3acfa696700e6458</id>
+    <title>SB 12 filed</title>
+    <updated>2026-12-14T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB12"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Concerning Medicare Supplement Policies; To Amend The Medicare Supplement Insurance Minimum Standards Act; And To Create An Annual Guaranteed-issue "birthday Rule" Enrollment Right. Filed Dec 14, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1027/action/21f135c798b18658</id>
+    <title>HB 1027 filed</title>
+    <updated>2026-12-14T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1027"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Concerning State-mandated Minimum Motor Vehicle Liability Insurance Coverage Requirements. Filed Dec 14, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1026/action/21f135c798b18658</id>
+    <title>HB 1026 filed</title>
+    <updated>2026-12-14T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1026"/>
+    <category term="filed"/>
+    <summary>To Increase The Production Capacities Of Small Breweries And Microbrewery-restaurants. Filed Dec 14, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1025/action/21f135c798b18658</id>
+    <title>HB 1025 filed</title>
+    <updated>2026-12-14T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1025"/>
+    <category term="filed"/>
+    <summary>To Transfer The Practice And Regulation Of Veterinary Medicine To The Arkansas Veterinary Medical Examining Committee; To Make Changes To The Arkansas Veterinary Medical Practice Act; And To Declare An Emergency. Filed Dec 14, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1024/action/21f135c798b18658</id>
+    <title>HB 1024 filed</title>
+    <updated>2026-12-14T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1024"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Concerning Property Taxes; To Exempt Certain Property From Taxation; And To Exempt The Homestead Of Persons Aged Sixty-five Or Older From Property Tax In Certain Circumstances. Filed Dec 14, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1023/action/90bd610ae4f552ea</id>
+    <title>HB 1023 filed</title>
+    <updated>2026-12-10T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1023"/>
+    <category term="filed"/>
+    <summary>To Require Secure Storage At The State Capitol Building And Multi-agency Complex Building For Persons Prohibited From Carrying A Firearm Into Those Buildings. Filed Dec 10, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1022/action/63988d2842c6aba9</id>
+    <title>HB 1022 filed</title>
+    <updated>2026-12-09T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1022"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Concerning Property Taxes; To Exempt Certain Property From Taxation; And To Exempt The Homestead Of Persons Aged Sixty-five Or Older From Property Tax In Certain Circumstances. Filed Dec 9, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1021/action/52e25074b745cf35</id>
+    <title>HB 1021 filed</title>
+    <updated>2026-12-08T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1021"/>
+    <category term="filed"/>
+    <summary>To Create The Arkansas Military Skills Credentialing Act. Filed Dec 8, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1020/action/8bd8ec0c32062575</id>
+    <title>HB 1020 filed</title>
+    <updated>2026-12-07T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1020"/>
+    <category term="filed"/>
+    <summary>To Create Sales And Use Tax Exemptions Related To Agriculture; And To Create A Sales And Use Tax Exemption For Certain Purchases Related To Fencing Materials. Filed Dec 7, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1019/action/8bd8ec0c32062575</id>
+    <title>HB 1019 filed</title>
+    <updated>2026-12-07T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1019"/>
+    <category term="filed"/>
+    <summary>To Create A Sales And Use Tax Exemption For Certain Purchases Related To Fencing Materials, Tractor Parts And Services, Grain Bin Elevator Parts And Services, And Forestry Equipment And Machinery Parts And Services. Filed Dec 7, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1018/action/8bd8ec0c32062575</id>
+    <title>HB 1018 filed</title>
+    <updated>2026-12-07T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1018"/>
+    <category term="filed"/>
+    <summary>To Prohibit A School From Serving Or Selling Ultra-processed Food On The School Campus During The Normal School Day. Filed Dec 7, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1017/action/8bd8ec0c32062575</id>
+    <title>HB 1017 filed</title>
+    <updated>2026-12-07T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1017"/>
+    <category term="filed"/>
+    <summary>To Mandate Coverage For Cooling Systems Used In Connection With Cancer Chemotherapy Treatment. Filed Dec 7, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1016/action/8bd8ec0c32062575</id>
+    <title>HB 1016 filed</title>
+    <updated>2026-12-07T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1016"/>
+    <category term="filed"/>
+    <summary>To Create A Sales And Use Tax Exemption For Sales Of Materials Used To Make Pens And Traps For Feral Hogs. Filed Dec 7, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1015/action/e444f91791fb561a</id>
+    <title>HB 1015 filed</title>
+    <updated>2026-12-04T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1015"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Concerning Voter Registration Lists; And To Provide Copies Of Death Certificates To The Secretary Of State And The County Clerk. Filed Dec 4, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB11/action/dcd4ef855aacc601</id>
+    <title>SB 11 filed</title>
+    <updated>2026-12-02T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB11"/>
+    <category term="filed"/>
+    <summary>To Create The Data Centers Pay Their Way Act; To Require Computational Load Owners And Operators To Pay The Cost Of Providing Service To A Data Center Facility; And To Prohibit A Utility From Passing On The Costs Of A Data Center. Filed Dec 2, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB10/action/703479c231c44914</id>
+    <title>SB 10 filed</title>
+    <updated>2026-12-01T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB10"/>
+    <category term="filed"/>
+    <summary>To Direct The Sale Of The Franklin County Property Purchased By The State For The Future Site Of A Correctional Facility. Filed Dec 1, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1014/action/42b306fa5a63a460</id>
+    <title>HB 1014 filed</title>
+    <updated>2026-12-01T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1014"/>
+    <category term="filed"/>
+    <summary>To Create The Inflation Reduction Act Of 2027. Filed Dec 1, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1013/action/e42e52ec1ddd4b07</id>
+    <title>HB 1013 filed</title>
+    <updated>2026-11-30T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1013"/>
+    <category term="filed"/>
+    <summary>To Amend The Arkansas Brighter Future Fund Plan Act; And To Adopt Changes In Federal Law Concerning Certain Tax-deferred Tuition Savings Programs. Filed Nov 30, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1012/action/e42e52ec1ddd4b07</id>
+    <title>HB 1012 filed</title>
+    <updated>2026-11-30T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1012"/>
+    <category term="filed"/>
+    <summary>To Create The Volunteer Healthcare Services Act. Filed Nov 30, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1011/action/e42e52ec1ddd4b07</id>
+    <title>HB 1011 filed</title>
+    <updated>2026-11-30T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1011"/>
+    <category term="filed"/>
+    <summary>To Create The Athletics, Activities, And Competitive Equity Reform Of 2027 Act. Filed Nov 30, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB9/action/74185b245ffdd2e1</id>
+    <title>SB 9 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB9"/>
+    <category term="filed"/>
+    <summary>To Terminate The Arkansas Health And Opportunity For Me Program; And To Transfer All Beneficiaries In The Arkansas Health And Opportunity For Me Program To The Traditional Arkansas Medicaid Program. Filed Nov 20, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1010/action/99dd7252536272f4</id>
+    <title>HB 1010 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1010"/>
+    <category term="filed"/>
+    <summary>To Create The Just Wage Act; To Amend The Law Resulting From Initiated Act 5 Of 2018; And To Repeal The Authorization To Pay Below Minimum Wage For Certain Employees And Employers. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1009/action/99dd7252536272f4</id>
+    <title>HB 1009 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1009"/>
+    <category term="filed"/>
+    <summary>To Create The Step Up Act; And To Raise The Minimum Wage Resulting From Initiated Act 5 Of 2018. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1008/action/99dd7252536272f4</id>
+    <title>HB 1008 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1008"/>
+    <category term="filed"/>
+    <summary>To Amend The Minimum Wage Act Of The State Of Arkansas; To Create The Uplift Act; And To Raise The Minimum Wage Resulting From Initiated Act 5 Of 2018. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1007/action/99dd7252536272f4</id>
+    <title>HB 1007 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1007"/>
+    <category term="filed"/>
+    <summary>To Create The Jacksyn Act; To Establish Youth Firework Protection Measures In This State; To Increase The Age To Purchase Fireworks; And To Require Adult Accompaniment For Certain Purchases Of Fireworks. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1006/action/99dd7252536272f4</id>
+    <title>HB 1006 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1006"/>
+    <category term="filed"/>
+    <summary>To Create The Jacksyn Act; To Establish Youth Firework Protection Measures In This State; To Increase The Age To Purchase Fireworks; And To Require Adult Supervision Of Minors Using Fireworks. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1005/action/99dd7252536272f4</id>
+    <title>HB 1005 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1005"/>
+    <category term="filed"/>
+    <summary>To Amend The Definition Of "mentally Incapacitated" As It Relates To Sexual Offenses. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1004/action/99dd7252536272f4</id>
+    <title>HB 1004 filed</title>
+    <updated>2026-11-20T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=HB1004"/>
+    <category term="filed"/>
+    <summary>To Amend The Law Regarding The Rights Of Property Owners' Associations And Homeowners' Associations In Relation To The Sale Of Tax-delinquent Land. Filed Nov 20, 2026, House. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB8/action/53975e54afcb7696</id>
+    <title>SB 8 filed</title>
+    <updated>2026-11-19T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB8"/>
+    <category term="filed"/>
+    <summary>To Provide That Boards Charged With The Management Of Penal Or Correctional Institutions Are Not Covered By Arkansas Constitution, Amendment 33; And Amending The Arkansas Constitution Under Arkansas Constitution, Article 5, § 1. Filed Nov 19, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB7/action/53975e54afcb7696</id>
+    <title>SB 7 filed</title>
+    <updated>2026-11-19T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB7"/>
+    <category term="filed"/>
+    <summary>To Remove The Application Of Arkansas Constitution, Amendment 33, To The Board Of Trustees Of The University Of Arkansas Or Its Successor; And Amending The Arkansas Constitution Under Arkansas Constitution, Article 5, § 1. Filed Nov 19, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB6/action/1e705534b5a562bb</id>
+    <title>SB 6 filed</title>
+    <updated>2026-11-17T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB6"/>
+    <category term="filed"/>
+    <summary>To Provide Additional Funding For Counties Using Certain State Tax Revenues; To Create The Bring It Home Fund; And To Declare An Emergency. Filed Nov 17, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB5/action/1e705534b5a562bb</id>
+    <title>SB 5 filed</title>
+    <updated>2026-11-17T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB5"/>
+    <category term="filed"/>
+    <summary>To Amend The Arkansas Children's Educational Freedom Account Program; And To Require A Participating School To Provide Certain Instruction In Social Studies. Filed Nov 17, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB4/action/1e705534b5a562bb</id>
+    <title>SB 4 filed</title>
+    <updated>2026-11-17T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB4"/>
+    <category term="filed"/>
+    <summary>To Create The Foreign Restricted Endowment Integrity Act. Filed Nov 17, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB3/action/5049786392fe95f7</id>
+    <title>SB 3 filed</title>
+    <updated>2026-11-16T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB3"/>
+    <category term="filed"/>
+    <summary>To Restrict The Future Land Use Of The Franklin County Property Purchased By The State For The Future Site Of A Correctional Facility; And To Execute And Record A Restrictive Covenant To Run With The Land. Filed Nov 16, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB2/action/5049786392fe95f7</id>
+    <title>SB 2 filed</title>
+    <updated>2026-11-16T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB2"/>
+    <category term="filed"/>
+    <summary>To Repeal The Generating Arkansas Jobs Act Of 2025. Filed Nov 16, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+</feed>
