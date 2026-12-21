@@ -2021,10 +2021,38 @@ async function run() {
     ok("a vote recorded without counts shows no numbers and no one as absent, and the list says these are totals (H08)",
       /^Feb 13, 2027 · House · Motion to expunge the vote\. Roll call on the official bill page/.test(tallies[2]?.text) && !/absent|\d+ (?:yes|no)/.test(tallies[2]?.text)
       && /These are totals; the roll call shows how each member voted\./.test(view.querySelector(".history").textContent), JSON.stringify(tallies));
+    ok("a step FiscalLens can't read with certainty gets no guess about who acts next, just the official page (G02)",
+      /^FiscalLens can't tell from the record it has, so it doesn't guess\. The official bill page/.test(recordRow(view, "Who acts next")), recordRow(view, "Who acts next"));
     await closeBill();
     w.fetch = nativeFetch;
     w.loadBills();
     await until(() => allListed() && cardOf("HB1020")?.querySelector(".status-badge")?.textContent === byId.HB1020.status);
+  }
+
+  /* ===== Who acts next (G02) ===== */
+  {
+    const box = d.createElement("div");
+    const step = (bill) => {
+      box.innerHTML = w.nextStepRow({ bill_id: "HB1004", isBill: true, status: "Introduced", committeeInfo: null, last_action_chamber: "House", ...bill });
+      return { text: spaces(box.querySelector("dd")?.textContent), link: box.querySelector("dd a")?.href };
+    };
+    const pending = step({ last_action: "Filed" });
+    const assigned = step({ committeeInfo: { id: 501, name: "REVENUE & TAXATION", chamber: "House" }, last_action: "Read the first time, rules suspended, read the second time and referred to the Committee on REVENUE & TAXATION- HOUSE" });
+    const withdrawn = step({ last_action: "Withdrawn by Author" });
+    const unknown = step({ last_action: "Placed on the calendar for the purpose of amendment" });
+    ok("a bill waiting to be referred, one in a committee and a withdrawn one each say who acts next, differently",
+      /^The House: it sends the bill to a committee\./.test(pending.text)
+      && /^The committee that has it, Revenue & Taxation \(House\): it can recommend that the bill pass, with or without changes, or not act on it\. A hearing is set only when the bill is on the committee's agenda\.$/.test(assigned.text)
+      && /^No one: its sponsor withdrew it, so no further step is expected\.$/.test(withdrawn.text),
+      [pending.text, assigned.text, withdrawn.text].join(" | "));
+    ok("an action it can't place, a record from before committees were kept, and a resolution get no guess, only the official page",
+      [unknown, step({ committeeInfo: undefined, last_action: "Filed" }), step({ bill_id: "HR1001", isBill: false, last_action: "Filed" })]
+        .every((result) => /^FiscalLens can't tell from the record it has, so it doesn't guess\./.test(result.text) && !!result.link?.startsWith("https://arkleg.state.ar.us/Bills/Detail?id=")),
+      unknown.text);
+    ok("after a committee recommends it, after the first chamber passes it, and once it is enrolled, the next decision maker is named",
+      /^The whole Senate: it can vote on the bill once it's on the chamber's calendar\.$/.test(step({ last_action: "Returned by the Committee, with the recommendation that it Do Pass", last_action_chamber: "Senate" }).text)
+      && /^The Senate: it sends the bill to a committee\.$/.test(step({ status: "Engrossed", last_action: "Read the third time and passed and ordered transmitted to the Senate." }).text)
+      && /^The governor, who can sign it, veto it, or let it become law without signing\.$/.test(step({ status: "Enrolled", last_action: "Delivered to the Governor" }).text));
   }
 
   /* ===== A long list: 2,000 bills arrive in batches (L05) ===== */

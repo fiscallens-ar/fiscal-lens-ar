@@ -2043,6 +2043,7 @@ function recordSection(bill) {
           <a class="record-more" href="./guide.html#steps">How a bill moves</a>` : ""}</dd></div>
         ${latestActionRow(bill)}
         ${committeeRow(bill)}
+        ${nextStepRow(bill)}
         <div><dt>Sources</dt><dd><a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page on arkleg.state.ar.us${NEW_TAB_MARK}</a>.
           Bill data from LegiScan. ${escapeHtml(billFreshnessText())}.</dd></div>
       </dl>
@@ -2120,6 +2121,46 @@ function committeeRow(bill) {
       <a class="record-more" href="./guide.html#committee-visit">Going to a committee meeting</a>`;
   }
   return `<div><dt>Committee</dt><dd>${text}</dd></div>`;
+}
+
+/**
+ * Who acts next (roadmap G02), only for states the record shows for certain. An
+ * expected step is never called scheduled: agendas and calendars set hearings and
+ * votes. Anything else says FiscalLens can't tell, and points to the official page.
+ */
+function nextStepRow(bill) {
+  const plain = describeAction(bill.last_action, bill.last_action_chamber);
+  const status = String(bill.status ?? "").trim().toLowerCase();
+  const home = { house: "House", senate: "Senate" }[measureInfo(bill.bill_id).chamber] || "";
+  const other = { House: "Senate", Senate: "House" }[home] || "";
+  const committee = bill.committeeInfo;
+  let text = "";
+  if (plain === "Withdrawn by its sponsor.") {
+    text = "No one: its sponsor withdrew it, so no further step is expected.";
+  } else if (bill.isBill && !isUnconfirmed(bill.status)) {
+    if (status === "passed") text = "No one in the legislature: it became law.";
+    else if (status === "vetoed") text = "The House and Senate: each can vote to override the veto.";
+    else if (status === "enrolled") text = "The governor, who can sign it, veto it, or let it become law without signing.";
+    else if (status === "introduced" || status === "engrossed") {
+      if (committee?.name) {
+        text = `The committee that has it, ${committeeLabel(committee)}: it can recommend that the bill pass, with or without changes, or not act on it. A hearing is set only when the bill is on the committee's agenda.`;
+      } else if (committee) {
+        text = "The committee that has it. The official bill page shows which one.";
+      } else if (committee === null && status === "introduced" && plain === "Filed." && home) {
+        text = `The ${home}: it sends the bill to a committee.${sessionPhase(dataMeta) === "prefile" ? " Bills filed before the session are sent once it opens on January 11, 2027." : ""}`;
+      } else if (committee === null && plain.startsWith("A committee recommended it pass")) {
+        text = `The whole ${bill.last_action_chamber === "House" || bill.last_action_chamber === "Senate" ? bill.last_action_chamber : "chamber"}: it can vote on the bill once it's on the chamber's calendar.`;
+      } else if (committee === null && status === "engrossed" && other && (plain === `Passed the ${home}.` || plain === `Arrived from the ${home}.`)) {
+        text = `The ${other}: it sends the bill to a committee.`;
+      }
+    }
+  }
+  if (!text) {
+    text = `FiscalLens can't tell from the record it has, so it doesn't guess. The <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">official bill page${NEW_TAB_MARK}</a> has the latest.`;
+  } else {
+    text = escapeHtml(text);
+  }
+  return `<div><dt>Who acts next</dt><dd>${text}</dd></div>`;
 }
 
 /** A sponsor with more than one bill here becomes a button that lists them all (older data: names only). */

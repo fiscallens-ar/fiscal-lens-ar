@@ -280,7 +280,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A re-referral updates the filter and current contact target while the old referral remains in history. Unknown assignments are explicit.
   - **Needs** C03
 
-- [ ] **G02** · #30 · D3 · 6–12k · **Explain who can act next**
+- [x] **G02** · #30 · D3 · 6–12k · **Explain who can act next**
   - Map verified procedural states to a short explanation of the decision maker and possible next action. Separate an expected step from a scheduled event.
   - **Complete when** A pending referral, assigned bill and withdrawn measure each give different guidance. An unknown step links to the record without a prediction.
   - **Needs** G01, C06
