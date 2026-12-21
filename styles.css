@@ -1816,6 +1816,34 @@ main {
   background: var(--tone-pending-bg);
 }
 
+.noscript-note p {
+  margin: 0;
+}
+
+/* The legislature's own bill lookup, a plain form that works without JavaScript (roadmap J08). */
+.state-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.state-lookup label {
+  flex: 1 0 100%;
+  font-weight: 500;
+}
+
+.state-lookup input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r);
+  padding: 0 12px;
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
 /* ---- Primary button: Retry, and the 404 page's way home -------------------- */
 .button-primary {
   display: inline-flex;

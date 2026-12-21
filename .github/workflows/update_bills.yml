@@ -56,6 +56,11 @@ jobs:
             python scripts/validate_bills.py data/bills.json --meta data/meta.json --details data/details
           fi
 
+      # Readers without JavaScript get every bill on one plain page (roadmap J08),
+      # built from the data that just passed validation.
+      - name: Build the plain list for readers without JavaScript
+        run: python scripts/build_text_index.py
+
       # meta.json changes on every successful run (its last_checked time), so the
       # site can say when the data was last confirmed, not just when it last
       # changed. That means one small bot commit per run even when no bill moved.
@@ -63,7 +68,7 @@ jobs:
       # never gets a list without the matching detail files.
       - name: Commit and push bill updates
         run: |
-          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/details)" ]; then
+          if [ -z "$(git status --porcelain -- data/bills.json data/meta.json data/bills.html data/details)" ]; then
             echo "Nothing to commit."
             exit 0
           fi
@@ -73,7 +78,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bills.json data/meta.json
+          git add data/bills.json data/meta.json data/bills.html
           if [ -d data/details ]; then
             git add --all -- data/details
           fi

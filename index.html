@@ -34,8 +34,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
-  <!-- Without JavaScript the loading placeholders would never go away. -->
-  <noscript><style>.skeleton-card, #results-count, #data-freshness, #session-banner, .list-toolbar { display: none !important; }</style></noscript>
+  <!-- Without JavaScript the loading placeholders would never go away, and the search, filters and buttons do nothing. -->
+  <noscript><style>.skeleton-card, #results-count, #data-freshness, #session-banner, .list-toolbar, .control-bar, .topbar-actions { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to the bill list</a>
@@ -209,7 +209,16 @@
 
     <section aria-label="Bills list">
       <noscript>
-        <p class="noscript-note">FiscalLens needs JavaScript to load and search the bill list. Turn it on, then reload the page.</p>
+        <div class="noscript-note">
+          <p>FiscalLens needs JavaScript to search and filter this list. Without it, read the
+            <a href="./data/bills.html">plain list of every bill</a>, or open a bill on the legislature's own site:</p>
+          <form class="state-lookup" action="https://arkleg.state.ar.us/Bills/Detail" method="get">
+            <label for="state-lookup-id">Bill number, such as SB9</label>
+            <input id="state-lookup-id" name="id" required pattern="[A-Za-z]{2,4}[0-9]{1,4}" autocomplete="off" spellcheck="false">
+            <input type="hidden" name="ddBienniumSession" value="2027/2027R">
+            <button class="button-primary" type="submit">Open on arkleg.state.ar.us</button>
+          </form>
+        </div>
       </noscript>
       <!-- The Saved view (shown once a bill is saved on this device), a link to this list, and a CSV download. -->
       <div class="list-toolbar">

@@ -653,6 +653,38 @@ async function run() {
       && !!footer?.querySelector('a[href="./about.html"]') && !!code && code.target === "_blank" && /noopener/.test(code.rel));
   }
 
+  /* --- With JavaScript off (J08) --------------------------------------------------- */
+  {
+    /** A page in a sandboxed frame without allow-scripts, which runs it as if JavaScript were turned off. */
+    const withoutScripts = (src) => new Promise((resolve) => {
+      const box = document.createElement("iframe");
+      box.setAttribute("sandbox", "allow-same-origin");
+      box.style.cssText = "position:absolute;left:-9999px;width:390px;height:844px;border:0";
+      box.addEventListener("load", () => resolve(box), { once: true });
+      box.src = src;
+      document.body.appendChild(box);
+    });
+    const home = await withoutScripts("../index.html");
+    const note = home.contentDocument.querySelector(".noscript-note");
+    const lookup = note?.querySelector("form.state-lookup");
+    ok("with JavaScript off, the list page links the plain list and offers the legislature's own 2027 lookup, which needs no FiscalLens data",
+      !!note && note.getBoundingClientRect().height > 0 && !!note.querySelector('a[href="./data/bills.html"]')
+      && lookup?.action === "https://arkleg.state.ar.us/Bills/Detail" && lookup.method === "get"
+      && lookup.querySelector('input[name="ddBienniumSession"]')?.value === "2027/2027R" && !!lookup.querySelector('input[name="id"]')?.required,
+      note ? spaces(note.textContent) : "no notice shown");
+    home.remove();
+    const list = await withoutScripts("../data/bills.html");
+    const sb9 = list.contentDocument.getElementById("SB9")?.querySelector("a");
+    const sb9Url = sb9 ? new URL(sb9.href) : null;
+    ok("the plain list finds SB 9 by its number and links its official page for the 2027 session, says when the data was checked, and has no scripts",
+      sb9?.textContent === "SB 9" && sb9Url.hostname === "arkleg.state.ar.us" && sb9Url.searchParams.get("id") === "sb9"
+      && sb9Url.searchParams.get("ddBienniumSession") === "2027/2027R"
+      && /Data checked \w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M C[SD]T\./.test(list.contentDocument.body.textContent)
+      && !!list.contentDocument.querySelector("form.state-lookup") && !list.contentDocument.querySelector("script"),
+      sb9?.href || "SB9 not found");
+    list.remove();
+  }
+
   /* --- Large text on a phone (J04) ------------------------------------------------ */
   {
     d.documentElement.style.fontSize = "32px"; // what a reader's 200% text setting does to every rem size

@@ -426,7 +426,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** Record anonymous task outcomes. Revise any prompt missed by two or more people and retest with new readers. Avoid collecting personal benefit details.
   - **Needs** B01, C05
 
-- [ ] **J08** · #82 · D2 · 6–12k · **Offer a usable no-script route**
+- [x] **J08** · #82 · D2 · 6–12k · **Offer a usable no-script route**
   - Extend the existing JavaScript notice with a generated text index and state lookup. Include ID, legal title, last check and official link.
   - **Complete when** With scripting disabled, a reader can locate SB9 and reach the correct session. A missing data file still leaves the state lookup available.
   - **Needs** A08
