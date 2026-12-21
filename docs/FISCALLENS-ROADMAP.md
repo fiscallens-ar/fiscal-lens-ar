@@ -344,7 +344,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A verified match reaches the intended filing or a reproducible official search. Ambiguous identities give search instructions without attributing a donor.
   - **Needs** H02
 
-- [ ] **H07** · #78 · D2 · 3–6k · **Build a neutral contact reference**
+- [x] **H07** · #78 · D2 · 3–6k · **Build a neutral contact reference**
   - Show the official public contact page for the relevant committee or the reader’s representative. Provide the bill ID, version and section as copyable context.
   - **Complete when** The reader chooses a recipient and writes their own message. No automated send, personal address capture or implied endorsement occurs.
   - **Needs** H01, G01

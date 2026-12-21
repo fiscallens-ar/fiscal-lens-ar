@@ -2006,6 +2006,14 @@ function recordNotices(bill) {
   return notes.map((text) => `<p class="record-notice">${escapeHtml(text)}</p>`).join("");
 }
 
+/** What to name when writing to a legislator (roadmap H07): the bill, its session, its latest text once known, the official page. Copied, never sent. */
+function contactText(bill, details) {
+  const latest = details?.latest_text;
+  const version = latest && typeof latest === "object" && isText(latest.type)
+    ? `Latest text: ${latest.type}${isDay(latest.date) ? `, ${formatDate(latest.date)}` : ""}\n` : "";
+  return `${bill.displayId}, 2027 regular session of the Arkansas General Assembly\nTitle: ${bill.title}\n${version}Official page: ${safeOfficialUrl(bill)}`;
+}
+
 /** Official district finders (roadmap H01). Both take a home address; FiscalLens never sees it. */
 const HOUSE_FINDER_URL = "https://www.arkansashouse.org/learn/district-map/";
 const SENATE_FINDER_URL = "https://senate.arkansas.gov/senators/senator-search/";
@@ -2049,6 +2057,12 @@ function recordSection(bill) {
         <a href="${HOUSE_FINDER_URL}" target="_blank" rel="noopener noreferrer">Arkansas House district map${NEW_TAB_MARK}</a> and the
         <a href="${SENATE_FINDER_URL}" target="_blank" rel="noopener noreferrer">Arkansas Senate's senator search${NEW_TAB_MARK}</a>.
         A ZIP code can cover more than one district, so a full address is more exact. Both are official legislature sites, and FiscalLens never sees what you enter there.</p>
+      <div class="contact-context">
+        <p class="state-alerts"><strong>Writing to them?</strong> Name the bill exactly, and add the section number if you mean one part of it.
+          You choose who to write to and what to say, and you send it yourself. FiscalLens sends nothing and takes no side.</p>
+        <pre class="contact-text">${escapeHtml(contactText(bill, detailCache.get(bill.bill_id)?.data))}</pre>
+        <button type="button" class="contact-copy">Copy the bill reference</button>
+      </div>
       ${reportMarkup(bill)}
     </section>`;
 }
@@ -2190,6 +2204,8 @@ async function loadHistory(bill) {
   if (!body || currentModalBillId !== bill.bill_id) return;
   body.innerHTML = historyMarkup(bill, result);
   body.removeAttribute("aria-busy");
+  const contact = modalContent.querySelector(".contact-text");
+  if (contact && result.status === "ok") contact.textContent = contactText(bill, result.data);
 }
 
 /** An https link to the legislature or LegiScan, or "" for anything else. */
@@ -2538,6 +2554,13 @@ modalContent.addEventListener("click", (event) => {
   }
   if (event.target.closest(".report-post")) {
     trackEvent("feedback_sent", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "github" });
+    return;
+  }
+  const copyContact = event.target.closest(".contact-copy");
+  if (copyContact) {
+    copyText(modalContent.querySelector(".contact-text")?.textContent || "").then((copied) => {
+      flashButton(copyContact, copied ? "Bill reference copied" : "Couldn't copy: select the text and copy it");
+    });
     return;
   }
   const copyReport = event.target.closest(".report-copy");

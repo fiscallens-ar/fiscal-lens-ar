@@ -327,6 +327,17 @@ async function run() {
     && /Arkansas House/.test(houseFinder.textContent) && /Arkansas Senate/.test(senateFinder.textContent)
     && /ZIP code can cover more than one district/.test(finders.textContent) && /never sees what you enter/.test(finders.textContent)
     && !content.querySelector('input[autocomplete*="address"], input[name*="address" i], input[name*="zip" i]'));
+  const contactBox = content.querySelector(".contact-context");
+  const contactExpected = `HB 1014, 2027 regular session of the Arkansas General Assembly\nTitle: ${byId.HB1014.title}\nOfficial page: ${w.safeOfficialUrl(byId.HB1014)}`;
+  let contactCopied = "";
+  Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { contactCopied = text; return w.Promise.resolve(); } } });
+  contactBox?.querySelector(".contact-copy")?.click();
+  await wait(20);
+  delete w.navigator.clipboard; // back to the browser's own
+  ok("writing to a legislator: a copyable reference names the bill, its session, title and official page, and nothing is sent (H07)",
+    contactBox?.querySelector(".contact-text")?.textContent === contactExpected && contactCopied === contactExpected
+    && /You choose who to write to and what to say, and you send it yourself\. FiscalLens sends nothing and takes no side\./.test(spaces(contactBox.textContent))
+    && !contactBox.querySelector("form, input, textarea, a[href^='mailto:']"), contactCopied || contactBox?.querySelector(".contact-text")?.textContent);
   ok("URL carries ?bill=HB1014 while open", w.location.search.includes("bill=HB1014"));
 
   content.querySelector(".detail-section").dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
@@ -1879,6 +1890,8 @@ async function run() {
       && /House Amendment No\. 1 \(House\), Dec 1, 2026\. Adopted\. Changes the effective date\. Read it/.test(spaces(history.textContent))
       && /Introduced, Nov 20, 2026\. Read this version/.test(spaces(history.textContent)) && /Amended, Dec 1, 2026\.(?! Read)/.test(spaces(history.textContent))
       && /Fiscal Note, Nov 25, 2026\. Open it/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
+    ok("once the history loads, the copyable reference adds the latest text version (H07)",
+      /\nLatest text: Amended, Dec 1, 2026\nOfficial page: /.test(view.querySelector(".contact-text")?.textContent || ""), view.querySelector(".contact-text")?.textContent);
     ok("the newest text version is named above the list, without a link when its link isn't official (A02)",
       /Versions of the bill text\s*Latest official text: Amended, Dec 1, 2026\. Introduced/.test(spaces(history.textContent)), spaces(history.textContent).slice(-700));
     const links = [...history.querySelectorAll("a")];

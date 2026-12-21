@@ -2076,6 +2076,7 @@ svg {
 .print-bill,
 .report-preview-button,
 .report-copy,
+.contact-copy,
 .calc-reset,
 .empty-action,
 .notice-action {
@@ -2100,6 +2101,7 @@ svg {
 .print-bill:hover,
 .report-preview-button:hover,
 .report-copy:hover,
+.contact-copy:hover,
 .calc-reset:hover,
 .empty-action:hover,
 .notice-action:hover {
@@ -2303,7 +2305,18 @@ svg {
   outline: none;
 }
 
-.report-text {
+.contact-context {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.contact-context .state-alerts {
+  margin: 0;
+}
+
+.report-text,
+.contact-text {
   max-height: 220px;
   margin: 0;
   overflow: auto;
