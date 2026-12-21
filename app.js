@@ -2213,7 +2213,9 @@ const datedLabel = (entry) => (isDay(entry.date) ? `, ${dayOf(entry)}` : "");
 function historyMarkup(bill, result) {
   const official = `<a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">See the history on arkleg.state.ar.us${NEW_TAB_MARK}</a>`;
   if (result.status === "missing") {
-    return `<p class="history-status">The full history of ${billRef(bill.displayId)} isn't in FiscalLens yet. It's added at the next data update. ${official}</p>`;
+    const checked = checkedAt();
+    const when = checked && !Number.isNaN(checked.getTime()) ? ` (the data was last checked ${escapeHtml(formatArkansasTime(checked))})` : "";
+    return `<p class="history-status">The full history of ${billRef(bill.displayId)} isn't in FiscalLens yet${when}. It's added at the next data update. ${official}</p>`;
   }
   if (result.status === "error") {
     return `<p class="history-status">The history didn't load (${escapeHtml(result.detail)}). <button type="button" class="link-button" data-history-retry>Try again</button> ${official}</p>`;
@@ -2228,10 +2230,15 @@ function historyMarkup(bill, result) {
   const parts = [timelineMarkup(bill, history)];
 
   const votes = entriesOf(details, "votes", (vote) => isDay(vote.date) && isText(vote.description));
+  const fetchedAt = typeof details.fetched === "string" && !Number.isNaN(Date.parse(details.fetched)) ? formatArkansasTime(new Date(details.fetched)) : "";
   if (votes.length > 0) {
     parts.push(`<h4 class="history-subhead">Recorded votes</h4>
-      <p class="history-note">Each vote is on the motion named, such as an amendment or a committee's recommendation, which isn't always the bill's final passage.</p>
+      <p class="history-note">Each vote is on the motion named, such as an amendment or a committee's recommendation, which isn't always the bill's final passage. These are totals; the roll call shows how each member voted.</p>
       <ul class="history-list">${votes.map((vote) => voteMarkup(vote, bill)).join("")}</ul>`);
+  } else {
+    // No roll call is not a vote with everyone absent: say what was checked, and when (roadmap H08).
+    parts.push(`<h4 class="history-subhead">Recorded votes</h4>
+      <p class="history-note">No roll calls are in LegiScan's copy of the record${fetchedAt ? ` as of ${escapeHtml(fetchedAt)}` : ""}. A vote taken by voice has no roll call, so it isn't listed here; the actions above keep the official wording.</p>`);
   }
   const texts = entriesOf(details, "texts", (text) => isText(text.type));
   if (texts.length > 0) {
@@ -2258,8 +2265,7 @@ function historyMarkup(bill, result) {
         return `<li>${escapeHtml(label)}${datedLabel(item)}.${documentLink(item.url, "Open it")}</li>`;
       }).join("")}</ul>`);
   }
-  const fetched = typeof details.fetched === "string" && !Number.isNaN(Date.parse(details.fetched))
-    ? `, fetched ${formatArkansasTime(new Date(details.fetched))}, after the bill's latest change` : "";
+  const fetched = fetchedAt ? `, fetched ${fetchedAt}, after the bill's latest change` : "";
   parts.push(`<p class="provenance">From LegiScan's copy of the official record${escapeHtml(fetched)}. Actions on the same day are in the order LegiScan reports them. The official bill page is the record. ${official}</p>`);
   return parts.join("");
 }

@@ -349,7 +349,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** The reader chooses a recipient and writes their own message. No automated send, personal address capture or implied endorsement occurs.
   - **Needs** H01, G01
 
-- [ ] **H08** · #50 · D2 · 3–6k · **Explain gaps in recorded votes**
+- [x] **H08** · #50 · D2 · 3–6k · **Explain gaps in recorded votes**
   - Distinguish a voice vote, a tally without named votes, missing data and a pending vote. Use source language rather than guessing the reason.
   - **Complete when** A meeting with no roll call cannot generate an all-absent list. Each unavailable state names what was checked and when.
   - **Needs** H04

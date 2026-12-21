@@ -1741,7 +1741,7 @@ async function run() {
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
       "details/HB1008.json": detailRoute("HB1008", () => w.Promise.resolve(jsonResponse(w, details))),
       "details/HB1011.json": detailRoute("HB1011", () => w.Promise.resolve(jsonResponse(w, brief("HB1011", [{ date: "2026-12-10", action: "Filed", chamber: "House" }],
-        { texts: [{ date: "2026-12-10", type: "Introduced" }, { date: "2026-12-10", type: "Amended" }], latest_text: null })))),
+        { fetched: "2026-12-17T18:00:00Z", texts: [{ date: "2026-12-10", type: "Introduced" }, { date: "2026-12-10", type: "Amended" }], latest_text: null })))),
       "details/HB1012.json": detailRoute("HB1012", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1012", [{ date: "2026-12-10", action: "Filed", chamber: "House" }]), change_hash: "newer" }))),
       "details/HB1014.json": detailRoute("HB1014", () => w.Promise.resolve(jsonResponse(w, { error: "not found" }, 404))),
       "details/HB1016.json": detailRoute("HB1016", () => w.Promise.resolve(jsonResponse(w, { oops: true }, 500))),
@@ -1902,6 +1902,9 @@ async function run() {
     ok("if the list's latest action isn't in the history yet, it says so instead of quietly disagreeing",
       /The latest action shown on the list \(Dec 18, 2026\) isn't the last entry here yet\. The official bill page is the record\./.test(spaces(view.querySelector(".history").textContent)),
       spaces(view.querySelector(".history").textContent));
+    ok("with no roll call recorded, it says what was checked and when, not that anyone was absent (H08)",
+      /Recorded votes No roll calls are in LegiScan's copy of the record as of .+ C[SD]T\. A vote taken by voice has no roll call, so it isn't listed here/.test(spaces(view.querySelector(".history").textContent))
+      && !/absent/i.test(view.querySelector(".history").textContent), spaces(view.querySelector(".history").textContent));
     const versionNote = [...view.querySelectorAll(".history-note")].find((note) => /which version is the latest/.test(note.textContent));
     ok("versions that can't be put in order name no latest text and link the official record instead (A02)",
       /^The record doesn't say which version is the latest, so FiscalLens doesn't name one\. See every version on arkleg\.state\.ar\.us/.test(spaces(versionNote?.textContent || ""))
@@ -1911,7 +1914,7 @@ async function run() {
     view = await openCard("HB1014");
     await until(() => !view.querySelector(".history-body[aria-busy]"));
     ok("a history not published yet says so and links the official history",
-      /^History The full history of HB 1014 isn't in FiscalLens yet\. It's added at the next data update\. See the history on arkleg\.state\.ar\.us/.test(spaces(view.querySelector(".history").textContent))
+      /^History The full history of HB 1014 isn't in FiscalLens yet \(the data was last checked .+ C[SD]T\)\. It's added at the next data update\. See the history on arkleg\.state\.ar\.us/.test(spaces(view.querySelector(".history").textContent))
       && view.querySelector(".history a")?.href.startsWith("https://arkleg.state.ar.us/"), spaces(view.querySelector(".history").textContent));
     await closeBill();
     view = await openCard("HB1016");
@@ -1984,6 +1987,7 @@ async function run() {
         votes: [
           { date: "2027-02-10", description: "Amendment No. 1", chamber: "House", yea: 60, nay: 30, passed: true, url: rollCall },
           { date: "2027-02-12", description: "Third reading and final passage", chamber: "House", yea: 40, nay: 55, passed: false },
+          { date: "2027-02-13", description: "Motion to expunge the vote", chamber: "House" },
         ],
       })),
       "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
@@ -2001,6 +2005,9 @@ async function run() {
     ok("each tally links to its roll call, or to the official bill page when it has no official link of its own",
       tallies[0]?.link === rollCall && tallies[1]?.link === w.safeOfficialUrl(byId.HB1020) && /Roll call on the official bill page/.test(tallies[1]?.text),
       JSON.stringify(tallies));
+    ok("a vote recorded without counts shows no numbers and no one as absent, and the list says these are totals (H08)",
+      /^Feb 13, 2027 · House · Motion to expunge the vote\. Roll call on the official bill page/.test(tallies[2]?.text) && !/absent|\d+ (?:yes|no)/.test(tallies[2]?.text)
+      && /These are totals; the roll call shows how each member voted\./.test(view.querySelector(".history").textContent), JSON.stringify(tallies));
     await closeBill();
     w.fetch = nativeFetch;
     w.loadBills();
