@@ -1,13 +1,20 @@
 name: Checks
 
-# Runs the test suite on every push to main and every pull request.
-# (The sync bot's own commits don't trigger this; its workflow validates its
-# data itself before committing.)
+# Runs the test suite on every push to main and every pull request. publish.yml
+# also runs it, on the exact commit about to go live, including the sync bot's
+# (whose own push starts no workflow).
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit to check (blank: the one that started the run)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -18,6 +25,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -1,0 +1,92 @@
+name: Publish the site
+
+# Publishes GitHub Pages only from a commit that passed the checks (roadmap L03).
+# Every push to main and every run of the bot that updates the bills go through
+# the same validation, unit and browser tests (checks.yml) first; a commit that
+# fails them never goes live, and the site keeps the last good version.
+#
+# It takes over only once Settings -> Pages -> Source says "GitHub Actions".
+# Until then Pages keeps publishing straight from the main branch, and this
+# workflow runs the checks, then skips publishing with a notice.
+#
+# To put an earlier good version back: Actions -> Publish the site -> Run
+# workflow, with that commit's SHA. It is checked again before it goes live.
+on:
+  push:
+    branches: [main]
+  # The bot pushes with GITHUB_TOKEN, which starts no push-triggered workflow,
+  # so its updates come through here once its run finishes.
+  workflow_run:
+    workflows: ["Update Arkansas legislative bills"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit to publish (blank: the latest on main)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer one waits instead of cancelling a deploy halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    # A bot run that failed pushed nothing, so there is nothing new to check.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/checks.yml
+    with:
+      ref: ${{ inputs.ref || github.sha }}
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check that Pages publishes from this workflow
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build_type=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/pages" \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin).get("build_type") or "")' || true)
+          if [ "$build_type" = "workflow" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The checks passed, but Pages still publishes straight from the branch (build type: ${build_type:-unknown}). Set Settings -> Pages -> Source to GitHub Actions so only checked commits go live."
+          fi
+
+      - name: Check out the checked commit
+        if: steps.source.outputs.publish == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Set up Pages
+        if: steps.source.outputs.publish == 'true'
+        uses: actions/configure-pages@v5
+
+      # The same files the branch published: the whole repository except .git and .github.
+      - name: Package the site
+        if: steps.source.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Publish
+        id: deployment
+        if: steps.source.outputs.publish == 'true'
+        uses: actions/deploy-pages@v4

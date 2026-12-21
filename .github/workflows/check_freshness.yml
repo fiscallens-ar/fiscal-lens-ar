@@ -1,0 +1,41 @@
+name: Watch for missed data updates
+
+# Every 3 hours, reads data/meta.json from the live site and opens one GitHub
+# issue if the data has gone two update cycles without a successful check
+# (scripts/check_freshness.py, roadmap L02). The issue closes itself once the
+# data updates. GitHub emails the repository's watchers about new issues.
+# To try the alert, press "Run workflow" with "Send a test alert" ticked; the
+# next scheduled check closes the test issue.
+on:
+  schedule:
+    # Minute 53, away from the bot's minute 17 and the top of the hour.
+    - cron: "53 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send a test alert"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Standard library only, so nothing to install.
+      - name: Check when the live data last updated
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/check_freshness.py ${{ inputs.test && '--test' || '' }}
