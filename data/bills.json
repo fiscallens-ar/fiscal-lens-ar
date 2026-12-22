@@ -22,10 +22,16 @@
         "district": "HD-083"
       }
     ],
-    "what_it_does": "This bill amends existing laws concerning the rights of property owners' associations and homeowners' associations regarding the sale of tax-delinquent land. It modifies the legal processes and notice requirements associated with how these associations may interact with tax-delinquent properties within their jurisdictions.",
-    "supporters_argue": "Proponents may argue that the legislation helps communities protect property values and maintain neighborhood standards by giving associations better mechanisms to address abandoned or tax-delinquent lots. Clearer legal rights can streamline the process for associations to resolve outstanding dues and property maintenance issues.",
-    "critics_argue": "Opponents or cautious observers might contend that altering the rights concerning tax-delinquent land sales could complicate proceedings for local tax authorities or previous property owners. Concerns may also exist regarding potential impacts on the rights of other bidders or entities participating in tax-delinquent land sales.",
-    "category": "Business & Law"
+    "what_it_does": "Would change how property and homeowners associations handle tax-delinquent land sales. It gives associations the exclusive first right to purchase tax-delinquent property located within their association before other buyers.",
+    "supporters_argue": "Proponents may argue that this gives community associations a fair way to recover unpaid association fees from tax-delinquent properties.",
+    "critics_argue": "Opponents may argue that adding exclusive purchasing rights and mandatory fee agreements complicates the standard state land auction process for other buyers.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467074,
+    "summary_input_hash": "d335d2c0dc257166"
   },
   {
     "bill_id": "HB1005",
@@ -50,10 +56,16 @@
         "district": "HD-075"
       }
     ],
-    "what_it_does": "This bill amends the definition of 'mentally incapacitated' as it relates to sexual offenses in the state code. It updates the legal terminology and criteria used to determine a person's ability to legally consent.",
-    "supporters_argue": "Proponents generally argue that updating legal definitions helps clarify criminal statutes and provides better protection for vulnerable individuals. Such changes are often intended to ensure that the law accurately reflects modern understanding of consent and mental capacity.",
-    "critics_argue": "Potential concerns might involve whether the revised definition is sufficiently precise to avoid ambiguity in criminal prosecutions. Critics or legal analysts sometimes debate whether changes to statutory definitions could unintentionally complicate existing case law.",
-    "category": "Business & Law"
+    "what_it_does": "Would change how the law defines being mentally incapacitated during sexual offenses. The update applies when someone is under the influence of substances, regardless of whether the consumption was voluntary or involuntary.",
+    "supporters_argue": "Proponents argue that updating the definition ensures the law clearly protects individuals who are unable to communicate consent or appreciate their conduct due to substances.",
+    "critics_argue": "Opponents or cautious observers might debate the legal distinctions between voluntary and involuntary consumption when establishing accountability in sexual offenses.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467108,
+    "summary_input_hash": "be6a9e5ffb2e38e6"
   },
   {
     "bill_id": "HB1006",
@@ -78,10 +90,16 @@
         "district": "HD-063"
       }
     ],
-    "what_it_does": "This legislation creates The Jacksyn Act to establish youth firework protection measures in the state. It increases the minimum age to purchase fireworks and requires adult supervision for minors using them.",
-    "supporters_argue": "Proponents may argue that raising the purchase age and mandating adult supervision will enhance public safety and reduce accidental injuries among minors.",
-    "critics_argue": "Opponents might contend that the restrictions impose unnecessary regulations on personal freedom and retail businesses.",
-    "category": "Business & Law"
+    "what_it_does": "Would change age restrictions and supervision rules for fireworks. It raises the minimum age to purchase fireworks from under twelve (12) to under eighteen (18) years of age and requires a responsible adult to supervise anyone under eighteen (18) at all times while using fireworks.",
+    "supporters_argue": "Proponents likely argue that these measures protect minors from injury by ensuring they are supervised and restricted from purchasing fireworks independently.",
+    "critics_argue": "Opponents might argue that raising the age limit and requiring constant adult supervision imposes unnecessary restrictions on older teenagers and families.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467116,
+    "summary_input_hash": "6c033d88b96131ff"
   },
   {
     "bill_id": "HB1007",
@@ -106,10 +124,16 @@
         "district": "HD-063"
       }
     ],
-    "what_it_does": "The bill creates The Jacksyn Act to establish youth firework protection measures in Arkansas. It increases the minimum age to purchase fireworks and requires adult accompaniment for certain firework purchases.",
-    "supporters_argue": "Proponents may argue that raising the purchase age and requiring adult supervision helps prevent injuries and promotes safety among minors handling fireworks.",
-    "critics_argue": "Opponents might contend that the restrictions place an undue burden on young adults or consumers, and could potentially impact sales for seasonal fireworks businesses.",
-    "category": "Business & Law"
+    "what_it_does": "Would change age limits and supervision rules for buying and using fireworks. It raises the minimum purchase age from twelve to sixteen years, requires adults aged twenty-one or older to accompany buyers aged sixteen and seventeen, and requires adult supervision for anyone under sixteen using fireworks.",
+    "supporters_argue": "Proponents suggest that increasing age requirements and mandating adult supervision will improve safety and reduce injuries related to youth handling fireworks.",
+    "critics_argue": "Opponents may argue that the restrictions add unnecessary regulations on older teenagers and families who traditionally purchase and use fireworks together.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467104,
+    "summary_input_hash": "2293fcb877b75967"
   },
   {
     "bill_id": "HB1008",
@@ -134,10 +158,16 @@
         "district": "HD-063"
       }
     ],
-    "what_it_does": "This bill amends the Minimum Wage Act of the State of Arkansas and creates the Uplift Act. It aims to raise the minimum wage established by Initiated Act 5 of 2018.",
-    "supporters_argue": "Proponents of raising the minimum wage typically argue that it helps low-income workers keep pace with the rising cost of living and stimulates local economic activity.",
-    "critics_argue": "Opponents often contend that higher mandatory wages can increase operational costs for businesses, potentially leading to reduced hiring or higher prices for consumers.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would raise the minimum wage for employees in Arkansas. It sets the new minimum wage rate at fifteen dollars ($15.00) per hour beginning January 1, 2028.",
+    "supporters_argue": "Proponents generally argue that raising the minimum wage helps workers keep up with the cost of living and improves their financial stability.",
+    "critics_argue": "Opponents generally argue that a higher mandatory wage can increase operational costs for businesses and potentially lead to fewer job opportunities.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467139,
+    "summary_input_hash": "2d8d018acb920c8b"
   },
   {
     "bill_id": "HB1009",
@@ -162,10 +192,16 @@
         "district": "HD-063"
       }
     ],
-    "what_it_does": "This bill creates the Step Up Act. It establishes provisions to raise the minimum wage established by Initiated Act 5 of 2018.",
-    "supporters_argue": "Supporters often argue that raising the minimum wage helps lift low-income workers out of poverty and keeps pace with the cost of living.",
-    "critics_argue": "Critics frequently argue that higher minimum wages can increase labor costs for businesses and potentially lead to reduced hiring or higher consumer prices.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would raise the state minimum wage for employees. It sets the rate to thirteen dollars and fifty cents per hour on the effective date of the act, and to fifteen dollars per hour one year later.",
+    "supporters_argue": "Proponents may argue that raising the minimum wage helps workers keep up with the cost of living and improves their standard of life.",
+    "critics_argue": "Opponents may argue that higher mandatory wages could increase operational costs for businesses and potentially lead to reduced hiring or higher prices.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467144,
+    "summary_input_hash": "1c2dcbbb896919d9"
   },
   {
     "bill_id": "HB1010",
@@ -190,10 +226,16 @@
         "district": "HD-063"
       }
     ],
-    "what_it_does": "This bill creates the Just Wage Act and amends the law resulting from Initiated Act 5 of 2018. It repeals the authorization to pay below the minimum wage for certain employees and employers.",
-    "supporters_argue": "Proponents argue that eliminating subminimum wage exemptions ensures fair compensation and a basic standard of living for all workers, including individuals with disabilities.",
-    "critics_argue": "Opponents may contend that removing subminimum wage provisions could reduce employment opportunities for vulnerable workers if employers cannot absorb the increased labor costs.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would require all employers in Arkansas to pay the standard minimum wage. It removes exemptions that allowed lower pay for small businesses, full-time students, learners, apprentices, and individuals with disabilities.",
+    "supporters_argue": "Proponents suggest that ensuring a standard minimum wage promotes fairness and provides adequate compensation for all workers.",
+    "critics_argue": "Opponents may argue that removing exemptions could reduce employment opportunities for students and individuals with disabilities or place financial burdens on very small businesses.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467142,
+    "summary_input_hash": "1a369894816c3ccc"
   },
   {
     "bill_id": "HB1011",
@@ -218,10 +260,16 @@
         "district": "HD-007"
       }
     ],
-    "what_it_does": "The bill creates the Athletics, Activities, And Competitive Equity Reform Of 2027 Act. Specific rules and regulatory mechanisms for school athletics and activities are established under this legislation.",
-    "supporters_argue": "Proponents generally argue that such reforms promote fairness and competitive balance in school athletic and extracurricular programs. They contend that clear guidelines are necessary to ensure equitable opportunities for all participants.",
-    "critics_argue": "Opponents often raise concerns regarding the potential administrative burden of implementing new sports and activity mandates. Some argue that legislative intervention in school athletics may restrict local institutional flexibility.",
-    "category": "Education"
+    "what_it_does": "Would create a new act regarding athletics and activities for students. The act is titled the Athletics, Activities, and Competitive Equity Reform of 2027 Act.",
+    "supporters_argue": "Proponents suggest the act may help address competitive equity in school athletics and activities.",
+    "critics_argue": "Opponents might question the necessity or potential impacts of creating new reforms for school athletics and activities.",
+    "category": "Education",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467721,
+    "summary_input_hash": "d31958f25fdbb644"
   },
   {
     "bill_id": "HB1012",
@@ -246,10 +294,16 @@
         "district": "HD-050"
       }
     ],
-    "what_it_does": "The bill creates the Volunteer Healthcare Services Act. Specific details regarding the scope of volunteer services and provider protections are set forth within the legislation.",
-    "supporters_argue": "Proponents generally argue that legislation of this type encourages medical professionals to provide charitable care to underserved populations. It may also help reduce barriers for volunteers by addressing liability concerns.",
-    "critics_argue": "Potential concerns might involve ensuring appropriate standards of care for patients receiving volunteer services. Critics or cautious observers sometimes debate the specific legal liabilities and regulatory oversight associated with volunteer medical programs.",
-    "category": "Healthcare"
+    "what_it_does": "Would protect certain volunteer healthcare providers from civil lawsuits for unpaid medical services. Sponsoring organizations must register with the Department of Health for a fifty dollar registration fee and maintain records for five years.",
+    "supporters_argue": "Proponents argue that the measure expands healthcare access for underserved residents by encouraging professionals to volunteer their services without fear of excessive liability.",
+    "critics_argue": "Opponents might raise concerns that limiting civil liability for medical errors could reduce recourse for patients injured during volunteer care.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467726,
+    "summary_input_hash": "5af0e0f5a811bcc0"
   },
   {
     "bill_id": "HB1013",
@@ -274,10 +328,16 @@
         "district": "HD-069"
       }
     ],
-    "what_it_does": "This bill amends the Arkansas Brighter Future Fund Plan Act. It adopts recent changes in federal law concerning certain tax-deferred tuition savings programs.",
-    "supporters_argue": "Proponents suggest that aligning state laws with federal guidelines helps keep college savings programs consistent and modern. This alignment can simplify administration and enhance benefits for participating families.",
-    "critics_argue": "Potential concerns may involve tracking federal legislative changes and ensuring that adjustments to state tuition plans do not create unintended compliance challenges. Critics generally monitor how state-specific incentives interact with updated federal provisions.",
-    "category": "Education"
+    "what_it_does": "Would update state laws on college savings plans to match newer federal tax rules. The changes take effect for tax years starting on or after January 1, 2027.",
+    "supporters_argue": "Supporters argue that updating the state code to match current federal laws keeps tuition savings programs running smoothly and maintains tax benefits for families saving for college.",
+    "critics_argue": "Critics suggest that regularly updating tax-deferred programs can introduce complexity or alter rules regarding deductions and rollovers in ways that require careful tracking for taxpayers.",
+    "category": "Education",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467746,
+    "summary_input_hash": "8dfcf4a6dcbde25f"
   },
   {
     "bill_id": "HB1014",
@@ -302,10 +362,16 @@
         "district": "HD-069"
       }
     ],
-    "what_it_does": "The bill establishes the Inflation Reduction Act of 2027 in the State of Arkansas. Specific regulatory mechanisms and statutory changes are not detailed in the provided excerpt.",
-    "supporters_argue": "Proponents generally argue that such legislation can address economic pressures and cost-of-living concerns. Further specific support arguments are not detailed in the text.",
-    "critics_argue": "Opponents often debate the efficacy of state-level economic interventions in addressing broader inflation trends. Further specific objections are not detailed in the text.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would remove limits on income tax adjustments for inflation for residents. Sections 2 and 3 take effect for tax years beginning on or after January 1, 2027.",
+    "supporters_argue": "Proponents argue that removing the three percent cap ensures that tax brackets and standard deductions keep pace with actual regional inflation.",
+    "critics_argue": "Opponents may argue that removing the cap could reduce state revenue by allowing larger inflation adjustments during periods of high economic growth.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467938,
+    "summary_input_hash": "1e1f8353da92e66b"
   },
   {
     "bill_id": "HB1015",
@@ -330,10 +396,16 @@
         "district": "HD-003"
       }
     ],
-    "what_it_does": "This bill amends the law concerning voter registration lists. It provides copies of death certificates to the Secretary of State and the county clerk.",
-    "supporters_argue": "Proponents may argue that sharing death certificates helps maintain accurate voter rolls by ensuring deceased individuals are promptly removed. This can enhance the integrity of elections and reduce administrative burdens.",
-    "critics_argue": "Opponents or privacy advocates might raise concerns regarding the handling and privacy of sensitive personal records. Additionally, questions could be raised about potential bureaucratic delays or errors in processing these records.",
-    "category": "Business & Law"
+    "what_it_does": "Would require state officials to share death records with election offices. Specifically, the State Registrar must provide copies of death certificates to the Secretary of State, who then forwards them to county clerks.",
+    "supporters_argue": "Proponents argue that sharing copies of death certificates helps keep voter registration lists accurate and up to date.",
+    "critics_argue": "Potential concerns may involve the administrative workload of processing and transferring these documents between different government offices.",
+    "category": "Government",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469032,
+    "summary_input_hash": "a626e239f57a2112"
   },
   {
     "bill_id": "HB1016",
@@ -358,10 +430,16 @@
         "district": "HD-087"
       }
     ],
-    "what_it_does": "This bill creates a sales and use tax exemption for materials used to make pens and traps for feral hogs. It applies the tax exemption specifically to the components required for capturing and containing feral hogs.",
-    "supporters_argue": "Proponents may argue that the exemption helps reduce agricultural property damage caused by feral hogs by making trapping materials more affordable. Lowering equipment costs could encourage broader participation in eradication efforts.",
-    "critics_argue": "Opponents may raise concerns about the reduction in state and local sales tax revenue resulting from the exemption. Questions might also arise regarding how to strictly define eligible materials versus general farm supplies.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would exempt certain materials from sales and use taxes for livestock or poultry producers. This tax exemption applies to materials used to make pens and traps designed to capture feral hogs, starting on the first day of the calendar quarter following the effective date of the act.",
+    "supporters_argue": "Supporters may argue that the bill helps livestock and poultry producers reduce the financial burden of managing feral hogs. It could also encourage more trapping and removal of invasive animals.",
+    "critics_argue": "Critics may argue that tax exemptions reduce state revenue. Others might question limiting the tax break strictly to commercial livestock and poultry producers rather than all landowners affected by feral hogs.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469409,
+    "summary_input_hash": "cd26b73a7011fa13"
   },
   {
     "bill_id": "HB1017",
@@ -386,10 +464,16 @@
         "district": "HD-087"
       }
     ],
-    "what_it_does": "This bill requires health benefit plans to provide coverage for cooling systems used in connection with cancer chemotherapy treatment. It mandates that insurance providers include these specific medical devices under their coverage terms.",
-    "supporters_argue": "Proponents may argue that scalp cooling and similar systems help patients maintain hair retention during chemotherapy, which can improve their quality of life and emotional well-being. They might also suggest that insurance coverage makes these supportive treatments more accessible to individuals undergoing cancer therapy.",
-    "critics_argue": "Opponents or cautious observers might argue that mandated coverage requirements can increase overall health insurance premiums for employers and individuals. They may also express concern over legislative mandates dictating specific clinical treatments and coverage details.",
-    "category": "Healthcare"
+    "what_it_does": "Would require health insurance plans to cover specific scalp and limb cooling systems for cancer patients. The coverage requirement is effective on and after January 1, 2028.",
+    "supporters_argue": "Proponents may argue that these cooling devices help patients maintain their quality of life by reducing hair loss and nerve damage during chemotherapy. Supporters also note that integrating this coverage under standard plan limits makes the treatment more accessible.",
+    "critics_argue": "Opponents may argue that mandating specific coverages can increase overall health insurance premiums for employers and individuals. Critics might also express concern about limiting flexibility for insurers when designing health benefit plans.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469399,
+    "summary_input_hash": "38f4d41db5413b0e"
   },
   {
     "bill_id": "HB1018",
@@ -414,10 +498,16 @@
         "district": "HD-087"
       }
     ],
-    "what_it_does": "This bill prohibits schools from serving or selling ultra-processed food on campus during the normal school day. The restriction applies to all school meal programs and campus sales while school is in session.",
-    "supporters_argue": "Proponents may argue that limiting ultra-processed foods improves student nutrition, supports long-term health, and fosters better focus and learning outcomes in the classroom.",
-    "critics_argue": "Opponents or cautious observers may argue that restrictions could increase food costs for school districts, complicate meal planning, and limit food choices that students prefer.",
-    "category": "Education"
+    "what_it_does": "Would ban schools from serving certain foods to students during the normal school day. This ban applies to foods produced after January 1, 2028, that contain specific additives like potassium bromate and certain food dyes.",
+    "supporters_argue": "Proponents argue that childhood obesity and wellness are matters of statewide concern and that meals offered at schools should be nutritious and made primarily of nutrient-dense products.",
+    "critics_argue": "Critics and affected parties might debate the practical challenges and costs of reformulating school menus to exclude the specified ingredients while maintaining appealing food options for students.",
+    "category": "Education",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469386,
+    "summary_input_hash": "1201c243340bb98f"
   },
   {
     "bill_id": "HB1019",
@@ -442,10 +532,16 @@
         "district": "HD-087"
       }
     ],
-    "what_it_does": "The bill creates a sales and use tax exemption for certain purchases related to fencing materials, tractor parts and services, grain bin elevator parts and services, and forestry equipment and machinery parts and services. It modifies the application of state sales and use taxes for specific agricultural and forestry-related supplies and maintenance.",
-    "supporters_argue": "Proponents suggest that exempting these essential materials and services from sales tax lowers operational costs for farmers, ranchers, and forestry businesses. This reduction in expenses can help support local agricultural economies and encourage continued investment in necessary equipment.",
-    "critics_argue": "Opponents may argue that broad tax exemptions reduce state revenue needed for public services and infrastructure. Additionally, critics often contend that targeted tax relief can complicate the tax code and disproportionately benefit specific industries over others.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would exempt certain agricultural and forestry purchases from state sales and use taxes. This includes materials for livestock fencing, tractor parts and services, grain bin elevator repairs, and forestry equipment parts starting on the first day of the calendar quarter following the effective date of the act.",
+    "supporters_argue": "Proponents suggest that providing tax exemptions for agricultural and forestry supplies helps lower operational costs for farmers and timber producers. This relief can support local industries and encourage continued investment in rural production.",
+    "critics_argue": "Opponents may raise concerns that targeted tax exemptions reduce overall state tax revenues available for public services and infrastructure. They might also argue that special tax breaks favor specific industries over general taxpayers.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469509,
+    "summary_input_hash": "9026cbe051def63a"
   },
   {
     "bill_id": "HB1020",
@@ -478,10 +574,16 @@
         "district": "HD-003"
       }
     ],
-    "what_it_does": "This bill creates sales and use tax exemptions related to agriculture. Specifically, it establishes a sales and use tax exemption for certain purchases of fencing materials.",
-    "supporters_argue": "Proponents may argue that the measure reduces operational costs for farmers and ranchers by lowering the tax burden on essential agricultural supplies and infrastructure.",
-    "critics_argue": "Opponents or fiscal cautious groups might contend that broad tax exemptions reduce state revenue collections, which could impact funding for public services and programs.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would exempt certain agricultural fencing materials from state sales and use taxes for livestock owners. The exemption applies to materials used to construct livestock fencing, including wire, posts, and electric fence wire, starting on the first day of the calendar quarter following the effective date of the act.",
+    "supporters_argue": "Proponents argue that the bill lowers operating costs for livestock farmers by removing taxes on necessary materials. This relief helps support the agricultural sector and encourages continued farming operations.",
+    "critics_argue": "Opponents may argue that exempting these materials reduces state and local tax revenue used for public services. They might also point out that targeted tax breaks can create a need to adjust revenue sources elsewhere.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469492,
+    "summary_input_hash": "6ed92fecef58ea17"
   },
   {
     "bill_id": "HB1021",
@@ -506,10 +608,16 @@
         "district": "HD-003"
       }
     ],
-    "what_it_does": "The bill creates the Arkansas Military Skills Credentialing Act. It aims to facilitate the transition of military personnel into civilian employment by recognizing their military skills and credentials.",
-    "supporters_argue": "Proponents suggest that recognizing military training can help veterans transition into civilian careers more efficiently. This approach may also help address workforce shortages in credentialed professions.",
-    "critics_argue": "Potential concerns include ensuring that military training standards appropriately align with existing state licensing and credentialing requirements. Balancing streamlined processes with public safety and competency standards can also present a challenge.",
-    "category": "Business & Law"
+    "what_it_does": "Would require certain state licensing boards to publish schedules crediting military training toward professional licenses. Licensing entities must publish their initial schedule no later than one hundred eighty days after the effective date of the act.",
+    "supporters_argue": "Proponents argue that recognizing military experience helps veterans transition smoothly into civilian careers by removing redundant training requirements.",
+    "critics_argue": "Critics may worry that bypassing standard civilian licensing hours or exams could lead to uneven qualifications in regulated trades and professions.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3469821,
+    "summary_input_hash": "394e650dc1c2c06f"
   },
   {
     "bill_id": "HB1022",
@@ -534,10 +642,16 @@
         "district": "HD-002"
       }
     ],
-    "what_it_does": "This bill amends the law concerning property taxes to exempt certain property from taxation. Specifically, it provides for the exemption of the homestead of persons aged sixty-five or older under certain circumstances.",
-    "supporters_argue": "Proponents generally argue that such exemptions provide necessary financial relief for older residents on fixed incomes, helping them retain their homes. Supporters may also contend that easing property tax burdens allows seniors to allocate more resources toward essential needs like healthcare and daily living expenses.",
-    "critics_argue": "Opponents often raise concerns that homestead exemptions reduce vital revenue for local governments and school districts that rely on property taxes to fund public services. Critics may also argue that shifting the tax burden to other property owners creates inequities within the tax system.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would exempt certain property from property tax for eligible older residents. The first five hundred thousand dollars in appraised value of a homestead is exempt for state residents aged sixty-five or older starting with assessment years beginning on or after January 1, 2027.",
+    "supporters_argue": "Proponents suggest that this tax relief helps seniors on fixed incomes keep their homes by lowering their financial burdens. It provides targeted assistance to older residents who might otherwise struggle with rising property taxes.",
+    "critics_argue": "Opponents may argue that exempting certain properties from taxation reduces local government revenues needed to fund public services and schools. Shifting the tax burden could also lead to higher taxes for other property owners.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3470265,
+    "summary_input_hash": "55d5c8ef9ae7febd"
   },
   {
     "bill_id": "HB1023",
@@ -562,10 +676,16 @@
         "district": "HD-024"
       }
     ],
-    "what_it_does": "This bill requires the establishment of secure storage options at the State Capitol Building and the multi-agency complex building. It is intended for individuals who are prohibited from carrying a firearm into those specific state buildings.",
-    "supporters_argue": "Proponents may argue that providing secure storage helps protect citizens' rights while maintaining necessary security measures at state facilities. Such provisions can ensure that individuals can safely store firearms before entering restricted public buildings.",
-    "critics_argue": "Opponents might raise concerns regarding the administrative and financial costs associated with managing secure storage facilities for weapons. Questions could also be raised about potential security risks and liabilities involved in storing firearms on state property.",
-    "category": "Business & Law"
+    "what_it_does": "Would require the state to offer secure firearm storage for certain visitors at specific buildings. The Secretary of State must provide free and confidential storage at or near public entrances of the State Capitol Building and the Multi-Agency Complex building.",
+    "supporters_argue": "Proponents suggest this helps individuals lawfully carry firearms up to public buildings where entry is prohibited while keeping their weapons safe.",
+    "critics_argue": "Opponents might raise concerns regarding government management of stored firearms or the operational costs and security logistics involved.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3470480,
+    "summary_input_hash": "5d53da888adaa683"
   },
   {
     "bill_id": "HB1024",
@@ -590,10 +710,16 @@
         "district": "HD-002"
       }
     ],
-    "what_it_does": "This bill amends the law concerning property taxes by exempting certain property from taxation. Additionally, it exempts the homestead of persons aged sixty-five or older from property tax under specific circumstances.",
-    "supporters_argue": "Proponents may argue that this exemption provides necessary financial relief for fixed-income seniors, helping them retain their homes as property values and tax rates fluctuate. Such measures are often viewed as a way to protect vulnerable populations from rising housing costs.",
-    "critics_argue": "Opponents might contend that reducing property tax revenues could constrain local government budgets, potentially leading to reduced funding for essential public services like schools and infrastructure. Critics may also suggest that broader tax relief across all demographics might be a more equitable approach than age-based exemptions.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would exempt certain primary residences from property taxes for older residents. It applies the first five hundred thousand dollars in appraised value for eligible taxpayers aged sixty-five or older starting on January 1, 2027.",
+    "supporters_argue": "Proponents suggest that this measure provides necessary financial relief for seniors living on fixed incomes, helping them retain their homes. They argue it protects older residents from rising property tax burdens.",
+    "critics_argue": "Opponents may argue that exempting homesteads could reduce local government and school district revenues funded by property taxes. This reduction might lead to decreased public services or require shifts in tax burdens to other properties.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3471933,
+    "summary_input_hash": "edf9f55bd03a4543"
   },
   {
     "bill_id": "HB1025",
@@ -618,10 +744,16 @@
         "district": "HD-087"
       }
     ],
-    "what_it_does": "This bill transfers the practice and regulation of veterinary medicine to the Arkansas Veterinary Medical Examining Committee. It also makes changes to the Arkansas Veterinary Medical Practice Act and declares an emergency.",
-    "supporters_argue": "Proponents may argue that transferring regulatory authority to a specialized committee improves oversight efficiency and better addresses the specific needs of the veterinary profession.",
-    "critics_argue": "Opponents might raise concerns regarding potential changes to regulatory standards or the administrative costs associated with restructuring the oversight body.",
-    "category": "Business & Law"
+    "what_it_does": "Would transfer the regulation of veterinary medicine to a new committee for veterinarians. The transfer takes effect on July 1, 2027.",
+    "supporters_argue": "Supporters argue that transferring the practice and regulation of veterinary medicine to a dedicated committee will improve oversight and ensure that vital services continue smoothly during the transition.",
+    "critics_argue": "Critics may raise concerns about the administrative challenges and potential disruptions involved in shifting regulatory duties and staff between state entities.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472024,
+    "summary_input_hash": "8ff765092408f158"
   },
   {
     "bill_id": "HB1026",
@@ -646,10 +778,16 @@
         "district": "HD-069"
       }
     ],
-    "what_it_does": "This bill proposes to increase the legal production capacities of small breweries and microbrewery-restaurants in Arkansas. It adjusts the statutory limits on the volume of malt beverages that these entities are permitted to produce annually.",
-    "supporters_argue": "Proponents generally argue that raising production limits helps small businesses scale their operations, meet growing consumer demand, and contribute to local economic growth within the craft beverage industry.",
-    "critics_argue": "Opponents or cautious observers may raise concerns regarding regulatory oversight, potential market disruption for traditional distributors, or the broader public health and safety impacts associated with increased alcohol production.",
-    "category": "Business & Law"
+    "what_it_does": "Would raise the production limit for small breweries and microbrewery-restaurants. Specifically, it increases the allowed production capacity from forty-five thousand (45,000) barrels to seventy-five thousand (75,000) barrels per year.",
+    "supporters_argue": "Proponents may argue that increasing production limits allows local businesses to grow, meet higher consumer demand, and expand their operations within the state.",
+    "critics_argue": "Opponents may argue that raising production caps could alter the competitive balance within the local alcoholic beverage market or affect smaller competitors.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472042,
+    "summary_input_hash": "5d1253186680df90"
   },
   {
     "bill_id": "HB1027",
@@ -674,10 +812,16 @@
         "district": "HD-091"
       }
     ],
-    "what_it_does": "This bill proposes amendments to the law concerning state-mandated minimum motor vehicle liability insurance coverage requirements. It alters the existing legal standards that govern the minimum financial responsibility motorists must maintain in the state.",
-    "supporters_argue": "Proponents of adjusting minimum liability coverage limits generally argue that higher requirements help ensure that accident victims are adequately compensated for damages and medical expenses. Such adjustments are often presented as a way to keep pace with rising vehicle repair costs and healthcare inflation.",
-    "critics_argue": "Opponents or cautious observers typically point out that increasing mandatory coverage limits can lead to higher monthly insurance premiums for all drivers. This potential cost increase may disproportionately affect low-income motorists who are required by law to maintain coverage.",
-    "category": "Business & Law"
+    "what_it_does": "Would raise minimum motor vehicle liability insurance coverage requirements for drivers in the state. Specifically, it increases the minimum limits for bodily injury or death of one person and for property damage from twenty-five thousand dollars ($25,000) to fifty thousand dollars ($50,000).",
+    "supporters_argue": "Raising the minimum coverage limits may help ensure that accident victims receive better financial protection and compensation for medical bills and property damage.",
+    "critics_argue": "Increasing required insurance limits could lead to higher monthly premium costs for drivers purchasing policies.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472127,
+    "summary_input_hash": "195596c566fac0f2"
   },
   {
     "bill_id": "HB1028",
@@ -702,10 +846,16 @@
         "district": "HD-100"
       }
     ],
-    "what_it_does": "The bill prohibits the collection of state retirement benefits by judges who have been convicted of a public trust crime. It establishes new restrictions on pension eligibility for judicial officials found guilty of certain offenses.",
-    "supporters_argue": "Proponents argue that individuals who violate the public trust while serving in a judicial office should not be rewarded with taxpayer-funded retirement benefits. Such measures help maintain public confidence in the integrity of the judicial system.",
-    "critics_argue": "Opponents or legal analysts might raise questions about whether pension forfeitures infringe upon previously earned contractual rights or if existing criminal sentencing guidelines are already sufficient to address judicial misconduct.",
-    "category": "Business & Law"
+    "what_it_does": "Would stop certain judges from collecting public retirement benefits. The bill applies to justices of the Supreme Court, judges of the Court of Appeals, circuit judges, and district judges who are convicted of or plead guilty or no contest to a public trust crime.",
+    "supporters_argue": "Proponents argue that public officials who commit crimes involving a breach of public trust should not receive state-funded retirement benefits.",
+    "critics_argue": "Opponents may argue that stripping retirement benefits could be seen as an excessive penalty or question the fairness of retroactive application.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472205,
+    "summary_input_hash": "faffbd8a691586ae"
   },
   {
     "bill_id": "HB1029",
@@ -730,10 +880,16 @@
         "district": "HD-049"
       }
     ],
-    "what_it_does": "This bill updates the definition of 'genetic testing for an inherited gene mutation' to explicitly include genetic counseling. It applies this updated definition to existing requirements for insurance coverage of such testing.",
-    "supporters_argue": "Proponents may argue that including genetic counseling in insurance coverage mandates ensures patients receive necessary professional guidance before and after undergoing hereditary mutation tests. This can help individuals better understand their risks and make informed medical decisions.",
-    "critics_argue": "Potential critics might express concern that expanding insurance coverage definitions could lead to increased premium costs for health plans or employers. Others might debate whether specific counseling services should be mandated by law versus determined by individual policy designs.",
-    "category": "Healthcare"
+    "what_it_does": "Would add genetic counseling to the definition of genetic testing covered by certain insurance policies. The counseling must be provided by a licensed genetic counselor or a qualified healthcare provider trained in cancer genetics.",
+    "supporters_argue": "Supporters argue that including genetic counseling in required insurance coverage helps patients understand their risk for inherited cancer mutations and make informed health decisions.",
+    "critics_argue": "Critics may argue that mandating coverage for additional services could potentially increase insurance premiums for consumers and employers.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472424,
+    "summary_input_hash": "444223d99b0bbfa6"
   },
   {
     "bill_id": "HB1030",
@@ -758,10 +914,15 @@
         "district": "HD-073"
       }
     ],
-    "what_it_does": "The bill establishes the Medicaid Reimbursement Rate Review Act of 2027. It provides for annual reviews of Medicaid reimbursement rates and methodologies and declares an emergency.",
-    "supporters_argue": "Proponents may argue that regular rate reviews help ensure reimbursement rates remain appropriate and sustainable for participating providers. Annual evaluations could also improve oversight and transparency within the state's Medicaid program.",
-    "critics_argue": "Opponents might raise concerns regarding the administrative workload and costs associated with conducting annual reviews of complex reimbursement methodologies. Some may question whether frequent adjustments could introduce volatility or uncertainty for providers.",
-    "category": "Healthcare"
+    "what_it_does": "Would require yearly checks of Medicaid payment rates and methods. It establishes the Medicaid Reimbursement Rate Review Act of 2027.",
+    "supporters_argue": "Regular reviews may help ensure that Medicaid payments are up to date and work as intended.",
+    "critics_argue": "Mandating annual reviews could increase administrative work and costs for the state.",
+    "category": "Healthcare",
+    "summary_basis": "title_description",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_input_hash": "cc55dcd2ff61d09e"
   },
   {
     "bill_id": "HB1031",
@@ -786,10 +947,16 @@
         "district": "HD-073"
       }
     ],
-    "what_it_does": "This bill clarifies the certifying authority of advanced practice registered nurses and physician assistants within the state. It defines the specific medical certifications these healthcare professionals are authorized to provide.",
-    "supporters_argue": "Proponents suggest that clarifying certification authorities can help streamline healthcare delivery and expand access to medical services. Such measures may reduce administrative burdens for advanced practice nurses and physician assistants.",
-    "critics_argue": "Opponents or cautious observers may raise concerns regarding the scope of practice and whether certain certifications should remain strictly under physician oversight. Questions could also arise concerning patient safety and the consistency of medical standards.",
-    "category": "Healthcare"
+    "what_it_does": "Would let nurses and physician assistants sign official health and leave forms for various state programs. It specifies that licensed physicians, advanced practice registered nurses, and physician assistants can act as certifying authorities for tasks like school absenteeism, sports physicals, and workers' compensation forms.",
+    "supporters_argue": "Proponents suggest that allowing advanced practice registered nurses and physician assistants to sign these forms reduces unnecessary administrative burdens and improves efficiency for patients and providers.",
+    "critics_argue": "Opponents might argue that certain medical certifications should strictly require a fully licensed physician to ensure the highest level of diagnostic oversight.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472945,
+    "summary_input_hash": "8f5e85880cb874aa"
   },
   {
     "bill_id": "HB1032",
@@ -814,10 +981,16 @@
         "district": "HD-087"
       }
     ],
-    "what_it_does": "Would create the Arkansas Farm And Food Protection Act. Would prohibit cultivated food products within the state.",
-    "supporters_argue": "Proponents may argue that the legislation protects traditional agriculture and ensures consumer confidence in natural food sources. Supporters could also claim it safeguards local farmers from emerging market competition.",
-    "critics_argue": "Opponents may argue that the ban limits consumer choice and stifles innovation in the food technology sector. Critics could also claim the restriction creates barriers for alternative protein businesses operating in the state.",
-    "category": "Business & Law"
+    "what_it_does": "Would prohibit people and businesses from making, selling, or distributing cultivated food products. Violators face a Class A misdemeanor, civil penalties up to ten thousand dollars, and the potential revocation of health permits.",
+    "supporters_argue": "Proponents argue that the measure protects traditional agriculture and ensures consumer safety by banning food products produced from cultured animal cells.",
+    "critics_argue": "Opponents may argue that the ban limits consumer choice and hinders innovation in the alternative protein market.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3473564,
+    "summary_input_hash": "9256b8c7e1ac23c7"
   },
   {
     "bill_id": "HB1033",
@@ -842,10 +1015,16 @@
         "district": "HD-069"
       }
     ],
-    "what_it_does": "Would amend the law concerning the net operating loss income tax deduction. Would increase the carry-forward period for the net operating loss income tax deduction.",
-    "supporters_argue": "Proponents may argue that extending the carry-forward period provides businesses with greater tax relief and stability during economic downturns. Supporters might also suggest it helps align state tax policy with federal rules or competing states.",
-    "critics_argue": "Opponents might contend that extending the deduction period could temporarily reduce state tax revenues. Critics could also argue that such tax preferences disproportionately benefit certain types of businesses over others.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would extend the time businesses and certain taxpayers can carry forward net operating losses. For tax years beginning on or after January 1, 2027, the carry-forward period is increased to a total period of twenty years.",
+    "supporters_argue": "Supporters argue that longer net operating loss carry-forward provisions modernize and simplify the tax code, increase state competitiveness, create jobs, and promote longevity and growth in start-up businesses and existing operations. They also note that it reduces tax burdens on businesses with cyclical income streams or exposure to economic downturns.",
+    "critics_argue": "Critics may debate the fiscal impact of extending tax deductions over a longer period and whether the changes sufficiently benefit all taxpayers fairly.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3473544,
+    "summary_input_hash": "8747fa94acff5896"
   },
   {
     "bill_id": "HB1034",
@@ -870,10 +1049,16 @@
         "district": "HD-059"
       }
     ],
-    "what_it_does": "Would create the Arkansas Safe And Accessible Changing Station Act. Would establish requirements related to accessible changing stations within the state.",
-    "supporters_argue": "Proponents may argue that the legislation improves public accessibility and convenience for individuals with disabilities and their caregivers. Additional advocacy could emphasize the promotion of inclusivity in public and commercial spaces.",
-    "critics_argue": "Opponents might raise concerns regarding implementation logistics and potential compliance mandates for building owners or operators. Potential discussions may also center on the feasibility and scope of the required modifications.",
-    "category": "Healthcare"
+    "what_it_does": "Would require public buildings and businesses to install accessible changing stations in restrooms. Existing buildings must comply within twenty-four months of the effective date.",
+    "supporters_argue": "Proponents argue that proper changing stations improve health, safety, and accessibility for caregivers, parents, and individuals requiring dependent care.",
+    "critics_argue": "Critics or affected entities might point to the potential costs and structural challenges of installing and maintaining these changing stations, particularly in existing buildings.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474070,
+    "summary_input_hash": "77cab24cd60e7bb1"
   },
   {
     "bill_id": "HB1035",
@@ -898,10 +1083,16 @@
         "district": "HD-059"
       }
     ],
-    "what_it_does": "Would remove the requirement to participate in training to renew a license to carry a concealed handgun. It would also remove the requirement to carry a physical license to carry a concealed handgun.",
-    "supporters_argue": "Proponents suggest that removing renewal training requirements and physical card mandates reduces regulatory burdens for gun owners exercising their rights.",
-    "critics_argue": "Opponents argue that eliminating mandatory renewal training could reduce public safety by failing to ensure license holders remain proficient and knowledgeable about firearm laws.",
-    "category": "Business & Law"
+    "what_it_does": "Would remove training and physical license requirements for carrying concealed handguns. Licensees will no longer need to complete training for renewals, carry a physical or electronic copy of the license, or pay replacement fees for lost licenses.",
+    "supporters_argue": "Supporters argue that removing training requirements for renewals and eliminating the need to carry a physical license reduces burdens on gun owners.",
+    "critics_argue": "Critics may argue that removing training requirements for renewals could impact public safety and oversight regarding concealed handguns.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474089,
+    "summary_input_hash": "b613529ea324b5be"
   },
   {
     "bill_id": "HB1036",
@@ -926,10 +1117,16 @@
         "district": "HD-057"
       }
     ],
-    "what_it_does": "Would clarify the regulations regarding the use of insurance proceeds within the state. Would establish clearer legal guidelines for policyholders and insurers concerning fund allocation.",
-    "supporters_argue": "Proponents may argue that clear guidelines reduce ambiguity and potential disputes following insurance claims. Such clarity can help streamline the process for both policyholders and insurance providers.",
-    "critics_argue": "Opponents might contend that rigid statutory definitions could limit flexibility in unique insurance claim situations. Concerns may also exist regarding potential unintended legal consequences for existing contractual agreements.",
-    "category": "Business & Law"
+    "what_it_does": "Would let car owners choose where insurance payouts for vehicle damage go. This applies when a damaged car has no existing loan or security interest.",
+    "supporters_argue": "This allows car owners more control over how they handle repairs and insurance payouts for damaged vehicles.",
+    "critics_argue": "Potential concerns might involve how quickly payments reach repair shops or how insurers process requests without a perfected lien.",
+    "category": "Business",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474085,
+    "summary_input_hash": "1b2ef66e3637c2a5"
   },
   {
     "bill_id": "HB1037",
@@ -954,10 +1151,16 @@
         "district": "HD-059"
       }
     ],
-    "what_it_does": "Would officially designate the Chickamauga Nation as a state-recognized tribe in Arkansas. Would establish the legal status of the group at the state level.",
-    "supporters_argue": "Proponents suggest that state recognition can foster cultural preservation, honor heritage, and strengthen government-to-government relations between the state and the tribe.",
-    "critics_argue": "Opponents or cautious observers may raise concerns regarding the criteria and verification processes used for state recognition of tribal entities.",
-    "category": "Business & Law"
+    "what_it_does": "Would officially designate a specific group as a recognized tribe by the state. The Chickamauga Nation is granted this status based on having lived in the geographical area before Arkansas became a state.",
+    "supporters_argue": "Proponents may argue that official state recognition honors the history and presence of the Chickamauga Nation within the region.",
+    "critics_argue": "Opponents or skeptics might raise questions regarding the criteria and formal process used by the state to grant tribal recognition.",
+    "category": "Government",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474278,
+    "summary_input_hash": "04905e1b9f2f6375"
   },
   {
     "bill_id": "HB1038",
@@ -982,10 +1185,16 @@
         "district": "HD-016"
       }
     ],
-    "what_it_does": "Would create the Safety Net Fraud Prevention Act. Would establish new administrative procedures related to the prevention of fraud in safety net programs.",
-    "supporters_argue": "Proponents argue that such measures improve program integrity and ensure that public resources are directed to eligible recipients.",
-    "critics_argue": "Opponents or cautious observers suggest that additional verification requirements might inadvertently create barriers for eligible individuals seeking assistance.",
-    "category": "Business & Law"
+    "what_it_does": "Would require the state to increase eligibility checks and data sharing for welfare and Medicaid programs. The Department of Human Services must review various databases and send enrollment data to a federal database by October 1, 2029.",
+    "supporters_argue": "Proponents argue that more frequent eligibility checks and expanded data sharing help prevent fraud and ensure benefits go only to qualified residents.",
+    "critics_argue": "Critics argue that increased reporting and shorter certification periods may create barriers that cause eligible individuals to lose necessary assistance.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474289,
+    "summary_input_hash": "676dcbe371dd6ce5"
   },
   {
     "bill_id": "HB1039",
@@ -1010,10 +1219,16 @@
         "district": "HD-016"
       }
     ],
-    "what_it_does": "Would ensure work requirements for certain eligibility populations within the Arkansas Medicaid program as required by federal law. Would establish specific participation criteria for affected Medicaid beneficiaries.",
-    "supporters_argue": "Proponents argue that work requirements promote personal responsibility, encourage gainful employment, and help transition individuals toward economic self-sufficiency.",
-    "critics_argue": "Opponents argue that such requirements may result in eligible individuals losing healthcare coverage due to administrative hurdles or unexpected life circumstances.",
-    "category": "Healthcare"
+    "what_it_does": "Would require certain Medicaid recipients to follow work requirements and verify compliance. The Department of Human Services must begin implementing work requirements on the effective date and conform implementation no later than October 1, 2027.",
+    "supporters_argue": "Proponents argue that work requirements encourage employment, personal responsibility, and greater independence among program participants.",
+    "critics_argue": "Critics argue that mandatory work requirements and strict verification rules could lead to eligible individuals losing necessary health coverage due to administrative hurdles.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474273,
+    "summary_input_hash": "109fbc886eabd24b"
   },
   {
     "bill_id": "HB1040",
@@ -1038,10 +1253,16 @@
         "district": "HD-069"
       }
     ],
-    "what_it_does": "Would create the criminal offense of unauthorized operation of an unmanned aircraft system over or in close proximity to a military installation. Would declare an emergency to allow the provisions to take effect immediately upon enactment.",
-    "supporters_argue": "Proponents suggest that restricting drone flights near sensitive defense sites enhances national security and protects critical infrastructure from potential aerial surveillance or disruption.",
-    "critics_argue": "Opponents or privacy advocates might raise concerns that broad airspace restrictions could create ambiguities for commercial or recreational drone operators navigating near military facilities.",
-    "category": "Tech & Energy"
+    "what_it_does": "Would create a new crime for unauthorized drone operation near military bases. A first offense is a Class B misdemeanor and a second or subsequent offense is a Class A misdemeanor.",
+    "supporters_argue": "Proponents argue that unauthorized drone activity over military installations threatens flight safety, force protection, and operational security.",
+    "critics_argue": "Critics or cautious observers might question whether the restrictions could unintentionally impact lawful commercial or private drone operators working near joint-use airports.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3474291,
+    "summary_input_hash": "f88d9aa80fbfcf4c"
   },
   {
     "bill_id": "HJR1001",
@@ -1066,10 +1287,16 @@
         "district": "HD-039"
       }
     ],
-    "what_it_does": "This resolution proposes an amendment to the Arkansas Constitution to create the Arkansas Taxpayer Bill of Rights. The specific procedural mechanics and limitations regarding taxation and spending are not detailed in the available text excerpt.",
-    "supporters_argue": "Proponents generally argue that taxpayer bills of rights increase government transparency and limit the growth of government spending. Such measures are often framed as a way to protect citizens from excessive tax burdens.",
-    "critics_argue": "Opponents frequently contend that rigid constitutional spending or revenue caps can severely restrict funding for essential public services like education and infrastructure. They also argue that these measures reduce the flexibility of lawmakers to respond to economic downturns.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would limit state spending growth and require a three-fourths legislative vote to raise taxes. This amendment takes effect on and after January 1, 2029.",
+    "supporters_argue": "Proponents argue that these measures protect taxpayers from excessive government spending and ensure fiscal responsibility by restricting budget growth and requiring high legislative thresholds for tax increases.",
+    "critics_argue": "Critics may argue that strict spending caps and high voting thresholds could overly restrict the state's ability to fund essential public services during economic shifts or emergencies.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472366,
+    "summary_input_hash": "82d3d34a7eae0d72"
   },
   {
     "bill_id": "SB10",
@@ -1094,10 +1321,16 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "This bill directs the sale of the Franklin County property that was previously purchased by the state to serve as the future site of a correctional facility. It mandates the disposition of the state-owned land according to specified legislative instructions.",
-    "supporters_argue": "Proponents may argue that selling the unused property allows the state to recover funds previously spent on a site that is no longer needed for a correctional facility. It also removes the burden of maintaining state-owned land that has no current public use.",
-    "critics_argue": "Opponents or cautious observers might question whether the state will recoup its initial investment through the sale or if retaining the land could prove useful for future infrastructure needs. Concerns could also be raised regarding the timing and process of the property disposition.",
-    "category": "Business & Law"
+    "what_it_does": "Would require the state to sell a specific piece of land previously bought for a prison. The property includes approximately eight hundred fifteen (815) acres in Franklin County purchased in 2024.",
+    "supporters_argue": "Proponents may point out that selling unused property can return unneeded land to private ownership or local use.",
+    "critics_argue": "Opponents might argue that selling land bought for a future facility could limit future options for state infrastructure needs.",
+    "category": "Government",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467887,
+    "summary_input_hash": "abc7fd6b2a3354ea"
   },
   {
     "bill_id": "SB11",
@@ -1122,10 +1355,16 @@
         "district": "SD-029"
       }
     ],
-    "what_it_does": "The bill creates the Data Centers Pay Their Way Act. It requires computational load owners and operators to pay the cost of providing service to a data center facility and prohibits utilities from passing those costs onto other customers.",
-    "supporters_argue": "Proponents may argue that the legislation protects residential and commercial utility customers from bearing the financial burden of high energy consumption by data centers. Ensuring that facility owners cover their full infrastructure and service costs promotes fairness in utility rate structures.",
-    "critics_argue": "Opponents might argue that strict cost requirements could discourage large technology companies from building data centers within the state. Increased financial obligations for infrastructure could reduce the competitiveness of the local economy in attracting major tech investments.",
-    "category": "Tech & Energy"
+    "what_it_does": "Would require data centers and cryptocurrency mining operations to cover their full energy costs. It prohibits electric utilities from passing facility upgrade and electricity costs on to other retail customers.",
+    "supporters_argue": "Proponents argue that protecting regular utility customers from the high infrastructure costs of data centers ensures fair electricity pricing. They suggest that requiring computational load facilities to pay their own way prevents unfair cost shifts.",
+    "critics_argue": "Opponents might argue that strict financial assurances and cost requirements could discourage data centers and technology companies from investing in the state. They may also contend that calculating precise incremental costs is complex for utilities.",
+    "category": "Tech & Energy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3468476,
+    "summary_input_hash": "161ebbbf60d83595"
   },
   {
     "bill_id": "SB12",
@@ -1150,10 +1389,16 @@
         "district": "SD-021"
       }
     ],
-    "what_it_does": "Would amend the law concerning Medicare supplement policies and the Medicare supplement insurance minimum standards act. Would create an annual guaranteed-issue birthday rule enrollment right for policyholders.",
-    "supporters_argue": "Proponents generally argue that implementing an annual guaranteed-issue enrollment period provides beneficiaries with greater flexibility to switch Medicare supplement policies without medical underwriting.",
-    "critics_argue": "Opponents or industry analysts sometimes suggest that continuous open enrollment or birthday rules could potentially lead to higher overall premium costs or adverse selection within the insurance market.",
-    "category": "Healthcare"
+    "what_it_does": "Would create a yearly enrollment right for Medicare supplement policyholders to switch plans. Eligible individuals can apply for a replacement policy offering the same or lesser benefits on a guaranteed-issue basis during a sixty-three day period starting on their birthday, with the act taking effect on January 1, 2028.",
+    "supporters_argue": "Proponents suggest that allowing individuals to switch Medicare supplement policies without medical underwriting or health screening provides fairer options and consumer protection.",
+    "critics_argue": "Critics or cautious observers might point out potential administrative burdens for insurers or changes in risk pools that could influence broader coverage costs.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472103,
+    "summary_input_hash": "7100cd7c95aa164a"
   },
   {
     "bill_id": "SB13",
@@ -1178,10 +1423,16 @@
         "district": "SD-015"
       }
     ],
-    "what_it_does": "Would establish enhanced public notification requirements regarding data center operations. Would provide structured opportunities for public input on proposed data center projects.",
-    "supporters_argue": "Proponents suggest that increased notice and public input can improve community awareness and local engagement regarding technological infrastructure projects.",
-    "critics_argue": "Opponents or cautious observers may argue that additional procedural requirements could introduce delays or administrative burdens for data center development.",
-    "category": "Tech & Energy"
+    "what_it_does": "Would require enhanced public notices for data centers. It applies to proposed data centers and expansions of existing data centers.",
+    "supporters_argue": "Proponents might argue that the bill provides affected residents and local governments with timely notice and meaningful opportunities for public input.",
+    "critics_argue": "Critics might argue that additional notification requirements could create delays or extra steps for data center projects.",
+    "category": "Tech & Energy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3472399,
+    "summary_input_hash": "a3fd88f80975f2ee"
   },
   {
     "bill_id": "SB14",
@@ -1206,15 +1457,16 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "Would amend Arkansas law concerning the Independent Citizens Commission on Salaries. Would modify provisions related to the constitutional authority governing state official compensation.",
-    "supporters_argue": "Proponents typically contend that periodic adjustments to the commission's procedures help ensure fair and independent oversight of state salaries.",
-    "critics_argue": "Opponents or cautious observers often argue that altering the structure or authority of salary commissions could impact public accountability regarding official compensation.",
-    "category": "Business & Law",
-    "summary_basis": "title_description",
+    "what_it_does": "Would require Senate confirmation for members of the Independent Citizens Commission on Salaries and add General Assembly approval for salary adjustments. Specifically, commission members appointed to set salaries for elected constitutional officers, lawmakers, justices, judges, and prosecuting attorneys must be confirmed by the Senate, and salary adjustments require approval by a majority vote of each house of the General Assembly.",
+    "supporters_argue": "Supporters argue that adding Senate confirmation and legislative approval increases accountability and oversight regarding public salaries.",
+    "critics_argue": "Critics argue that involving the legislature in the salary-setting process may undermine the independence of the commission intended to keep these decisions separate from politics.",
+    "category": "Government",
+    "summary_input_hash": "947c781e99e9e9ed",
+    "summary_basis": "bill_text",
     "summary_model": "gemini-3.5-flash-lite",
-    "summary_prompt": "b15920ae",
+    "summary_prompt": "62b3db20",
     "summary_generated": "2026-12-22",
-    "summary_input_hash": "c1e59c3b64140aa8"
+    "summary_text_id": 3474921
   },
   {
     "bill_id": "SB15",
@@ -1239,15 +1491,16 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "Would amend the duties and operations of the Independent Citizens Commission. Would modify the implementation of Arkansas Constitution, Article 19, section 31, under the authority of that section.",
-    "supporters_argue": "Proponents may argue that refining the operations of the Independent Citizens Commission helps streamline governance and clarify responsibilities. Such adjustments can enhance the efficiency and accountability of the commission's designated duties.",
-    "critics_argue": "Opponents may contend that altering the duties and operations of a constitutional commission could impact its intended independence. Concerns might also be raised regarding potential unintended consequences on the oversight process.",
-    "category": "Business & Law",
-    "summary_basis": "title_description",
+    "what_it_does": "Would change how an independent commission operates for state officials and judges. It affects elected constitutional officers, lawmakers, justices, judges, and prosecuting attorneys.",
+    "supporters_argue": "Proponents suggest that updating the operations and duties of the commission helps ensure fair and orderly reviews of salaries for state leaders.",
+    "critics_argue": "Critics may debate whether altering the commission's scope affects its independence or changes the established process for setting government salaries.",
+    "category": "Government",
+    "summary_input_hash": "ee9e69a7e0dc8d57",
+    "summary_basis": "bill_text",
     "summary_model": "gemini-3.5-flash-lite",
-    "summary_prompt": "b15920ae",
+    "summary_prompt": "62b3db20",
     "summary_generated": "2026-12-22",
-    "summary_input_hash": "be8c4e9d30c32cee"
+    "summary_text_id": 3474900
   },
   {
     "bill_id": "SB2",
@@ -1344,10 +1597,15 @@
         "district": "SD-015"
       }
     ],
-    "what_it_does": "This bill repeals the Generating Arkansas Jobs Act of 2025. It eliminates the existing framework and provisions established under that specific act.",
-    "supporters_argue": "Proponents of repealing economic development acts often argue that doing so can remove government preferences, reduce state expenditures, and create a more level playing field for all businesses.",
-    "critics_argue": "Opponents of such repeals generally contend that eliminating targeted economic acts may reduce the state's competitiveness in attracting major business investments and generating new employment opportunities.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would end the Generating Arkansas Jobs Act of 2025. The bill repeals the previous legislation completely.",
+    "supporters_argue": "Repealing job acts can be framed as a way to reevaluate state economic strategies and spending.",
+    "critics_argue": "Ending economic development laws can raise concerns about potential impacts on state business growth and employment.",
+    "category": "Taxes & Economy",
+    "summary_basis": "title_description",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_input_hash": "1bfe678d614927de"
   },
   {
     "bill_id": "SB3",
@@ -1372,10 +1630,16 @@
         "district": "SD-026"
       }
     ],
-    "what_it_does": "This bill restricts the future land use of a Franklin County property purchased by the state for a correctional facility site. It mandates the execution and recording of a restrictive covenant that runs with the land.",
-    "supporters_argue": "Proponents may argue that placing a restrictive covenant on the property ensures accountability and clarity regarding how state-owned land is utilized in the future. Such measures can provide stability for surrounding communities by legally binding the designated land use.",
-    "critics_argue": "Opponents or cautious observers might argue that permanent restrictions on land use reduce future flexibility for state property management and economic development. Imposing restrictive covenants could limit future legislators or local officials in adapting the property to changing state needs.",
-    "category": "Business & Law"
+    "what_it_does": "Would ban correctional or detention facilities on specific state-owned land. It applies to approximately eight hundred fifteen acres in Franklin County purchased by the state in 2024.",
+    "supporters_argue": "Proponents may argue that the measure ensures the property is not used for holding people in custody as originally planned, preserving it for other purposes.",
+    "critics_argue": "Opponents may argue that restricting the land use limits future options for addressing correctional and detention facility needs.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3466496,
+    "summary_input_hash": "907db2e7ef56774a"
   },
   {
     "bill_id": "SB4",
@@ -1400,10 +1664,16 @@
         "district": "SD-020"
       }
     ],
-    "what_it_does": "The bill creates the Foreign Restricted Endowment Integrity Act. It establishes new regulations or oversight regarding certain foreign endowments.",
-    "supporters_argue": "Proponents generally argue that such measures protect domestic institutions from undue foreign influence and ensure transparency in funding. Supporters may also emphasize national security interests in academic and research settings.",
-    "critics_argue": "Opponents often contend that increased restrictions could deter legitimate international philanthropy and research partnerships. Critics may also raise concerns about administrative burdens and potential impacts on institutional autonomy.",
-    "category": "Education"
+    "what_it_does": "Would create the Foreign Restricted Endowment Integrity Act for higher education in the state. The specific details of the act are not outlined in the provided text.",
+    "supporters_argue": "Proponents generally argue that such measures increase transparency and protect educational institutions from undue foreign influence.",
+    "critics_argue": "Opponents might raise concerns about potential administrative burdens or impacts on international funding and academic partnerships.",
+    "category": "Education",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3466487,
+    "summary_input_hash": "dab59773fcfdb1ef"
   },
   {
     "bill_id": "SB5",
@@ -1428,10 +1698,16 @@
         "district": "SD-020"
       }
     ],
-    "what_it_does": "This bill amends the Arkansas Children's Educational Freedom Account Program. Additionally, it requires participating schools to provide specific instruction in social studies.",
-    "supporters_argue": "Proponents suggest that adding curricular requirements ensures a well-rounded education in private or alternative settings receiving public funds.",
-    "critics_argue": "Opponents may argue that adding mandates infringes upon the autonomy of participating schools and curtails flexibility in designing educational programs.",
-    "category": "Education"
+    "what_it_does": "Would change rules for the Arkansas Children's Educational Freedom Account Program. It requires participating schools to provide certain instruction in social studies.",
+    "supporters_argue": "Supporters argue that adding specific social studies requirements improves the quality of education for students in the program.",
+    "critics_argue": "Critics argue that adding mandatory curriculum requirements may limit the flexibility of participating schools.",
+    "category": "Education",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3466466,
+    "summary_input_hash": "78f18aa509128766"
   },
   {
     "bill_id": "SB6",
@@ -1456,10 +1732,16 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "This bill provides additional funding for counties by utilizing certain state tax revenues. It also establishes a new fund designated as the Bring It Home Fund and declares an emergency to enact the measures immediately.",
-    "supporters_argue": "Proponents suggest that channeling state tax revenues to counties helps address local funding needs and supports community development initiatives. Establishing dedicated funds can also ensure a more stable revenue stream for local government operations.",
-    "critics_argue": "Opponents may raise concerns about diverting state tax revenues away from other statewide priorities or general funds. Questions could also be raised regarding the long-term sustainability and oversight of newly created specialized funds.",
-    "category": "Taxes & Economy"
+    "what_it_does": "Would create a new state fund to provide additional revenue for every county. Once the fund reaches one hundred fifty million dollars each fiscal year, two million dollars will be distributed to each county starting July 1, 2027.",
+    "supporters_argue": "Supporters argue that counties are struggling financially because of the increasingly high costs of goods and services and need additional funds to provide essential infrastructure and services.",
+    "critics_argue": "No specific objections or criticisms are stated in the text.",
+    "category": "Taxes & Economy",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3466456,
+    "summary_input_hash": "eeb9fe9ace352bfe"
   },
   {
     "bill_id": "SB7",
@@ -1484,10 +1766,16 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "This bill proposes an amendment to the Arkansas Constitution to remove the application of Amendment 33 from the Board of Trustees of the University Of Arkansas or its successor. It proceeds under the authority of Arkansas Constitution, Article 5, Section 1.",
-    "supporters_argue": "Proponents may argue that modifying constitutional provisions regarding university governance allows for better alignment with current state administration and accountability standards.",
-    "critics_argue": "Opponents may contend that altering longstanding constitutional protections for university boards could increase vulnerability to political influence in higher education governance.",
-    "category": "Education"
+    "what_it_does": "Would change how board members of the University of Arkansas are managed. It removes the application of Arkansas Constitution, Amendment 33, from the Board of Trustees of the University of Arkansas or any successor board.",
+    "supporters_argue": "Proponents may argue that this change provides the university board with more tailored oversight flexibility.",
+    "critics_argue": "Opponents may argue that altering constitutional provisions for a specific board disrupts uniform standards for state institutions.",
+    "category": "Education",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467019,
+    "summary_input_hash": "f292e51887a8c0da"
   },
   {
     "bill_id": "SB8",
@@ -1512,10 +1800,16 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "This bill proposes an amendment to the Arkansas Constitution to state that boards charged with the management of penal or correctional institutions are not covered by Amendment 33. It further amends the Arkansas Constitution under Article 5, Section 1.",
-    "supporters_argue": "Proponents may argue that the measure clarifies governance structures for correctional institutions and removes potential ambiguities related to constitutional boards.",
-    "critics_argue": "Opponents might raise concerns regarding changes to constitutional oversight and the management structure of penal institutions.",
-    "category": "Business & Law"
+    "what_it_does": "Would change state rules for prison and correctional boards. It removes boards and commissions managing penal or correctional institutions from the application of Arkansas Constitution, Amendment 33.",
+    "supporters_argue": "Proponents argue this measure provides clearer oversight and management structures for correctional institutions.",
+    "critics_argue": "Opponents or critics might express concern over altering established constitutional provisions regarding the governance of state institutions.",
+    "category": "Crime & Safety",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467015,
+    "summary_input_hash": "e70aacff956d7568"
   },
   {
     "bill_id": "SB9",
@@ -1540,9 +1834,15 @@
         "district": "SD-028"
       }
     ],
-    "what_it_does": "This bill terminates the Arkansas Health and Opportunity for Me program. It also transfers all current beneficiaries of the program into the traditional Arkansas Medicaid program.",
-    "supporters_argue": "Proponents may argue that consolidating beneficiaries into the traditional Medicaid program streamlines administration and ensures consistent coverage pathways.",
-    "critics_argue": "Opponents may express concern over potential changes to benefit structures or the administrative capacity of the traditional Medicaid program to absorb the transferred population.",
-    "category": "Healthcare"
+    "what_it_does": "Would end a state healthcare program and move participants into regular Medicaid coverage. All program enrollees will transfer to the traditional Arkansas Medicaid program on January 1, 2028.",
+    "supporters_argue": "Proponents suggest that streamlining programs into traditional Medicaid can simplify healthcare administration and ensure consistent coverage for low-income adults.",
+    "critics_argue": "Opponents may raise concerns about ending specific initiatives tied to the terminated program, such as targeted health improvements and economic independence incentives.",
+    "category": "Healthcare",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-22",
+    "summary_text_id": 3467101,
+    "summary_input_hash": "a2638187ae458a93"
   }
 ]
