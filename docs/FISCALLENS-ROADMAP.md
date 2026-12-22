@@ -476,7 +476,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A simulated timeout leaves the prior item labeled stale and lets other updates through. An empty or invalid master response cannot overwrite the snapshot.
   - **Needs** A04
 
-- [ ] **L02** · #42 · D2 · 3–6k · **Alert maintainers to silent sync gaps**
+- [x] **L02** · #42 · D2 · 3–6k · **Alert maintainers to silent sync gaps**
   - Check the public last-success timestamp independently of the scheduled job. Include the affected source and recovery instructions in the alert.
   - **Complete when** A missed two-cycle window triggers one test notification. A genuine no-change run clears it. A failed run cannot reset the clock.
   - **Needs** A08
