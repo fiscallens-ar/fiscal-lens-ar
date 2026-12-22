@@ -329,7 +329,11 @@ async function run() {
     && /ZIP code can cover more than one district/.test(finders.textContent) && /never sees what you enter/.test(finders.textContent)
     && !content.querySelector('input[autocomplete*="address"], input[name*="address" i], input[name*="zip" i]'));
   const contactBox = content.querySelector(".contact-context");
-  const contactExpected = `HB 1014, 2027 regular session of the Arkansas General Assembly\nTitle: ${byId.HB1014.title}\nOfficial page: ${w.safeOfficialUrl(byId.HB1014)}`;
+  // The reference names the latest text once the bill's record has loaded, if the record has one.
+  await until(() => !!w.eval(`detailCache.get("HB1014")`));
+  const latestText = w.eval(`detailCache.get("HB1014")?.data?.latest_text ?? null`);
+  const contactExpected = `HB 1014, 2027 regular session of the Arkansas General Assembly\nTitle: ${byId.HB1014.title}\n`
+    + (latestText ? `Latest text: ${latestText.type}, ${w.formatDate(latestText.date)}\n` : "") + `Official page: ${w.safeOfficialUrl(byId.HB1014)}`;
   let contactCopied = "";
   Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { contactCopied = text; return w.Promise.resolve(); } } });
   contactBox?.querySelector(".contact-copy")?.click();
@@ -2672,9 +2676,10 @@ async function run() {
       latest_text: { doc_id: 3051234, date: "2026-12-08", type: "Introduced" } } })`);
     const versioned = w.eval(`buildReport(bills.find((bill) => bill.bill_id === "HB1004"), "summary", "").body`);
     w.eval(`detailCache.delete("HB1004")`);
+    const unversioned = w.eval(`buildReport(bills.find((bill) => bill.bill_id === "HB1004"), "summary", "").body`);
     ok("once the bill's history has loaded, a report names the text version it was read against",
       versioned.includes("Bill text version: Introduced of 2026-12-08, LegiScan document 3051234")
-      && reportText.includes("Bill text version: not in FiscalLens's record yet"), versioned);
+      && unversioned.includes("Bill text version: not in FiscalLens's record yet"), `${versioned} | ${unversioned}`);
     view.querySelector(".report-copy").click();
     await until(() => eventsOf(w, "feedback_sent").at(-1)?.data.method === "copy");
     ok("copying the report copies exactly the preview and records feedback_sent (method 'copy')",
