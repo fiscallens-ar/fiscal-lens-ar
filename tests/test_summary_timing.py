@@ -56,12 +56,14 @@ class SummaryTimingTest(fixtures.SyncTestCase):
             self.assertEqual(model.call_count, 3)
             self.assertEqual(len(fake.bill_fetches()), 1)
 
-    def test_validation_rejects_timing_in_legacy_pending_and_generated_copy(self):
+    def test_validation_rejects_timing_in_title_based_copy_and_warns_about_older_copy(self):
+        made = {"summary_basis": "title_description", "summary_model": "gemini-3.5-flash-lite",
+                "summary_prompt": "b15920ae", "summary_generated": "2026-12-22"}
         bill = {"bill_id": "SB6", "title": TITLE, "status": "Introduced", "category": "Taxes & Economy",
-                "official_url": fixtures.bill_detail("SB6")["bill"]["state_link"], "what_it_does": SAFE}
+                "official_url": fixtures.bill_detail("SB6")["bill"]["state_link"], "what_it_does": SAFE, **made}
         for field, text, extra in [
             ("what_it_does", UNSUPPORTED, {}),
-            ("what_it_does", "Would take effect immediately upon enactment.", {"summary_basis": "title_description"}),
+            ("what_it_does", "Would take effect immediately upon enactment.", {}),
             ("what_it_does", "It goes into effect right away.", {"summary_status": "pending"}),
             ("supporters_argue", "The measure would be effective upon approval.", {}),
             ("critics_argue", "It could IMMEDIATELY\ntake effect.", {}),
@@ -70,6 +72,15 @@ class SummaryTimingTest(fixtures.SyncTestCase):
             with self.subTest(field=field, text=text):
                 errors, _ = validate_bills.validate([{**bill, **extra, field: text}])
                 self.assertEqual(errors, [f"SB6: {field} makes an unsupported immediate-start claim"])
+
+        # A summary too old to say how it was made can't be fixed by hand. The bot rewrites it, so it warns.
+        older = {key: value for key, value in bill.items() if key not in made}
+        errors, warnings = validate_bills.validate([{**older, "what_it_does": UNSUPPORTED}])
+        self.assertEqual(errors, [])
+        self.assertIn("SB6: what_it_does makes an unsupported immediate-start claim", warnings)
+        # The bill's own text can state when it takes effect.
+        from_text = {**bill, "summary_basis": "bill_text", "summary_text_id": 3, "what_it_does": UNSUPPORTED}
+        self.assertEqual(validate_bills.validate([from_text])[0], [])
 
     def test_emergencies_and_unrelated_urgency_are_allowed(self):
         for text in [SAFE, "Would pay for emergency care.", "Would give counties immediate relief.",

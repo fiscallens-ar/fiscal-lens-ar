@@ -35,13 +35,16 @@ jobs:
       # that changed, and data/meta.json after every successful check. LegiScan
       # is asked only about bills whose change_hash moved (or, once, to add a
       # missing details file), at most MAX_DETAIL_CALLS per run. A summary is
-      # rewritten only when the bill's title or description changed (see the
-      # top of the script).
+      # rewritten when what the model would read changed: the bill's title,
+      # description or text, or the prompt (see the top of the script).
+      # FETCH_BILL_TEXT sends the model each bill's whole text, read by
+      # scripts/bill_text.py; each text is one request in the same budget.
       - name: Fetch and summarize bills
         env:
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           MAX_DETAIL_CALLS: "150"
+          FETCH_BILL_TEXT: "1"
         run: python scripts/fetch_bills.py
 
       # A sync that produced broken data, or lost bills that were already published,

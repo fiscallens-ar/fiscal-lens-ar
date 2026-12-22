@@ -70,7 +70,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Shuffled versions still select the same latest text. Conflicting metadata puts the summary on hold and links to the official record.
   - **Needs** A01
 
-- [ ] **A03** · #18 · D5 · 24–48k · **Read entire measures with edit marks intact**
+- [x] **A03** · #18 · D5 · 24–48k · **Read entire measures with edit marks intact**
   - Replace the optional 12,000-character UTF-8 excerpt with format-aware handling of PDF and text. Account for struck, underlined and scanned material.
   - **Complete when** A multi-page fixture includes the last provision, distinguishes removed from added words and flags unreadable pages. Incomplete input cannot earn a full-text label.
   - **Needs** A02

@@ -60,14 +60,15 @@
         An automated job checks for changes about every six hours, and each page says when the data was last checked.
       </li>
       <li>
-        <strong>Summaries and "possible arguments" are written by AI</strong> from each bill's title and short official
-        description, not its full text. No person reviews them before they appear, so they can miss or misstate details.
+        <strong>Summaries and "possible arguments" are written by AI</strong> from each bill's full text when FiscalLens can
+        read all of it, and otherwise from its title and short official description; the note under each summary says which.
+        No person reviews them before they appear, so they can miss or misstate details.
         A summary the person who runs FiscalLens has checked against the official bill page says so, with the date, and a
         summary that is rewritten loses that mark until it's checked again.
         The arguments show the kinds of points a bill like this tends to draw; they are not statements by real people or groups.
       </li>
       <li>
-        <strong>Who gains, who pays and how much</strong> are stated only where FiscalLens has worked them out from the bill
+        <strong>Who gains, who pays and how much</strong> are stated only where a person has checked them against the bill
         text. Everywhere else the page says "Not worked out yet" instead of guessing.
       </li>
       <li>
@@ -86,9 +87,11 @@
         job compares that list with the Legislature's own lists, and the main page says when it last did and what didn't match.</li>
       <li><strong>FiscalLens checks LegiScan about every six hours.</strong> An automated job asks which bills changed and fetches only
         those. GitHub, which runs the job, sometimes starts it hours late. Every page says when the data was last checked.</li>
-      <li><strong>AI writes the summary.</strong> For a new bill, the job sends Google's Gemini model the bill's number, title and
-        short official description, not the full text. It asks for a topic, two sentences on what the bill would do, and the
-        arguments a bill like it tends to draw. The model is told not to state dollar amounts. If it fails, the bill says
+      <li><strong>AI writes the summary.</strong> For a new bill, the job sends Google's Gemini model the bill's number, title,
+        short official description and its full text, with the wording it would add and remove marked. If any page can't be
+        read, the model gets none of the text, and the summary says it was written from the title and description. The job asks
+        for a topic, two sentences on what the bill would do, and the arguments a bill like it tends to draw. The model is told
+        to give amounts and dates only as the bill states them and never to estimate costs. If it fails, the bill says
         <q>Summary pending</q> instead of showing a guess.</li>
       <li><strong>An automated check, not a person, approves it.</strong> Before anything is published, a check refuses data
         that is broken or that drops bills already listed, and the site keeps its last good copy. No person reads a summary
@@ -96,10 +99,9 @@
       <li><strong>Your browser shows it.</strong> The page loads the list from this site. It never contacts LegiScan or the AI.</li>
     </ol>
     <p>
-      A summary is kept until the bill's title or short description changes, so a bill amended in committee can still show
-      a summary written before the amendment. Its record and history update at the next check. When FiscalLens changes what
-      it asks the AI or which model it uses, summaries that record how they were written are rewritten a batch at a time;
-      older ones, which don't record it, wait until their bill changes.
+      A summary is kept until the bill's title, short description or text changes. An amended bill's record and history
+      update at the next check, and its summary once the new text can be read. When FiscalLens changes what it asks the AI
+      or which model it uses, every summary is rewritten, a batch at a time.
     </p>
     <!-- Where the summaries stand, counted from the list itself (script below, roadmap K06). -->
     <p id="summary-counts" role="status" hidden></p>
@@ -110,7 +112,7 @@
       <div>
         <dt>Bill number, status and topic</dt>
         <dd>The number and status come from LegiScan, with its status code shown as a plain word such as Introduced. The topic
-          is one of five, chosen by AI. The note under the summary says whether a person has checked it.</dd>
+          is one of seven, chosen by AI. The note under the summary says whether a person has checked it.</dd>
       </div>
       <div>
         <dt>Headline</dt>
@@ -129,7 +131,8 @@
       </div>
       <div>
         <dt><q>What it does</q></dt>
-        <dd>Written by AI from the number, title and short official description, as the note under it says. The same note
+        <dd>Written by AI from the bill's full text, or from its number, title and short official description when the text
+          can't be read in full, as the note under it says. The same note
           says whether, and when, a person checked it against the official bill page.</dd>
       </div>
       <div>

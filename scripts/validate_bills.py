@@ -39,7 +39,8 @@ ALLOWED_URL_HOSTS = {"arkleg.state.ar.us", "www.arkleg.state.ar.us", "legiscan.c
 # Keep in step with STATUS_MAP and CATEGORIES in scripts/fetch_bills.py.
 KNOWN_STATUSES = {"Introduced", "Engrossed", "Enrolled", "Passed", "Vetoed", "Failed"}
 UNCONFIRMED_STATUS = "Unconfirmed"  # LegiScan sent a missing or unfamiliar status code
-KNOWN_CATEGORIES = {"Taxes & Economy", "Education", "Healthcare", "Tech & Energy", "Business & Law"}
+KNOWN_CATEGORIES = {"Taxes & Economy", "Business", "Crime & Safety", "Government", "Education",
+                    "Healthcare", "Tech & Energy"}  # keep in step with CATEGORIES in scripts/fetch_bills.py
 UNCATEGORIZED = "Uncategorized"  # only while a summary is pending
 REQUIRED_TEXT_FIELDS = ("bill_id", "title", "status", "category")
 OPTIONAL_TEXT_FIELDS = (
@@ -232,9 +233,11 @@ def validate(bills, previous=None):
         elif chamber is not None and not action:
             errors.append(f"{where}: last_action_chamber is set but last_action is missing")
         errors.extend(f"{where}: {problem}" for problem in provenance_problems(bill))
-        timing = unsupported_timing_field(bill)
+        # Only the bill's own text can support a start date (B09). Summaries too old to record how they were
+        # made get a warning: the bot rewrites them, and the data isn't edited by hand.
+        timing = None if bill.get("summary_basis") == "bill_text" else unsupported_timing_field(bill)
         if timing:
-            errors.append(f"{where}: {timing} makes an unsupported immediate-start claim")
+            (errors if bill.get("summary_prompt") else warnings).append(f"{where}: {timing} makes an unsupported immediate-start claim")
         act = bill.get("act_number")  # roadmap C08, from the history's "is now Act N" notice
         if act is not None and (isinstance(act, bool) or not isinstance(act, int) or not 0 < act < 10000):
             errors.append(f"{where}: act_number {act!r} must be a whole number from 1 to 9999")

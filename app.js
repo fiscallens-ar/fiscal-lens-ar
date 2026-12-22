@@ -1,4 +1,5 @@
-const categories = ["All", "Taxes & Economy", "Education", "Healthcare", "Tech & Energy", "Business & Law"];
+// Keep in step with CATEGORIES in scripts/fetch_bills.py.
+const categories = ["All", "Taxes & Economy", "Business", "Healthcare", "Education", "Crime & Safety", "Government", "Tech & Energy"];
 
 /** The shared motion helpers (interactions.js) and event tracking (analytics.js). Either may be
  *  missing (a blocked or failed script): the page then works without motion or metrics. */
@@ -2157,7 +2158,7 @@ function soWhat(bill) {
       <div><dt>How much</dt><dd>About <strong>${moneyWhole(result.annual)} a year</strong> more before taxes for someone paid ${money(Number(defaults.wage))} an hour for ${escapeHtml(defaults.hours)} hours a week, starting ${escapeHtml(calc.effectiveDate)}, if the bill becomes law as filed. An educational estimate. <button type="button" class="link-button" data-jump="calculator">Try your own numbers</button></dd></div>
     </dl>`;
   }
-  return `<p class="so-what so-what--unchecked"><strong>Who gains, who pays and how much:</strong> Not worked out yet. FiscalLens states these only for bills whose full text it has gone through. The official bill page has the full text and any fiscal impact statement.</p>`;
+  return `<p class="so-what so-what--unchecked"><strong>Who gains, who pays and how much:</strong> Not worked out yet. FiscalLens states these only after a person has checked them against the bill text. The official bill page has the full text and any fiscal impact statement.</p>`;
 }
 
 /** Where to verify, how fresh the data is, and what a reader can do with the bill: in every bill view. */
@@ -3244,7 +3245,9 @@ const TOPIC_SLUGS = {
   Education: "education",
   Healthcare: "healthcare",
   "Tech & Energy": "tech-energy",
-  "Business & Law": "business-law",
+  Business: "business",
+  "Crime & Safety": "crime-safety",
+  Government: "government",
 };
 const LIST_PARAM_KEYS = ["topic", "status", "chamber", "type", "committee", "sponsor", "lead", "tools", "summary", "sort", "exact", "q"];
 const MAX_QUERY_LENGTH = 200;

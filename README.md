@@ -94,7 +94,7 @@ Calculators are educational estimates, not official fiscal projections, and the 
 
 ## AI summaries: what they are and aren't
 
-- **Summaries are AI-generated.** At the moment they're written from the bill's title and short description only, not the full bill text, and every summary says so on the page.
+- **Summaries are AI-generated.** They're written from the bill's full text when every page can be read (`scripts/bill_text.py`), and otherwise from its title and short description only. Every summary says which on the page.
 - **The "possible arguments" are AI-written** illustrations, not statements by real people or groups.
 - **A person's check is recorded per bill.** After checking a bill's topic, summary and possible arguments against the official bill page, run `python scripts/record_reviews.py HB1008` (or `--all`). The site then says the person who runs FiscalLens checked it, and when, until the bot rewrites any of those parts.
 - **Fiscal impact isn't checked against official fiscal impact statements yet.**

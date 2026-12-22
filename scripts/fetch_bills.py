@@ -35,12 +35,19 @@ are the same, the earlier summary is kept and no AI call is made. If the run's
 summary budget is used up, the bill's facts are still published, with the
 summary marked pending and retried next run without another LegiScan request.
 
-A summary written with an earlier prompt or another model is rewritten with
-what is left of the run's summary budget, after changed bills; the rest wait
-for the next run, still showing their earlier summary (roadmap A06). Summaries
-from before the prompt and model were recorded are left alone. `--dry-run`
-lists the summaries the next run would write, with an estimate of their input
-tokens, from the master list alone: no getBill, no model call, nothing written.
+A summary written with an earlier prompt or another model, or too old to say,
+is rewritten with what is left of the run's summary budget, after changed
+bills; the rest wait for the next run, still showing their earlier summary
+(roadmap A06). `--dry-run` lists the summaries the next run would write, with
+an estimate of their input tokens, from the master list alone: no getBill, no
+model call, nothing written.
+
+With FETCH_BILL_TEXT=1, which the workflow sets, the model also reads the
+bill's whole latest text (roadmap A03). scripts/bill_text.py checks that the
+document is the version named and reads every page, keeping added and removed
+wording apart, or refuses. A refused text is never sent in part: that summary
+is written from the title and description and labeled so. Each text costs one
+LegiScan request, counted in MAX_DETAIL_CALLS.
 
     LEGISCAN_API_KEY=... python scripts/fetch_bills.py --dry-run
 
@@ -60,7 +67,6 @@ waiting in (`committee`) and its sponsors with LegiScan's IDs and roles
 from whatever is left of the run's LegiScan budget, after changed bills, with
 no AI call (roadmaps C03, G01, H02).
 """
-import base64
 import hashlib
 import html
 import json
@@ -75,6 +81,8 @@ from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
 import requests
+
+import bill_text
 
 LEGISCAN_API_URL = "https://api.legiscan.com/"
 GEMINI_API_URL = (
@@ -92,10 +100,12 @@ CADENCE_HOURS = 6  # keep in step with the cron line in .github/workflows/update
 
 CATEGORIES = {
     "Taxes & Economy",
+    "Business",
+    "Crime & Safety",
+    "Government",
     "Education",
     "Healthcare",
     "Tech & Energy",
-    "Business & Law",
 }
 UNCATEGORIZED = "Uncategorized"  # only while a summary is pending
 
@@ -603,40 +613,69 @@ def needs_details(record):
         or details.get("change_hash") != record.get("change_hash")
 
 
-def decode_bill_text(legiscan_key, bill):
-    latest = latest_text(document_entries(bill, "texts", ("type",)))
-    doc_id = latest.get("doc_id") if latest else None
-    if not doc_id:
+def read_bill_text(legiscan_key, latest, provider_bill_id, bill_id):
+    """The whole text of the latest version, or "" when it can't be read in full (roadmap A03).
+
+    The summary is then written from the title and description, and says so. A
+    failed request raises LegiScanError instead, so the caller can try again later.
+    """
+    if not latest or not latest.get("doc_id"):
         return ""
+    document = get_json_field(legiscan("getBillText", legiscan_key, id=latest["doc_id"]), "text")
     try:
-        doc_payload = legiscan("getBillText", legiscan_key, id=doc_id)
-        doc_obj = get_json_field(doc_payload, "text")
-        encoded = doc_obj.get("doc")
-        if not encoded:
-            return ""
-        return base64.b64decode(encoded).decode("utf-8", errors="ignore")
-    except Exception:
+        return bill_text.read_document(document, latest, provider_bill_id)
+    except Exception as exc:  # one unreadable document never stops the batch
+        reason = exc if isinstance(exc, bill_text.IncompleteText) else type(exc).__name__
+        print(f"Warning: {bill_id} is summarized from its title and description; its text can't be read in full ({reason})",
+              file=sys.stderr)
         return ""
+
+
+def stored_latest_text(record):
+    """The latest text version named in the bill's details file, while that file is about this version of the bill."""
+    if not SAFE_BILL_ID.match(str(record.get("bill_id") or "")):
+        return None
+    try:
+        details = json.loads(detail_path(record["bill_id"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(details, dict) or details.get("change_hash") != record.get("change_hash"):
+        return None
+    latest = details.get("latest_text")
+    return latest if isinstance(latest, dict) else None
 
 
 def _build_summary_prompt(bill_id, clean_title, clean_description, bill_text_excerpt):
-    return f"""You write accurate, nonpartisan legislative summaries.
-Generate neutral Arkansas bill metadata grounded only in the supplied text.
-Use single quotes (') instead of double quotes (") inside text fields so JSON stays valid.
+    source = ("Bill text, the whole latest version. [added]...[/added] marks wording the bill would add to the law and "
+              f"[deleted]...[/deleted] wording it would remove:\n{bill_text_excerpt}") if bill_text_excerpt else \
+        "Bill text: not available. Work from the title and description alone, and don't guess at details they leave out."
+    return f"""You explain Arkansas bills to residents who have never read one. Be accurate and nonpartisan.
+Use only the information below. Use single quotes (') instead of double quotes (") inside text fields so JSON stays valid.
 
-Bill Number: {bill_id}
-Title: {clean_title}
-Description: {clean_description}
-Bill Text Excerpt: {bill_text_excerpt}
+Bill number: {bill_id}
+Official title: {clean_title}
+Official description: {clean_description}
+{source}
 
 Return strict JSON with exactly these keys:
-- category: one of Taxes & Economy, Education, Healthcare, Tech & Energy, Business & Law
-- what_it_does: exactly 2 neutral factual sentences. Start with what the bill would do (for example 'Would require ...'), not with 'This bill'.
-- supporters_argue: 1-2 neutral sentences summarizing likely or stated support arguments
-- critics_argue: 1-2 neutral sentences summarizing likely or stated objections
+- category: the one topic that fits best.
+  Taxes & Economy: taxes, tax breaks, state funds and the budget, wages, the wider economy.
+  Business: businesses, licenses, insurance, farming, alcohol, workplace rules.
+  Crime & Safety: crimes and penalties, courts, police, prisons, guns, public safety.
+  Government: elections and voting, state agencies and officials, public property, the state constitution.
+  Education: schools, colleges, students, teachers.
+  Healthcare: health care, Medicaid, health insurance coverage, public health.
+  Tech & Energy: technology, data, utilities, energy, the environment.
+- what_it_does: exactly 2 short sentences in plain words. The first, under 20 words, starts with 'Would' and says what would change in practice and for whom, without repeating the official title. The second gives the most useful specific detail, such as who is affected, an amount or a start date.
+- supporters_argue: 1-2 neutral sentences on likely or stated arguments for it.
+- critics_argue: 1-2 neutral sentences on likely or stated objections.
 
-Do not state dollar amounts, costs or savings, and do not say whether a fiscal impact statement exists: you have not been given that information.
-If support or opposition arguments are not supplied, describe general tradeoffs neutrally rather than attributing claims to named groups."""
+Rules:
+- State a date, amount or rate only as the bill writes it. Never estimate costs or savings, and don't say whether a fiscal impact statement exists.
+- An emergency clause alone doesn't say when a bill takes effect. Give a start date only if the bill states one.
+- Don't mention what you weren't given: no 'the excerpt', 'the text provided' or 'not detailed'.
+- No legal citations, abbreviations or jargon.
+- If arguments for or against aren't stated, describe the general tradeoffs neutrally; don't attribute claims to named groups."""
 
 
 SUMMARY_MODEL = GEMINI_API_URL.rsplit("/", 1)[1].split(":", 1)[0]  # "gemini-3.5-flash-lite"
@@ -672,11 +711,14 @@ def reusable_summary(previous, input_hash):
     return {key: previous[key] for key in (*SUMMARY_KEYS, "category", *PROVENANCE_KEYS) if key in previous}
 
 
-def outdated_summary(record):
-    """True for a published summary written with an earlier prompt or another model; unrecorded ones never are."""
-    # shortcut: full-text summaries wait for their bill to change, since rewriting one needs its text; upgrade when FETCH_BILL_TEXT is turned on
-    return record.get("summary_basis") == "title_description" and record.get("summary_status") != "pending" \
-        and (record.get("summary_prompt"), record.get("summary_model")) != (PROMPT_REVISION, SUMMARY_MODEL)
+def outdated_summary(record, include_text=False):
+    """True for a published summary not written with this prompt and model, including older ones that don't say.
+
+    A full-text summary is rewritten only while bill text is being read.
+    """
+    if record.get("summary_status") == "pending" or (record.get("summary_basis") == "bill_text" and not include_text):
+        return False
+    return (record.get("summary_prompt"), record.get("summary_model")) != (PROMPT_REVISION, SUMMARY_MODEL)
 
 
 def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
@@ -781,7 +823,8 @@ def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text
             print(f"Warning: summary for {bill_id} had no {key}; marked pending", file=sys.stderr)
             return None
         result[key] = value.strip()
-    timing = unsupported_timing_field(result)
+    # Only the bill's own text can support a start date, so the check covers title-only summaries (B09).
+    timing = None if bill_text_excerpt else unsupported_timing_field(result)
     if timing:
         print(f"Warning: {bill_id} {timing} made an unsupported immediate-start claim. Discarding summary.", file=sys.stderr)
         return None
@@ -923,7 +966,7 @@ def plan_summaries(entries, existing_by_id, *, max_detail_calls, max_summary_cal
             title = previous.get("title") or bill_id
             if previous.get("summary_status") == "pending" and not previous.get("summary_hold"):
                 due.append((bill_id, "its summary is pending", title, description))
-            elif outdated_summary(previous):
+            elif outdated_summary(previous, include_text):
                 later.append((bill_id, "written with an earlier prompt or model", title, description))
             continue
         fetches += 1
@@ -933,7 +976,7 @@ def plan_summaries(entries, existing_by_id, *, max_detail_calls, max_summary_cal
         due.append((bill_id, "new bill" if not previous
                     else "its summary is pending" if previous.get("summary_status") == "pending"
                     else "no fingerprint of its earlier summary" if not previous.get("summary_input_hash")
-                    else "written with an earlier prompt or model" if outdated_summary(previous)
+                    else "written with an earlier prompt or model" if outdated_summary(previous, include_text)
                     else "new title or description", title, description))
     queue = due + later  # refreshes get only what changed bills leave of the budget
     batch, waiting = queue[:max_summary_calls], queue[max_summary_calls:]
@@ -944,7 +987,7 @@ def plan_summaries(entries, existing_by_id, *, max_detail_calls, max_summary_cal
           f"{max_summary_calls}), about {tokens:,} input tokens at 4 characters a token, and leave {len(waiting)} "
           f"for later runs. No getBill, no model call, nothing written.")
     if include_text:
-        print("FETCH_BILL_TEXT is on: each summary also sends up to 12,000 characters of text, and a changed text isn't seen here.")
+        print("FETCH_BILL_TEXT is on: each summary also sends the bill's whole text, which this estimate leaves out.")
     return {"written": False, "reason": "dry-run", "due": [item[0] for item in queue],
             "batch": [item[0] for item in batch], "waiting": [item[0] for item in waiting], "tokens": tokens}
 
@@ -1026,7 +1069,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
                 description = html.unescape(str(metadata.get("description") or ""))
                 previous = summarize(dict(previous), previous, previous.get("title") or bill_id, description)
             updated.append(previous)
-            if outdated_summary(previous):
+            if outdated_summary(previous, include_text):
                 refresh.append((len(updated) - 1, metadata))
             if needs_details(previous):
                 backfill.append((len(updated) - 1, metadata))
@@ -1060,8 +1103,15 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
         texts = document_entries(bill, "texts", ("type",))
         if not hold_for_text_versions(record, previous, texts):
-            excerpt = decode_bill_text(legiscan_key, bill)[:12000] if include_text else ""
-            record = summarize(record, previous, record["title"], description, excerpt, (latest_text(texts) or {}).get("doc_id"))
+            latest, excerpt = latest_text(texts), ""
+            if include_text and latest and not rate_limited and detail_calls < max_detail_calls:
+                detail_calls += 1
+                try:
+                    excerpt = read_bill_text(legiscan_key, latest, metadata.get("bill_id"), bill_id)
+                except LegiScanError as exc:
+                    rate_limited = rate_limited or exc.rate_limited
+                    print(f"Warning: {bill_id} is summarized from its title and description this run ({exc})", file=sys.stderr)
+            record = summarize(record, previous, record["title"], description, excerpt, (latest or {}).get("doc_id"))
         updated.append(record)
         save_details(bill_id, bill, change_hash)
 
@@ -1105,11 +1155,27 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         current = updated[position]
         title = current.get("title") or current["bill_id"]
         description = html.unescape(str(metadata.get("description") or ""))
+        latest = stored_latest_text(current) if include_text else None
+        if latest and (rate_limited or detail_calls >= max_detail_calls):
+            continue  # rewritten from its text by a later run, not from its title now
+        if detail_calls or summary_calls:
+            time.sleep(pause_seconds)
+        excerpt = ""
+        if latest:
+            detail_calls += 1
+            try:
+                excerpt = read_bill_text(legiscan_key, latest, metadata.get("bill_id"), current["bill_id"])
+            except LegiScanError as exc:
+                rate_limited = rate_limited or exc.rate_limited
+                print(f"Warning: kept the earlier summary of {current['bill_id']} until its text can be fetched ({exc})",
+                      file=sys.stderr)
+                continue
         summary_calls += 1
-        summary = make_llm_summary(title, description, current["bill_id"], llm_key)
+        summary = make_llm_summary(title, description, current["bill_id"], llm_key, excerpt)
         if summary:
-            record = apply_summary(dict(current), {**summary, **summary_provenance("", None, now)}, current)
-            record["summary_input_hash"] = summary_input_hash(current["bill_id"], title, description)
+            text_id = latest.get("doc_id") if excerpt else None
+            record = apply_summary(dict(current), {**summary, **summary_provenance(excerpt, text_id, now)}, current)
+            record["summary_input_hash"] = summary_input_hash(current["bill_id"], title, description, excerpt)
             updated[position] = record
             refreshed += 1
 

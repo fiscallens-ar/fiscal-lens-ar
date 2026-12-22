@@ -1,1 +1,2 @@
 requests
+pdfminer.six==20260107

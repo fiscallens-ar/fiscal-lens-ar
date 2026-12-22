@@ -1,0 +1,2 @@
+# Bill PDFs are test fixtures checked against LegiScan fingerprints: never convert their line endings.
+*.pdf binary

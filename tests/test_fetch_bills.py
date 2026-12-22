@@ -9,6 +9,7 @@ tests never send a real request.
 """
 import base64
 import copy
+import hashlib
 import itertools
 import json
 import sys
@@ -556,15 +557,19 @@ class LatestTextTest(unittest.TestCase):
         self.assertEqual([(text["doc_id"], text.get("text_hash")) for text in details["texts"]], [(11, None), (31, "c" * 32)])
         self.assertEqual(details["latest_text"]["doc_id"], 31)
 
-    def test_the_text_excerpt_comes_from_the_latest_version_not_the_first_listed(self):
-        asked = []
+    def test_the_text_read_is_the_latest_version_and_none_is_read_without_one(self):
+        asked, data = [], b"SECTION 1. The whole text."
+        document = {"doc_id": 31, "bill_id": 1001, "mime": "text/plain", "text_size": len(data),
+                    "text_hash": hashlib.md5(data).hexdigest(), "doc": base64.b64encode(data).decode()}
 
         def fake(op, key, **params):
             asked.append((op, params.get("id")))
-            return {"status": "OK", "text": {"doc": base64.b64encode(b"Section 1.").decode()}}
+            return {"status": "OK", "text": document}
+        latest = {**fetch_bills.latest_text(self.TEXTS), "text_hash": document["text_hash"]}
+        undecided = fetch_bills.latest_text([*self.TEXTS, {"doc_id": 40, "type": "Enrolled"}])
         with mock.patch.object(fetch_bills, "legiscan", fake):
-            self.assertEqual(fetch_bills.decode_bill_text("key", {"texts": self.TEXTS}), "Section 1.")
-            self.assertEqual(fetch_bills.decode_bill_text("key", {"texts": [*self.TEXTS, {"doc_id": 40, "type": "Enrolled"}]}), "")
+            self.assertEqual(fetch_bills.read_bill_text("key", latest, 1001, "HB1"), "SECTION 1. The whole text.")
+            self.assertEqual(fetch_bills.read_bill_text("key", undecided, 1001, "HB1"), "")
         self.assertEqual(asked, [("getBillText", 31)], "no version is fetched when none can be called the latest")
 
 
@@ -677,13 +682,12 @@ class SummaryWalkthroughTest(unittest.TestCase):
 
     def test_the_walkthrough_matches_what_the_model_is_sent_and_told(self):
         workflow = (ROOT / ".github" / "workflows" / "update_bills.yml").read_text(encoding="utf-8")
-        self.assertNotIn("FETCH_BILL_TEXT", workflow,
-                         "the About page and the bill view say the AI never sees the full text; update them if this changes")
+        self.assertIn('FETCH_BILL_TEXT: "1"', workflow, "the About page says the AI reads each bill's full text when it can")
         prompt = fetch_bills._build_summary_prompt("HB1", "Title", "Description", "")
-        self.assertIn("Do not state dollar amounts", prompt)
-        self.assertEqual(len(fetch_bills.CATEGORIES), 5, "the walkthrough says the topic is one of five")
+        self.assertIn("Never estimate costs or savings", prompt)
+        self.assertEqual(len(fetch_bills.CATEGORIES), 7, "the walkthrough says the topic is one of seven")
         about = (ROOT / "about.html").read_text(encoding="utf-8")
-        for claim in ("not the full text", "about every six hours", "one of five", "No person reads a summary"):
+        for claim in ("and its full text", "about every six hours", "one of seven", "No person reads a summary"):
             self.assertIn(claim, " ".join(about.split()))
 
 
@@ -789,14 +793,17 @@ class SummaryRefreshTest(SyncTestCase):
                       now="2027-01-06T12:00:00Z")
         self.assertEqual(self.bills()["HB1"], before)
 
-    def test_a_summary_from_before_provenance_is_left_alone(self):
+    def test_a_summary_too_old_to_say_how_it_was_written_is_rewritten(self):
         self.run_sync(FakeLegiScan([SESSION], self.master("HB1")))
         legacy = [{key: value for key, value in bill.items() if key not in fetch_bills.PROVENANCE_KEYS}
                   for bill in self.bills().values()]
         self.data.write_text(json.dumps(legacy), encoding="utf-8")
         summarize, calls = summary_counter()
-        self.run_sync(FakeLegiScan([SESSION], self.master("HB1")), summarize=summarize, now="2027-01-06T12:00:00Z")
-        self.assertEqual(calls, [], "nothing says it's outdated, so no AI call is spent on it")
+        fake = FakeLegiScan([SESSION], self.master("HB1"))
+        self.run_sync(fake, summarize=summarize, now="2027-01-06T12:00:00Z")
+        self.assertEqual(calls, [("HB1", "Title of HB1")])
+        self.assertEqual(self.bills()["HB1"]["summary_prompt"], fetch_bills.PROMPT_REVISION)
+        self.assertEqual(fake.bill_fetches(), [], "no LegiScan request without bill text")
 
     def test_a_new_model_counts_as_outdated_but_pending_and_full_text_summaries_wait(self):
         record = {"summary_basis": "title_description", "summary_prompt": fetch_bills.PROMPT_REVISION,
@@ -806,6 +813,9 @@ class SummaryRefreshTest(SyncTestCase):
         self.assertTrue(fetch_bills.outdated_summary(older))
         self.assertFalse(fetch_bills.outdated_summary({**older, "summary_status": "pending"}))
         self.assertFalse(fetch_bills.outdated_summary({**older, "summary_basis": "bill_text"}))
+        self.assertTrue(fetch_bills.outdated_summary({**older, "summary_basis": "bill_text"}, include_text=True),
+                        "while bill text is read, a full-text summary can be rewritten too")
+        self.assertTrue(fetch_bills.outdated_summary({"what_it_does": "An older summary."}), "one too old to say counts")
 
     def test_a_dry_run_lists_what_the_next_run_would_write_and_spends_nothing(self):
         self.written_with_an_earlier_prompt(self.master("HB1", "HB2"))

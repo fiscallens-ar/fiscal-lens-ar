@@ -464,7 +464,8 @@ body[data-theme="dark"] .theme-toggle .icon-moon {
 
 /* Desktop: two rows. Search and the six topic chips share the first; the selects
    sit under the chips. (In one row, the 1200px bar left the chips 495px of the
-   611px they need, so "Business & Law" was cut off at every desktop width.) */
+   611px they need, so the last topic was cut off at every desktop width. Eight chips need 836px:
+   they fit from 1280px, with room for the search field to grow; narrower, the row scrolls.) */
 .control-inner {
   display: grid;
   grid-template-columns: minmax(190px, 17rem) minmax(0, 1fr);

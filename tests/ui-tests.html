@@ -1195,7 +1195,7 @@ async function run() {
     const chipBefore = boxOf(firstChip);
     const gridTop = boxOf($("#bill-grid")).top;
     const pillsBox = boxOf(pills);
-    ok("on a wide screen all six topic chips are visible, none cut off the end of the row",
+    ok("on a wide screen every topic chip is visible, none cut off the end of the row",
       pills.scrollWidth <= pills.clientWidth
       && [...pills.querySelectorAll(".pill")].every((chip) => boxOf(chip).left >= pillsBox.left - 0.5 && boxOf(chip).right <= pillsBox.right + 0.5),
       `${pills.scrollWidth} > ${pills.clientWidth}`);
@@ -2543,7 +2543,7 @@ async function run() {
     w = await loadSite("../about.html");
     d = w.document;
     const line = d.getElementById("summary-counts");
-    await until(() => !line.hidden);
+    await until(() => !line.hidden && !line.hasAttribute("aria-busy"));
     const said = spaces(line.textContent);
     // The checks block above shows every recorded check still matches its bill.
     const checked = Object.keys(reviewData.summaries).length;

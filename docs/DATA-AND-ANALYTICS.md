@@ -23,9 +23,9 @@ LegiScan ─> scripts/fetch_bills.py ─> scripts/validate_bills.py ─> git com
 | Master list of bills | 1 | If it is empty or malformed, nothing is written. |
 | Details for one bill | 1 per bill | **Only when the bill's `change_hash` or last action date changed.** At most `MAX_DETAIL_CALLS` per run (default 150). Bills over the budget keep their old record and old hash, so the next run picks them up. The same answer also writes the bill's details file (below), at no extra cost. |
 | Details for a bill published before details files existed | 1 per bill | Only from what is left of the same `MAX_DETAIL_CALLS` budget after the changed bills, so the worst case doesn't grow. Its summary is kept: no AI call. |
-| Bill text | 0 by default | Only with `FETCH_BILL_TEXT=1`. |
+| Bill text | 1 per summary written | `FETCH_BILL_TEXT=1`, which the workflow sets. Counted in the same `MAX_DETAIL_CALLS` budget. A summary waiting to be rewritten for a new prompt waits for a run with budget left, instead of being rewritten from its title alone. |
 
-- **A run where no bill changed costs 2 requests.** The worst case is 152, plus bill text if that option is on. Until every published bill has its details file, a run also spends what is left of its budget adding them; with 46 bills, the first run does it all.
+- **A run where no bill changed costs 2 requests.** The worst case is 152. Until every published bill has its details file, a run also spends what is left of its budget adding them; with 46 bills, the first run does it all.
 - **Retries:** timeouts, HTTP 429 and 5xx responses are retried up to 3 times, with growing waits.
 - **Rate limited:** if LegiScan still answers 429 (rate limited), no more detail calls are made in that run. The remaining bills wait for the next run.
 - **One bill failing doesn't sink the run.** That bill keeps its last good record, gets marked with `stale_since`, and is retried next run.
