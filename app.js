@@ -524,11 +524,15 @@ function coverageMarkup(data) {
   const [delayed, missing, extra] = [ids("delayed"), ids("missing"), ids("extra")];
   const parts = [`Checked against the Legislature's own lists ${escapeHtml(formatArkansasTime(new Date(data.checked)))}:`];
   if (!delayed.length && !missing.length && !extra.length) parts.push("every measure listed there is here.");
-  if (delayed.length) parts.push(`${count(delayed)} listed there ${delayed.length === 1 ? "isn't" : "aren't"} here yet: ${links(delayed)}. LegiScan's copy can trail the official site, so new filings take time to arrive.`);
+  if (delayed.length) parts.push(`${count(delayed)} listed there ${delayed.length === 1 ? "isn't" : "aren't"} here yet: ${links(delayed)}. New filings can take up to ${hours} hours to reach FiscalLens.`);
   if (missing.length) parts.push(`${count(missing)} listed there ${missing.length === 1 ? "is" : "are"} still missing here after ${hours} hours: ${links(missing)}.`);
   if (extra.length) parts.push(`${count(extra)} here ${extra.length === 1 ? "isn't" : "aren't"} on those lists: ${links(extra)}.`);
   if (data.status === "unavailable") parts.push("The latest try couldn't read those lists, so this is the last comparison.");
-  return parts.join(" ");
+  const gist = missing.length ? `${count(missing)} ${missing.length === 1 ? "is" : "are"} missing here`
+    : delayed.length ? `${delayed.length} new ${delayed.length === 1 ? "filing isn't" : "filings aren't"} here yet`
+      : extra.length ? `${count(extra)} here ${extra.length === 1 ? "isn't" : "aren't"} on the Legislature's lists`
+        : "Every measure on the Legislature's lists is here";
+  return `<details class="coverage-details"><summary>${gist}</summary><p>${parts.join(" ")}</p></details>`;
 }
 
 /** A dated saved copy, or data older than two update cycles, gets a visible notice. */
@@ -587,10 +591,10 @@ function daysUntil(isoDate, now = new Date()) {
 
 function sessionBannerMarkup(phase, now = new Date()) {
   const days = daysUntil("2027-01-11", now);
-  const countdown = days > 1 ? ` (${days} days from now)` : days === 1 ? " (tomorrow)" : days === 0 ? " (today)" : "";
+  const countdown = days > 1 ? ` (in ${days} days)` : days === 1 ? " (tomorrow)" : days === 0 ? " (today)" : "";
   const lead = {
     prefile: ["Before the session.",
-      `The ${SESSION.name} convenes at noon on Monday, January 11, 2027${countdown}. Every bill here so far was prefiled (filed early), and none can pass until the House and Senate meet.`],
+      `The ${SESSION.name} convenes at noon on Monday, January 11, 2027${countdown}. These bills were prefiled (filed early), and none can pass before then.`],
     session: ["In session.",
       `The ${SESSION.name} has been meeting since January 11, 2027. Bills can move quickly now, so check a bill's official page before relying on its status.`],
     adjourned: ["Session adjourned.",
@@ -916,7 +920,40 @@ function getPlainHeadline(bill) {
   }
 
   headline = headline.replace(/\.$/, "");
-  return headline.charAt(0).toUpperCase() + headline.slice(1);
+  return wouldVoice(headline.charAt(0).toUpperCase() + headline.slice(1));
+}
+
+/* Older summaries open "This bill amends ..."; newer ones "Would amend ...", as the summary
+   prompt asks. Card headlines all read the newer way. Verbs not listed stay as written. */
+const HEADLINE_VERBS = ("add adopt allow amend apply authorize ban change clarify create define designate direct eliminate "
+  + "ensure establish exempt expand extend grant impose increase limit lower make modify permit prevent prohibit protect "
+  + "provide raise reduce regulate remove rename repeal replace require restrict revise set specify terminate transfer update").split(" ");
+const BASE_VERB = new Map(HEADLINE_VERBS.map((verb) => [
+  /[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ies` : /(s|sh|ch|x|z|o)$/.test(verb) ? `${verb}es` : `${verb}s`, verb]));
+/* These are plural nouns too ("licenses and permits for drones"), so they count as verbs only before an object. */
+const NOUN_TOO = new Set(["bans", "changes", "grants", "increases", "limits", "permits", "raises", "sets", "transfers", "updates"]);
+
+/** "amends" -> "amend", given the word after it; undefined when it isn't a listed verb there. */
+function baseVerb(word, next) {
+  const lower = word.toLowerCase();
+  if (NOUN_TOO.has(lower) && !/^(?!(?:to|in|on|for|of|from|at|by|with|under|and|or)\b)\S/i.test(next || "")) return undefined;
+  return BASE_VERB.get(lower);
+}
+
+/** "amends X and creates Y" -> "amend X and create Y": the clause's leading verb and the verbs joined to it. */
+function baseClause(clause) {
+  const words = clause.split(" ");
+  return words.map((word, i) => ((i === 0 || /^(?:and|or)$/.test(words[i - 1])) && baseVerb(word, words[i + 1])) || word).join(" ");
+}
+
+/** "Amends X. It establishes Y" -> "Would amend X. It would establish Y". */
+function wouldVoice(headline) {
+  const [lead, next] = headline.split(" ");
+  if (!baseVerb(lead, next)) return headline;
+  const [first, ...more] = headline.split(". ");
+  const second = more.join(". ").replace(/^(.*?\b[Ii]t) (also )?(\w+)\b(.*)$/,
+    (match, it, also, verb, rest) => (baseVerb(verb, rest.trim().split(" ")[0]) ? `${it} would ${also || ""}${baseClause(verb + rest)}` : match));
+  return [`Would ${baseClause(first)}`, second].filter(Boolean).join(". ");
 }
 
 /**
@@ -1678,7 +1715,8 @@ function createBillCard(bill) {
   card.tabIndex = 0;
   card.setAttribute("role", "button");
   const twins = bill.sameTitleAs?.length ? bill.sameTitleAs.map(formatBillId).join(" and ") : "";
-  const action = cardActionText(bill);
+  // "Filed" only repeats the Introduced badge.
+  const action = /^filed\.?$/i.test(String(bill.last_action ?? "").trim()) ? "" : cardActionText(bill);
   const saved = savedBills.has(bill.bill_id);
   const change = saved ? changeSinceSaved(bill) : "";
   const rewritten = saved && summaryRewritten(bill);
@@ -1702,8 +1740,8 @@ function createBillCard(bill) {
     </div>
     ${action ? `<p class="card-action">${escapeHtml(action)}</p>` : ""}
     <h3 class="card-headline">${escapeHtml(bill.headline)}</h3>
-    <p class="legal-title">${escapeHtml(bill.title)}</p>
-    ${twins ? `<p class="twin-note">Same official title as ${escapeHtml(twins)}. How they differ hasn't been checked.</p>` : ""}
+    ${titleAddsToHeadline(bill) ? `<p class="legal-title">${escapeHtml(bill.title)}</p>` : ""}
+    ${twins ? `<p class="twin-note">Same official title as ${escapeHtml(twins)}. FiscalLens hasn't compared their texts.</p>` : ""}
     ${alias ? `<p class="alias-note">Says “${escapeHtml(alias.other)}”, another name for “${escapeHtml(alias.typed)}”.</p>` : ""}
     <div class="card-footer">
       <span class="category-pill">${escapeHtml(categoryLabel(bill.category))}</span>
@@ -1714,6 +1752,16 @@ function createBillCard(bill) {
       <span class="card-cta" aria-hidden="true">Details <span class="card-arrow">→</span></span>
     </div>`;
   return card;
+}
+
+const TITLE_FILLER = new Set(["the", "and", "for", "from", "with", "that", "this", "act", "acts", "law", "laws", "state", "arkansas", "certain"]);
+/** A title's telling words, cut to five letters so "exempt" matches "exempting". */
+const telling = (text) => foldText(text).split(" ").filter((word) => word.length >= 3 && !TITLE_FILLER.has(word)).map((word) => word.slice(0, 5));
+
+/** A card repeats the official title only when it says something the headline doesn't. */
+function titleAddsToHeadline(bill) {
+  const headline = new Set(telling(bill.headline));
+  return telling(bill.title).some((word) => !headline.has(word));
 }
 
 /* Latest action in words (roadmap C01) -----------------------------------
@@ -2064,7 +2112,7 @@ function soWhat(bill) {
       <div><dt>How much</dt><dd>About <strong>${moneyWhole(result.annual)} a year</strong> more before taxes for someone paid ${money(Number(defaults.wage))} an hour for ${escapeHtml(defaults.hours)} hours a week, starting ${escapeHtml(calc.effectiveDate)}, if the bill becomes law as filed. An educational estimate. <button type="button" class="link-button" data-jump="calculator">Try your own numbers</button></dd></div>
     </dl>`;
   }
-  return `<p class="so-what so-what--unchecked"><strong>Who gains, who pays and how much:</strong> Not checked yet. FiscalLens states these only for bills it has checked against the bill text. The official bill page has the full text and any fiscal impact statement.</p>`;
+  return `<p class="so-what so-what--unchecked"><strong>Who gains, who pays and how much:</strong> Not worked out yet. FiscalLens states these only for bills whose full text it has gone through. The official bill page has the full text and any fiscal impact statement.</p>`;
 }
 
 /** Where to verify, how fresh the data is, and what a reader can do with the bill: in every bill view. */
@@ -2123,7 +2171,7 @@ function recordNotices(bill) {
   }
   if (bill.sameTitleAs?.length) {
     const others = bill.sameTitleAs.map(formatBillId).join(" and ");
-    notes.push(`${bill.displayId} has the same official title as ${others}. FiscalLens hasn't checked how their texts differ, and neither replaces the other unless the legislature says so. Compare their official pages.`);
+    notes.push(`${bill.displayId} has the same official title as ${others}. FiscalLens hasn't compared their texts, and neither replaces the other unless the legislature says so. Compare their official pages.`);
   }
   return notes.map((text) => `<p class="record-notice">${escapeHtml(text)}</p>`).join("");
 }
@@ -3524,10 +3572,11 @@ themeToggle.addEventListener("click", () => {
 /* ------------------------------------------------------------------ *
  * Newsletter
  *
- * The Sunday Brief has not launched. The panel says so up front and does not
- * collect email addresses (it used to show a form that only revealed "Coming soon"
- * after someone typed their address in). It points to the state's own bill
- * tracking emails instead. When a real signup exists, it goes here.
+ * "Get updates" offers the ways to follow bills that work today: the state's own
+ * bill tracking emails and the updates feed. The Sunday Brief has not launched,
+ * and the panel says so without collecting email addresses (it used to show a form
+ * that only revealed "Coming soon" after someone typed their address in). When a
+ * real signup exists, it goes here.
  *
  * The panel is anchored to its button: placed under it (or above, if there is
  * more room), clamped inside the screen, and grown from the button. Escape,

@@ -36,7 +36,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <!-- Without JavaScript the loading placeholders would never go away, and the search, filters and buttons do nothing. -->
-  <noscript><style>.skeleton-card, #results-count, #data-freshness, #session-banner, .list-toolbar, .control-bar, .topbar-actions { display: none !important; }</style></noscript>
+  <noscript><style>.skeleton-card, #results-count, #data-freshness[hidden], #data-coverage[hidden], #session-banner, .list-toolbar, .control-bar, .topbar-actions { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to the bill list</a>
@@ -49,7 +49,7 @@
       </a>
       <div class="session-label">96th General Assembly · 2027</div>
       <div class="topbar-actions">
-        <button id="newsletter-trigger" class="newsletter-trigger" type="button" aria-expanded="false" aria-controls="newsletter">Sunday Brief</button>
+        <button id="newsletter-trigger" class="newsletter-trigger" type="button" aria-expanded="false" aria-controls="newsletter">Get updates</button>
         <!-- CSS shows the sun in light mode and the moon in dark mode; app.js only updates the label. -->
         <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle theme">
           <svg class="icon icon-sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
@@ -64,18 +64,14 @@
     </div>
   </header>
 
-  <!-- Not launched: no signup form until a real, private email service is set up. -->
-  <section class="newsletter" id="newsletter" aria-label="The Sunday Brief newsletter" hidden>
+  <!-- Ways to follow bills that work today. The Sunday Brief gets no signup form until a real, private email service is set up. -->
+  <section class="newsletter" id="newsletter" aria-label="Get updates" hidden>
     <div>
-      <span class="eyebrow">The Sunday Brief</span>
-      <h2>The five bills worth knowing, in one concise read.</h2>
+      <span class="eyebrow">Get updates</span>
+      <h2>Follow a bill without checking back</h2>
     </div>
-    <p class="newsletter-status">
-      <strong>Not launched yet.</strong>
-      Signup will open here once the first issue is ready. Until then, FiscalLens is not collecting email addresses.
-    </p>
     <p class="newsletter-alt">
-      <strong>Want alerts now?</strong>
+      <strong>Email alerts:</strong>
       The Arkansas Legislature's own site can email you when a bill you follow moves. It's a separate site with its own free account, so FiscalLens never sees your email address.
       <a href="https://arkleg.state.ar.us/Bills/TrackingLogin" target="_blank" rel="noopener noreferrer">Set up bill tracking on arkleg.state.ar.us&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
     </p>
@@ -83,6 +79,9 @@
       <strong>No account at all?</strong>
       Add the updates feed to any feed reader to see new filings, new versions of bill text and other actions as FiscalLens records them.
       <a href="./data/feed.xml" type="application/atom+xml">Updates feed (Atom)</a>
+    </p>
+    <p class="newsletter-status">
+      <strong>Coming later: the Sunday Brief</strong> A weekly email with the five bills worth knowing. FiscalLens isn't collecting email addresses yet.
     </p>
   </section>
 
@@ -144,7 +143,7 @@
           <div class="select-field">
             <span class="select-label" aria-hidden="true">Type</span>
             <select id="type-filter" aria-label="Filter by type of measure">
-              <option value="All">Bills and resolutions</option>
+              <option value="All">All types</option>
               <option value="bills">Bills only</option>
               <option value="resolutions">Resolutions only</option>
             </select>
@@ -160,8 +159,8 @@
           <div class="select-field">
             <span class="select-label" aria-hidden="true">Tools</span>
             <select id="calculator-filter" aria-label="Filter by calculator">
-              <option value="All">All bills</option>
-              <option value="Calculator">Has calculator</option>
+              <option value="All">Calculator: any</option>
+              <option value="Calculator">Has a calculator</option>
             </select>
           </div>
           <div class="select-field">
@@ -171,13 +170,13 @@
               <option value="text">Full bill text</option>
               <option value="title">Title and description</option>
               <option value="pending">Pending</option>
-              <option value="reviewed">Checked by a person</option>
+              <option value="reviewed">Person-checked</option>
             </select>
           </div>
           <div class="select-field">
             <span class="select-label" aria-hidden="true">Sort</span>
             <select id="sort-filter" aria-label="Sort bills">
-              <option value="newest">Newest action</option>
+              <option value="newest">Newest first</option>
               <option value="bill">Bill number</option>
             </select>
           </div>
@@ -202,12 +201,12 @@
         <!-- When the sync bot last confirmed the data (data/meta.json), in Arkansas time. -->
         <p id="data-freshness" class="data-freshness" hidden></p>
         <!-- How the list compares with the Legislature's own lists (data/coverage.json, roadmap A07). -->
-        <p id="data-coverage" class="data-freshness" hidden></p>
+        <div id="data-coverage" class="data-freshness" hidden></div>
       </div>
     </section>
 
     <!-- Where the session stands and its key dates (app.js, sessionBannerMarkup). -->
-    <section id="session-banner" class="session-banner" aria-label="The 2027 session" hidden></section>
+    <section id="session-banner" class="session-banner" aria-label="The 2027 session"></section>
 
     <!-- A saved copy shown because the latest list didn't load, or data older than two update cycles. -->
     <div id="data-notice" class="notice notice--data" role="status" hidden>

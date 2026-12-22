@@ -223,6 +223,27 @@ async function run() {
   ok("every bill in data/bills.json renders", cards.length === data.length, `${cards.length}/${data.length}`);
   ok("card is a keyboard-reachable button", cards[0].getAttribute("role") === "button" && cards[0].tabIndex === 0);
   ok("card leads with a plain-English headline", (cards[0].querySelector("h3.card-headline")?.textContent || "").length > 10);
+  const voice = (text) => w.wouldVoice(text);
+  ok("headlines all read 'Would …': the leading verb and the verbs joined to it take their base form, in 'It' sentences too",
+    voice("Amends the Minimum Wage Act and creates the Uplift Act") === "Would amend the Minimum Wage Act and create the Uplift Act"
+    && voice("Terminates the program. It also transfers all beneficiaries to Medicaid") === "Would terminate the program. It would also transfer all beneficiaries to Medicaid"
+    && voice("Establishes a board. It requires yearly reports") === "Would establish a board. It would require yearly reports"
+    && w.getPlainHeadline({ bill_id: "HB1", what_it_does: "This bill clarifies the certifying authority of advanced practice registered nurses within the state." })
+      === "Would clarify the certifying authority of advanced practice registered nurses within the state");
+  ok("a headline already in that voice, or led by a verb not on the list, stays as written",
+    voice("Would create the Arkansas Farm And Food Protection Act") === "Would create the Arkansas Farm And Food Protection Act"
+    && voice("Proposes an amendment to the Arkansas Constitution") === "Proposes an amendment to the Arkansas Constitution");
+  ok("a word that is also a plural noun ('permits', 'changes') counts as a verb only before an object",
+    voice("Requires licenses and permits for drones") === "Would require licenses and permits for drones"
+    && voice("Changes to the tax code take effect in 2028") === "Changes to the tax code take effect in 2028"
+    && voice("Creates a fund and grants money to counties") === "Would create a fund and grant money to counties"
+    && voice("Sets limits on fees") === "Would set limits on fees");
+  const listed = w.eval("bills");
+  const titled = listed.filter((bill) => !!cardOf(bill.bill_id)?.querySelector(".legal-title"));
+  ok("a card repeats the official title only when it says something the headline doesn't",
+    !w.titleAddsToHeadline({ title: "To Create The Inflation Reduction Act Of 2027.", headline: "Would create the Inflation Reduction Act of 2027" })
+    && w.titleAddsToHeadline({ title: "To Amend The Law Concerning The Homestead Of Persons Aged Sixty-Five Or Older.", headline: "Would amend property tax law" })
+    && listed.every((bill) => titled.includes(bill) === w.titleAddsToHeadline(bill)), `${titled.length} of ${listed.length} cards show the title`);
   ok("bill number reads 'HB 1234'", /^[A-Z]+ \d+$/.test(cards[0].querySelector(".bill-id").textContent));
   const chipIds = cards.filter((card) => card.querySelector(".calc-chip")).map((card) => card.dataset.billId);
   ok("'Calculator' chip only on HB1008", JSON.stringify(chipIds) === '["HB1008"]', chipIds.join(","));
@@ -303,9 +324,9 @@ async function run() {
   }
   ok("summary says the AI only saw the title and description",
     /title and short official description only/.test(content.querySelector(".provenance")?.textContent || ""));
-  ok("fiscal impact is not claimed as a fact", /Not checked yet/.test(content.textContent) && !/No fiscal note filed/.test(content.textContent));
-  ok("'so what' line: who gains, who pays and how much are 'Not checked yet' for a bill FiscalLens hasn't checked",
-    /^Who gains, who pays and how much: Not checked yet\./.test(spaces(content.querySelector(".so-what")?.textContent)));
+  ok("fiscal impact is not claimed as a fact", /Not worked out yet/.test(content.textContent) && !/No fiscal note filed/.test(content.textContent));
+  ok("'so what' line: who gains, who pays and how much are 'Not worked out yet' for a bill FiscalLens hasn't worked out",
+    /^Who gains, who pays and how much: Not worked out yet\./.test(spaces(content.querySelector(".so-what")?.textContent)));
   const officialLink = content.querySelector(".source-bar .source-link");
   ok("official link is https to arkleg, opens in a new tab, and comes before the summary",
     officialLink.href.startsWith("https://arkleg.state.ar.us/") && officialLink.target === "_blank"
@@ -442,7 +463,7 @@ async function run() {
   d.querySelector("#modal-close").click();
   await wait(60);
 
-  /* --- Sunday Brief: honest, collects nothing ----------------------- */
+  /* --- Get updates: honest, collects nothing ----------------------- */
   const trigger = d.querySelector("#newsletter-trigger");
   const panel = d.querySelector("#newsletter");
   ok("no email field anywhere (nothing is collected)", !d.querySelector('input[type="email"]'));
@@ -450,9 +471,10 @@ async function run() {
   await wait(30);
   trigger.click();
   await wait(20);
-  ok("Sunday Brief button opens the panel",
-    w.getComputedStyle(panel).display !== "none" && trigger.getAttribute("aria-expanded") === "true");
-  ok("panel says the newsletter has not launched", /Not launched yet/.test(panel.textContent));
+  ok("Get updates button opens the panel",
+    spaces(trigger.textContent) === "Get updates" && w.getComputedStyle(panel).display !== "none" && trigger.getAttribute("aria-expanded") === "true");
+  ok("panel says the Sunday Brief is coming later and no email addresses are collected yet",
+    /Coming later: the Sunday Brief.*isn't collecting email addresses yet/.test(spaces(panel.textContent)));
   ok("it points to the state's own bill tracking, and FiscalLens never sees the email",
     !!panel.querySelector('a[href="https://arkleg.state.ar.us/Bills/TrackingLogin"]') && /never sees your email/.test(panel.textContent));
   ok("it offers the updates feed too, which needs no account (I06)",
@@ -796,22 +818,31 @@ async function run() {
       line.textContent = "pending";
       w.loadBills();
       await until(() => line.textContent !== "pending");
-      return line.hidden ? "" : spaces(line.textContent.replace(/\u00a0↗ \(opens in a new tab\)/g, ""));
+      // "The one-line gist | the comparison folded under it".
+      return line.hidden ? "" : [...line.querySelectorAll("summary, p")]
+        .map((part) => spaces(part.textContent.replace(/\u00a0↗ \(opens in a new tab\)/g, ""))).join(" | ");
     };
     const checked = hoursAgo(3);
     const base = { version: 1, session: "2027R", checked, status: "ok", attempted: checked, lag_hours: 48, counts: {}, delayed: [], missing: [], extra: [] };
     const clean = await show(base);
     ok("when nothing differs, the line says every measure on the Legislature's lists is here, and when it checked",
-      /^Checked against the Legislature's own lists [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M C[SD]T: every measure listed there is here\.$/.test(clean), clean);
+      /^Every measure on the Legislature's lists is here \| Checked against the Legislature's own lists [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M C[SD]T: every measure listed there is here\.$/.test(clean), clean);
     const mixed = await show({ ...base, status: "unavailable",
       delayed: [{ bill_id: "SB14", first_seen: checked }, { bill_id: "SB15", first_seen: checked }],
       missing: [{ bill_id: "HB1099", first_seen: hoursAgo(80) }], extra: ["HB2000"] });
     ok("a delayed filing, a missing one and an extra ID read differently, and an unreadable latest try says so",
-      /: 2 measures listed there aren't here yet: SB 14, SB 15\. LegiScan's copy can trail the official site, so new filings take time to arrive\. 1 measure listed there is still missing here after 48 hours: HB 1099\. 1 measure here isn't on those lists: HB 2000\. The latest try couldn't read those lists, so this is the last comparison\.$/.test(mixed), mixed);
+      /^1 measure is missing here \| .*: 2 measures listed there aren't here yet: SB 14, SB 15\. New filings can take up to 48 hours to reach FiscalLens\. 1 measure listed there is still missing here after 48 hours: HB 1099\. 1 measure here isn't on those lists: HB 2000\. The latest try couldn't read those lists, so this is the last comparison\.$/.test(mixed), mixed);
     const links = [...line.querySelectorAll("a")];
     ok("each ID links to its official page on arkleg.state.ar.us, in a new tab",
       links.map((a) => a.href).join() === ["SB14", "SB15", "HB1099", "HB2000"].map((id) => w.officialBillUrl(id)).join()
       && links.every((a) => a.target === "_blank" && a.rel.includes("noopener")), links.map((a) => a.href).join());
+    const gist = async (coverage) => (await show({ ...base, ...coverage })).split(" | ")[0];
+    const late = await gist({ delayed: [{ bill_id: "SB14", first_seen: checked }] });
+    const lates = await gist({ delayed: [{ bill_id: "SB14", first_seen: checked }, { bill_id: "SB15", first_seen: checked }] });
+    const extra = await gist({ extra: ["HB2000", "HB2001"] });
+    ok("the one-line gist names the most serious difference, singular or plural, with the details folded under it",
+      late === "1 new filing isn't here yet" && lates === "2 new filings aren't here yet" && extra === "2 measures here aren't on the Legislature's lists"
+      && !!line.querySelector("details.coverage-details > summary") && !line.querySelector("details").open, `${late} | ${lates} | ${extra}`);
     line.textContent = "pending";
     w.loadBills({ preferCache: true });
     await until(() => line.textContent !== "pending");
@@ -865,6 +896,10 @@ async function run() {
       && view.querySelector("#modal-title").textContent === cardOf("HB1008")?.querySelector('.card-headline').textContent);
     ok("the swap fades in only when motion is allowed",
       view.classList.contains("is-handoff") === (w.Interactions.duration("--motion-base") > 0));
+    const smallTargets = [...view.querySelectorAll(".link-button")].filter((button) => button.getClientRects().length)
+      .filter((button) => boxOf(button).height < 24).map((button) => `${spaces(button.textContent)} ${Math.round(boxOf(button).height)}px`);
+    ok("text buttons in the bill view are at least 24px tall to tap (WCAG 2.5.8)",
+      view.querySelectorAll(".link-button").length >= 3 && !smallTargets.length, smallTargets.join(" | "));
     $("#modal-close").click();
     await wait(60);
 
@@ -963,8 +998,8 @@ async function run() {
     const noFieldText = view.querySelector(".so-what").textContent;
     await closeOdd();
     view = await openOdd("HB1010");
-    ok("no fiscal_note at all reads 'Not checked yet', like the old 'No fiscal note filed' does",
-      /Not checked yet/.test(noFieldText) && /Not checked yet/.test(view.querySelector(".so-what").textContent)
+    ok("no fiscal_note at all reads 'Not worked out yet', like the old 'No fiscal note filed' does",
+      /Not worked out yet/.test(noFieldText) && /Not worked out yet/.test(view.querySelector(".so-what").textContent)
       && !/No fiscal note filed/.test(view.textContent));
     await closeOdd();
     w.fetch = realFetch;
@@ -976,13 +1011,13 @@ async function run() {
   {
     const twin = cardOf("HB1022");
     ok("bills with the same official title say so on the card and to screen readers",
-      /Same official title as HB 1024\. How they differ hasn't been checked\./.test(twin.querySelector(".twin-note")?.textContent || "")
+      /Same official title as HB 1024\. FiscalLens hasn't compared their texts\./.test(twin.querySelector(".twin-note")?.textContent || "")
       && /Same official title as HB 1024\./.test(twin.getAttribute("aria-label"))
       && /Same official title as HB 1022\./.test(cardOf("HB1024").getAttribute("aria-label")));
     twin.click();
     await until(() => $("#bill-modal").open);
-    ok("the bill view says how they differ hasn't been checked, and that neither replaces the other",
-      /hasn't checked how their texts differ, and neither replaces the other/.test($("#modal-content").textContent));
+    ok("the bill view says FiscalLens hasn't compared their texts, and that neither replaces the other",
+      /hasn't compared their texts, and neither replaces the other/.test($("#modal-content").textContent));
     $("#modal-close").click();
     await wait(60);
   }
@@ -1410,12 +1445,14 @@ async function run() {
     w.loadBills();
     await until(() => cardsShown(d).includes("SCR1001"));
     const actionOf = (id) => cardOf(id)?.querySelector(`.card-action`)?.textContent;
-    ok("a filing and a referral on the same day read differently on their cards",
-      actionOf("HB1011") === "House: Filed." && actionOf("HB1012") === "House: Sent to a committee: Revenue & Taxation.",
+    ok("a filing shows no action line (its Introduced badge says as much), and a referral on the same day does",
+      actionOf("HB1011") === undefined && actionOf("HB1012") === "House: Sent to a committee: Revenue & Taxation.",
       `${actionOf("HB1011")} | ${actionOf("HB1012")}`);
     ok("an unfamiliar action keeps its official wording, and a bill with no recorded action shows no line",
       actionOf("HB1013") === unfamiliar && !cardOf("HB1015")?.querySelector('.card-action'), actionOf("HB1013"));
-    ok("screen readers hear the latest action too", /Latest action: House: Filed\./.test(cardOf("HB1011").getAttribute("aria-label")));
+    ok("screen readers hear the latest action too",
+      /Latest action: House: Sent to a committee: Revenue & Taxation\./.test(cardOf("HB1012").getAttribute("aria-label"))
+      && !/Latest action/.test(cardOf("HB1011").getAttribute("aria-label")));
     let view = await openCard("HB1012");
     ok("the bill view gives the date and chamber, the plain line, and the official wording",
       recordRow(view, "Latest action") === `Dec 17, 2026 · House Sent to a committee: Revenue & Taxation. Official wording: “${referral}”`, recordRow(view, "Latest action"));
@@ -1554,8 +1591,11 @@ async function run() {
     const mid = banner("session", during);
     const end = banner("adjourned", after);
     ok("before the session: bills so far were prefiled, none can pass yet, and it counts the days to noon on January 11",
-      lead(pre) === "Before the session. The 96th General Assembly convenes at noon on Monday, January 11, 2027 (24 days from now). Every bill here so far was prefiled (filed early), and none can pass until the House and Senate meet.",
+      lead(pre) === "Before the session. The 96th General Assembly convenes at noon on Monday, January 11, 2027 (in 24 days). These bills were prefiled (filed early), and none can pass before then.",
       lead(pre));
+    ok("the countdown says tomorrow and today in words, in Arkansas time",
+      /\(tomorrow\)\./.test(lead(banner("prefile", new Date("2027-01-10T18:00:00Z"))))
+      && /\(today\)\./.test(lead(banner("prefile", new Date("2027-01-11T15:00:00Z")))));
     ok("during the session: bills can move quickly, and deadlines already past are marked as past",
       /^In session\. .*Bills can move quickly now/.test(lead(mid)) && mid.querySelectorAll("li.is-past").length === 4
       && /\(past\)/.test(mid.querySelector("li.is-past").textContent) && !mid.querySelector("li:last-child").classList.contains("is-past"), lead(mid));

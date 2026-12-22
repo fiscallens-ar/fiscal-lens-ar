@@ -167,9 +167,9 @@ html {
   min-width: 320px;
   background: var(--surface-base);
   scroll-behavior: smooth;
-  /* Keyboard focus and the skip link scroll targets clear of the sticky bars
-     (64px brand bar + the two-row control bar); re-set for phones below. */
-  scroll-padding-top: 190px;
+  /* Keyboard focus and the skip link scroll targets clear of the sticky
+     two-row control bar; re-set for phones below. */
+  scroll-padding-top: 130px;
 }
 
 /* While a bill is open the page behind it can't scroll. Where scrollbars take up
@@ -247,10 +247,10 @@ strong {
   font-weight: 600;
 }
 
+/* The brand bar scrolls away, so only the search and filters stay on screen. */
 .topbar {
-  position: sticky;
+  position: relative;
   z-index: 20;
-  top: 0;
   height: 64px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-raised);
@@ -457,7 +457,7 @@ body[data-theme="dark"] .theme-toggle .icon-moon {
 .control-bar {
   position: sticky;
   z-index: 18;
-  top: 64px;
+  top: 0;
   border-bottom: 1px solid var(--line);
   background: var(--surface-base);
 }
@@ -675,7 +675,7 @@ body[data-theme="dark"] .theme-toggle .icon-moon {
 
 .select-cluster select {
   min-width: 0;
-  max-width: 160px;
+  max-width: 180px; /* room for "Title and description" beside the browser's own arrow */
   height: 40px;
   border: 1px solid var(--control-line);
   border-radius: var(--r);
@@ -792,15 +792,15 @@ main {
 /* Long lists (roadmap L05): past the first twelve, a card far off screen skips layout
    and paint until it scrolls near, so a keystroke redraws only what can be seen. It
    keeps its last measured height, and until it has one it takes a typical card's:
-   measured with the real list, with and without a latest-action line, 275-300px in
-   two or three columns and 240-290px in one. The value is the height inside the
-   padding and border, so 252px here makes a 294px card, and 236px in the 520px
-   block a 270px one; a browser test compares it with real cards. It stays in the
+   measured with the real list (December 2026), 236-273px in two or three columns
+   and 157-259px in one, typically 248px and 204px. The value is the height inside
+   the padding and border, so 206px here makes a 248px card, and 170px in the 520px
+   block a 204px one; a browser test compares it with real cards. It stays in the
    page for find-in-page, screen readers and keyboard focus. The first twelve are
    always laid out in full, so the top of a fresh list is never an estimate. */
 .bill-card:nth-child(n+13) {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 252px;
+  contain-intrinsic-block-size: auto 206px;
 }
 
 /* Hover: the card stays put; a flag-red rule draws across its top edge. */
@@ -1586,10 +1586,10 @@ main {
    fade, not a sweeping shimmer; reduced motion stops it (see the end). */
 .skeleton-card {
   display: flex;
-  /* About as tall as a typical real card (measured: 275-300px here, 240-290px on phones),
+  /* About as tall as a typical real card (measured: 248px here, 204px on phones),
      so the rows below don't jump when the list arrives. Check again if the card
      design changes; a browser test compares the two. */
-  min-height: 288px;
+  min-height: 248px;
   flex-direction: column;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -2029,6 +2029,7 @@ svg {
 }
 
 .link-button {
+  min-height: 24px; /* a comfortable tap target, even inside a sentence */
   border: 0;
   padding: 0;
   background: none;
@@ -2361,6 +2362,26 @@ svg {
   max-width: 52ch;
 }
 
+/* One short line above the list; the comparison's details open under it. */
+.coverage-details > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.coverage-details > p {
+  margin: 4px 0 0;
+  text-align: left;
+}
+
+/* Lines that fill in once the data arrives keep their room meanwhile, so the list doesn't
+   jump: the one deliberate exception to "the hidden attribute always wins" above. */
+#data-freshness[hidden],
+#data-coverage[hidden] {
+  display: block !important;
+  visibility: hidden;
+  min-height: 1lh;
+}
+
 .notice--data {
   align-items: center;
 }
@@ -2619,6 +2640,13 @@ svg {
   background: var(--surface-raised);
   font-size: .875rem;
   line-height: 1.55;
+}
+
+/* Until app.js fills it, the banner keeps its usual room (two lines of lead plus the
+   "Key dates" line, padding and border), so the list below doesn't jump. */
+.session-banner:empty {
+  visibility: hidden;
+  min-height: calc(2lh + 50px);
 }
 
 .session-lead {
@@ -3498,10 +3526,6 @@ svg {
     min-height: 0;
   }
 
-  .skeleton-card {
-    min-height: 268px;
-  }
-
   .so-what div,
   .record-list div {
     grid-template-columns: minmax(0, 1fr);
@@ -3646,7 +3670,12 @@ svg {
   }
 
   .bill-card:nth-child(n+13) {
-    contain-intrinsic-block-size: auto 236px;
+    contain-intrinsic-block-size: auto 170px;
+  }
+
+  .skeleton-card {
+    min-height: 204px;
+    padding: 16px;
   }
 
   .card-headline {
@@ -3773,6 +3802,10 @@ svg {
   .session-banner {
     padding: 12px;
     font-size: .875rem;
+  }
+
+  .session-banner:empty {
+    min-height: calc(4lh + 50px);
   }
 
   .session-dates li {
