@@ -3,11 +3,27 @@
   <id>tag:fiscallens-ar.github.io,2026:bill-activity</id>
   <title>FiscalLens AR: Arkansas bill activity</title>
   <subtitle>New filings, new versions of bill text and other actions in the 2027 Arkansas General Assembly, from LegiScan's copy of the official record.</subtitle>
-  <updated>2026-12-18T12:00:00Z</updated>
+  <updated>2026-12-21T12:00:00Z</updated>
   <link rel="self" type="application/atom+xml" href="https://fiscallens-ar.github.io/fiscal-lens-ar/data/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/"/>
   <author><name>FiscalLens AR</name></author>
   <rights>Legislative data from LegiScan, under CC BY 4.0.</rights>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB15/action/fc5d09bc35d12e00</id>
+    <title>SB 15 filed</title>
+    <updated>2026-12-21T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB15"/>
+    <category term="filed"/>
+    <summary>To Amend The Duties And Operations Of The Independent Citizens Commission Established Under Arkansas Constitution, Article 19, § 31 And Amending Arkansas Constitution, Article 19, § 31, Under The Authority Of That Section. Filed Dec 21, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB14/action/fc5d09bc35d12e00</id>
+    <title>SB 14 filed</title>
+    <updated>2026-12-21T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB14"/>
+    <category term="filed"/>
+    <summary>To Amend Arkansas Law Concerning The Independent Citizens Commission On Salaries; And Amending Arkansas Constitution, Article 19, § 31, Under The Authority Of That Section. Filed Dec 21, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
   <entry>
     <id>tag:fiscallens-ar.github.io,2026:bill-activity/HB1040/action/335194bdb54c3726</id>
     <title>HB 1040 filed</title>

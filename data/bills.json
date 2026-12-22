@@ -1184,6 +1184,72 @@
     "category": "Tech & Energy"
   },
   {
+    "bill_id": "SB14",
+    "title": "To Amend Arkansas Law Concerning The Independent Citizens Commission On Salaries; And Amending Arkansas Constitution, Article 19, \u00a7 31, Under The Authority Of That Section.",
+    "status": "Introduced",
+    "sponsors": [
+      "Bryan King"
+    ],
+    "last_action_date": "2026-12-21",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb14&chamber=Senate&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "456b2c25c3f4d80d09fd5ddbc391db6f",
+    "last_action": "Filed",
+    "last_action_chamber": "Senate",
+    "committee": null,
+    "sponsor_refs": [
+      {
+        "id": 12159,
+        "name": "Bryan King",
+        "type": "primary",
+        "party": "R",
+        "district": "SD-028"
+      }
+    ],
+    "what_it_does": "Would amend Arkansas law concerning the Independent Citizens Commission on Salaries. Would modify provisions related to the constitutional authority governing state official compensation.",
+    "supporters_argue": "Proponents typically contend that periodic adjustments to the commission's procedures help ensure fair and independent oversight of state salaries.",
+    "critics_argue": "Opponents or cautious observers often argue that altering the structure or authority of salary commissions could impact public accountability regarding official compensation.",
+    "category": "Business & Law",
+    "summary_basis": "title_description",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "b15920ae",
+    "summary_generated": "2026-12-22",
+    "summary_input_hash": "c1e59c3b64140aa8"
+  },
+  {
+    "bill_id": "SB15",
+    "title": "To Amend The Duties And Operations Of The Independent Citizens Commission Established Under Arkansas Constitution, Article 19, \u00a7 31 And Amending Arkansas Constitution, Article 19, \u00a7 31, Under The Authority Of That Section.",
+    "status": "Introduced",
+    "sponsors": [
+      "Bryan King"
+    ],
+    "last_action_date": "2026-12-21",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb15&chamber=Senate&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "4965ac0787a665221564847c4a64b28d",
+    "last_action": "Filed",
+    "last_action_chamber": "Senate",
+    "committee": null,
+    "sponsor_refs": [
+      {
+        "id": 12159,
+        "name": "Bryan King",
+        "type": "primary",
+        "party": "R",
+        "district": "SD-028"
+      }
+    ],
+    "what_it_does": "Would amend the duties and operations of the Independent Citizens Commission. Would modify the implementation of Arkansas Constitution, Article 19, section 31, under the authority of that section.",
+    "supporters_argue": "Proponents may argue that refining the operations of the Independent Citizens Commission helps streamline governance and clarify responsibilities. Such adjustments can enhance the efficiency and accountability of the commission's designated duties.",
+    "critics_argue": "Opponents may contend that altering the duties and operations of a constitutional commission could impact its intended independence. Concerns might also be raised regarding potential unintended consequences on the oversight process.",
+    "category": "Business & Law",
+    "summary_basis": "title_description",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "b15920ae",
+    "summary_generated": "2026-12-22",
+    "summary_input_hash": "be8c4e9d30c32cee"
+  },
+  {
     "bill_id": "SB2",
     "title": "To Repeal The Generating Arkansas Jobs Act Of 2025.",
     "status": "Introduced",

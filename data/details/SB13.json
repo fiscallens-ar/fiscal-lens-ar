@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "bill_id": "SB13",
   "change_hash": "fe5f0d0dbbef6dea184f7648dc329309",
-  "fetched": "2026-12-20T21:35:32Z",
+  "fetched": "2026-12-22T00:33:39Z",
   "history": [
     {
       "date": "2026-12-15",
@@ -15,9 +15,18 @@
     {
       "date": "2026-12-15",
       "type": "Draft",
-      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB13.pdf"
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB13.pdf",
+      "doc_id": 3472399,
+      "text_hash": "ded6b93715648e17be29d5ca7861a845"
     }
   ],
+  "latest_text": {
+    "date": "2026-12-15",
+    "type": "Draft",
+    "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB13.pdf",
+    "doc_id": 3472399,
+    "text_hash": "ded6b93715648e17be29d5ca7861a845"
+  },
   "amendments": [],
   "votes": [],
   "supplements": []
