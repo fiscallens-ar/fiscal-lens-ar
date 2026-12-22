@@ -481,7 +481,7 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A missed two-cycle window triggers one test notification. A genuine no-change run clears it. A failed run cannot reset the clock.
   - **Needs** A08
 
-- [ ] **L03** · #60 · D3 · 12–24k · **Require checks before a Pages release**
+- [x] **L03** · #60 · D3 · 12–24k · **Require checks before a Pages release**
   - Confirm the live deployment settings with the maintainer. Gate publishing on validation, unit and browser tests for both human and scheduled updates.
   - **Complete when** A deliberately invalid test build cannot deploy. A valid bot-generated update reaches the same gate and a previous good artifact can be restored.
 
