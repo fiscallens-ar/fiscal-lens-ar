@@ -305,14 +305,15 @@ async function run() {
   /* --- Detail view: HB1014 (no calculator, honest labels) ----------- */
   // A list long enough that 300px down is well inside the page, not at its end
   // (a page barely taller than the window can lose its scrollbar on its own).
-  type(w, search, "arkansas");
+  // "act" is in most official titles, HB1014's among them, and titles stay put when summaries are rewritten.
+  type(w, search, "act");
   w.scrollTo(0, 300);
   const scrollBefore = w.scrollY;
   const modal = d.querySelector("#bill-modal");
   const content = d.querySelector("#modal-content");
   const cardBehind = cardOf("HB1014");
   const cardBoxBefore = boxOf(cardBehind);
-  cardBehind.querySelector(".legal-title").click();
+  cardBehind.querySelector(".card-headline").click();
   await wait(40);
   ok("clicking the card body opens the bill", modal.open);
   ok("an open bill holds the page still: it can't scroll, and nothing behind the dialog moves or reflows",
@@ -386,7 +387,7 @@ async function run() {
   d.querySelector("#modal-close").click();
   await wait(60);
   ok("close button closes", !modal.open);
-  ok("search text kept after closing", search.value === "arkansas");
+  ok("search text kept after closing", search.value === "act");
   ok("scroll position restored", scrollBefore === 300 && Math.abs(w.scrollY - scrollBefore) < 2, `${scrollBefore} -> ${w.scrollY}`);
   ok("closing lets the page scroll again, with its scrollbar back",
     !d.documentElement.classList.contains("page-locked") && w.getComputedStyle(d.documentElement).overflowY !== "hidden"
@@ -1874,7 +1875,7 @@ async function run() {
     await closeBill();
     w.fetch = nativeFetch;
     w.loadBills();
-    await until(() => allListed() && cardOf("HB1014")?.querySelector(".legal-title")?.textContent === byId.HB1014.title);
+    await until(() => allListed() && w.eval('bills.find((bill) => bill.bill_id === "HB1014")?.title') === byId.HB1014.title);
   }
   localStorage.removeItem(SAVED_KEY);
 
