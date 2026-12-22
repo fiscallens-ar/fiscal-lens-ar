@@ -765,6 +765,8 @@ def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text
     None means "no trustworthy summary this run": the caller publishes a pending
     record instead of invented filler.
     """
+    from validate_bills import unsupported_timing_field
+
     prompt = _build_summary_prompt(bill_id, clean_title, clean_description, bill_text_excerpt)
     try:
         summary = _extract_summary_dict(_call_gemini_with_retry(prompt, llm_key, bill_id))
@@ -779,6 +781,10 @@ def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text
             print(f"Warning: summary for {bill_id} had no {key}; marked pending", file=sys.stderr)
             return None
         result[key] = value.strip()
+    timing = unsupported_timing_field(result)
+    if timing:
+        print(f"Warning: {bill_id} {timing} made an unsupported immediate-start claim. Discarding summary.", file=sys.stderr)
+        return None
     category = summary.get("category")
     result["category"] = category if category in CATEGORIES else UNCATEGORIZED
     return result
