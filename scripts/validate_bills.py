@@ -53,6 +53,27 @@ ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
 SUMMARY_BASES = {"title_description", "bill_text"}
 
 
+# An emergency clause can specify a later date (filed SB6, section 3).
+# Check generated copy only. The official title and history must stay verbatim.
+_EFFECT = r"(?:takes? effect|(?:go(?:es)?|comes?|enters?) into (?:effect|force)|effective(?: date)?|starts?|begins?)"
+_AT_ONCE = r"(?:immediately|right away|at once|without delay|(?:up)?on (?:its )?(?:approval|passage|enactment|signing))"
+_IMMEDIATE_START = re.compile(
+    rf"\b(?:{_EFFECT} {_AT_ONCE}|immediately (?:be |become )?{_EFFECT}"
+    rf"|(?:enact|implement)(?:s|ed|ing)?(?: \w+){{0,4}} {_AT_ONCE}"
+    r"|immediately (?:enact|implement)(?:s|ed)?|immediate (?:effect|enactment|implementation))\b",
+    re.IGNORECASE,
+)
+
+
+def unsupported_timing_field(bill):
+    """Find a common immediate-start claim that the summary cannot substantiate (B09)."""
+    for field in ("what_it_does", "supporters_argue", "critics_argue", "plain_title", "plain_english_title"):
+        value = bill.get(field)
+        if isinstance(value, str) and _IMMEDIATE_START.search(re.sub(r"[\s,-]+", " ", value)):
+            return field
+    return None
+
+
 def provenance_problems(bill):
     """What is wrong with how a summary says it was made (roadmap A05); every field is optional."""
     problems = []
@@ -211,6 +232,9 @@ def validate(bills, previous=None):
         elif chamber is not None and not action:
             errors.append(f"{where}: last_action_chamber is set but last_action is missing")
         errors.extend(f"{where}: {problem}" for problem in provenance_problems(bill))
+        timing = unsupported_timing_field(bill)
+        if timing:
+            errors.append(f"{where}: {timing} makes an unsupported immediate-start claim")
         act = bill.get("act_number")  # roadmap C08, from the history's "is now Act N" notice
         if act is not None and (isinstance(act, bool) or not isinstance(act, int) or not 0 < act < 10000):
             errors.append(f"{where}: act_number {act!r} must be a whole number from 1 to 9999")

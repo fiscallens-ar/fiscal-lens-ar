@@ -29,6 +29,8 @@ let sponsorFilter = null;
 let leadOnly = false;
 /** A person's checks of bills' AI-written parts (data/reviews.json): bill ID -> { date, fingerprint }. */
 let summaryReviews = new Map();
+let reviewState = "loading";
+let reviewRequest = 0;
 /** How many of visibleBills have a card on the page (roadmap L05), and for which list. */
 let cardsRendered = 0;
 let renderedListKey = "";
@@ -49,6 +51,8 @@ let dataSource = null;
 let scrollBeforeModal = null;
 /** Bill currently shown in the modal (used to return focus to its card). */
 let currentModalBillId = null;
+/** Keep the exact copy on screen for late review labels, even if the list refreshes underneath it. */
+let displayedBill = null;
 /** A ?bill= link waiting for the list to load. Cleared if the visitor closes the placeholder first. */
 let pendingDeepLink = null;
 
@@ -485,19 +489,49 @@ async function loadCoverage() {
   dataCoverage.hidden = dataCoverage.innerHTML === "";
 }
 
-/** Reads data/reviews.json; a missing or malformed file, or entry, simply marks nothing as checked. */
+/** A missing review file doesn't mean nobody has checked any summaries (K11). */
 async function loadReviews() {
-  let data = null;
+  const request = ++reviewRequest;
+  summaryReviews.clear();
+  reviewState = "loading";
+  refreshReviewLabels();
+  let reviews = null;
   try {
     const response = await fetch("./data/reviews.json", { cache: "no-cache" });
-    data = response.ok ? await response.json() : null;
+    if (response.ok) reviews = (await response.json())?.summaries;
   } catch {
-    // Offline or no reviews yet: nothing is marked as checked.
+    // The rest of the bill list works without the review file.
   }
-  const entries = data && typeof data.summaries === "object" ? Object.entries(data.summaries) : [];
-  summaryReviews = new Map(entries.filter(([id, review]) => /^[A-Z]{2,4}\d{1,5}$/.test(id)
-    && isDay(review?.date) && /^[0-9a-z]{1,7}$/.test(String(review?.fingerprint ?? ""))));
+  if (request !== reviewRequest) return;
+  if (reviews && typeof reviews === "object" && !Array.isArray(reviews)) {
+    summaryReviews = new Map(Object.entries(reviews).filter(([id, review]) => /^[A-Z]{2,4}\d{1,5}$/.test(id)
+      && isDay(review?.date) && /^[0-9a-z]{1,7}$/.test(String(review?.fingerprint ?? ""))));
+    reviewState = "ready";
+  } else {
+    reviewState = "unavailable";
+  }
+  refreshReviewLabels();
   if (summaryFilter.value === "reviewed") renderBills();
+}
+
+function reviewStatusText() {
+  if (reviewState === "loading") return "Loading review records…";
+  if (reviewState === "unavailable") return "Review records are unavailable.";
+  return "";
+}
+
+function argumentReviewText(bill) {
+  const review = summaryReview(bill);
+  return review ? `The person who runs FiscalLens checked them on ${formatDate(review.date)}.` : reviewStatusText();
+}
+
+/** Change only the notes. Reopening the dialog would lose a draft report, focus and reading position. */
+function refreshReviewLabels() {
+  if (!modal.open || !displayedBill) return;
+  const summary = modalContent.querySelector("#summary-heading ~ .provenance");
+  const argumentsNote = modalContent.querySelector("[data-argument-review]");
+  if (summary) summary.textContent = summaryProvenance(displayedBill);
+  if (argumentsNote) argumentsNote.textContent = argumentReviewText(displayedBill);
 }
 
 /**
@@ -1189,7 +1223,9 @@ function updateFilterSummary() {
   filterToggle.classList.toggle("has-active", count > 0);
   filterToggle.setAttribute("aria-label", count > 0 ? `Filters, ${count} active` : "Filters");
   filterReset.disabled = count === 0;
-  filterDone.textContent = `Show ${visibleBills.length.toLocaleString("en-US")} ${visibleBills.length === 1 ? "bill" : "bills"}`;
+  filterDone.textContent = summaryFilter.value === "reviewed" && reviewState !== "ready"
+    ? "Show results"
+    : `Show ${visibleBills.length.toLocaleString("en-US")} ${visibleBills.length === 1 ? "bill" : "bills"}`;
 }
 
 function resetFilters() {
@@ -1439,9 +1475,10 @@ function renderBills({ handoff = false } = {}) {
 
   const count = visibleBills.length;
   const shown = count.toLocaleString("en-US");
-  resultsCount.textContent = savedOnly
+  const reviewStatus = summaryFilter.value === "reviewed" ? reviewStatusText() : "";
+  resultsCount.textContent = reviewStatus || (savedOnly
     ? `${shown} saved ${count === 1 ? "bill" : "bills"}`
-    : `${shown} ${count === 1 ? "bill" : "bills"} found`;
+    : `${shown} ${count === 1 ? "bill" : "bills"} found`);
   renderSearchNote(search);
   renderEmptyState(search, queryMatches);
   renderSavedNote();
@@ -1522,6 +1559,13 @@ function renderEmptyState(search, queryMatches) {
     return;
   }
   const quoted = search.raw ? `“${escapeHtml(search.raw.length > 60 ? `${search.raw.slice(0, 60)}…` : search.raw)}”` : "";
+  if (summaryFilter.value === "reviewed" && reviewState !== "ready") {
+    emptyState.innerHTML = `<h2>${reviewStatusText()}</h2>
+      <p>We need those records to show which summaries a person has checked.</p>
+      <div class="empty-actions"><button type="button" class="empty-action" data-loosen="summary">Show every summary</button></div>`;
+    emptyState.hidden = false;
+    return;
+  }
   if (savedOnly && savedBills.size === 0) {
     emptyState.innerHTML = `<h2>No saved bills yet</h2>
       <p>Open any bill and choose <strong>Save bill</strong> to keep it here. Saved bills stay in this browser on this device, with no account.</p>
@@ -1852,6 +1896,7 @@ function openBill(bill, { fromNav = null, source = "list", originRect = null, fr
   }
   billNotice.hidden = true; // a "no such bill" message is out of date once a bill is open
   currentModalBillId = bill.bill_id;
+  displayedBill = bill;
   // Previous/Next should start the new bill at its top, not where the last one was scrolled.
   modalShell.scrollTop = 0;
 
@@ -1997,7 +2042,7 @@ function billViewMarkup(bill) {
       ${pendingWithoutText ? "" : `<div class="support-critics">
         ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
-        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups.${summaryReview(bill) ? ` The person who runs FiscalLens checked them on ${formatDate(summaryReview(bill).date)}.` : ""} <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
+        <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups. <span data-argument-review>${escapeHtml(argumentReviewText(bill))}</span> <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
       </div>`}
     </div>
     ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading" tabindex="-1">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}
@@ -2618,9 +2663,10 @@ function summaryProvenance(bill) {
   const made = isDay(bill.summary_generated) && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(String(bill.summary_model ?? ""))
     ? ` It was written on ${formatDate(bill.summary_generated)} by ${bill.summary_model}.` : "";
   const review = summaryReview(bill);
-  const checked = review ? ` The person who runs FiscalLens checked it against the official bill page on ${formatDate(review.date)}.` : "";
+  const checked = review ? ` The person who runs FiscalLens checked it against the official bill page on ${formatDate(review.date)}.`
+    : reviewState === "ready" ? "" : ` ${reviewStatusText()}`;
   if (bill.summary_basis === "bill_text") {
-    return `Written by AI from the bill's full text${review ? "" : " and not reviewed by a person"}.${made}${checked} Check the official bill page before relying on it.`;
+    return `Written by AI from the bill's full text${review || reviewState !== "ready" ? "" : " and not reviewed by a person"}.${made}${checked} Check the official bill page before relying on it.`;
   }
   return `Written by AI from the bill's title and short official description only, not the full bill text, so it may miss or misstate details.${made || " It's an older summary: FiscalLens didn't record when or with which model it was written."}${checked} Check the official bill page before relying on it.`;
 }
@@ -2690,6 +2736,7 @@ function closeModal({ keepDeepLink = false, history: historyMode = "auto", resto
   const lastBillId = currentModalBillId;
   scrollBeforeModal = null;
   currentModalBillId = null;
+  displayedBill = null;
   if (!restoreFocus) return;
 
   // <dialog> restores focus to the opening card, which can scroll the page. Wait a

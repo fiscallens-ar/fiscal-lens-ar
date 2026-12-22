@@ -102,7 +102,7 @@
       older ones, which don't record it, wait until their bill changes.
     </p>
     <!-- Where the summaries stand, counted from the list itself (script below, roadmap K06). -->
-    <p id="summary-counts" hidden></p>
+    <p id="summary-counts" role="status" hidden></p>
 
     <h3 id="worked-example">A worked example: HB 1014</h3>
     <p>Open <a href="./?bill=HB1014">HB 1014</a> beside this page. From the top, each part comes from here:</p>
@@ -305,10 +305,16 @@
       describe();
     })();
 
-    /* Where the summaries stand (roadmap K06), counted from the same list the main page shows. */
-    (function () {
+    /* Count from the bill list, even if the separate review file is slow or unavailable (K06, K11). */
+    let countsRequest = 0;
+    async function loadSummaryCounts() {
+      const request = ++countsRequest;
       const line = document.getElementById("summary-counts");
-      const json = (url) => fetch(url, { cache: "no-store" }).then((response) => (response.ok ? response.json() : null));
+      line.setAttribute("aria-busy", "true");
+      line.textContent = "Loading summary counts…";
+      line.hidden = false;
+      const json = (url) => fetch(url, { cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null).catch(() => null);
       // fingerprint() and summaryReview() in app.js: a check counts only while the bill still reads exactly as checked.
       const fingerprint = (text) => {
         const value = String(text ?? "").trim();
@@ -317,20 +323,19 @@
         for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 0x01000193);
         return (hash >>> 0).toString(36);
       };
-      Promise.all([json("./data/bills.json"), json("./data/meta.json").catch(() => null), json("./data/reviews.json").catch(() => null)])
-        .then(([bills, meta, reviewData]) => {
-        if (!Array.isArray(bills) || bills.length === 0) return;
+      try {
+        const reviewFile = json("./data/reviews.json");
+        const [bills, meta] = await Promise.all([json("./data/bills.json"), json("./data/meta.json")]);
+        if (request !== countsRequest) return;
+        if (!Array.isArray(bills) || bills.length === 0) {
+          line.textContent = "Summary counts are unavailable.";
+          return;
+        }
         // The rule of summaryKind() in app.js, so each count opens exactly its bills: every measure is one of the three.
         const counts = { text: 0, title: 0, pending: 0 };
         bills.forEach((bill) => {
           counts[bill.summary_status === "pending" || !bill.what_it_does ? "pending" : bill.summary_basis === "bill_text" ? "text" : "title"] += 1;
         });
-        const reviews = reviewData && typeof reviewData.summaries === "object" ? reviewData.summaries : {};
-        const checked = bills.filter((bill) => {
-          const review = Object.prototype.hasOwnProperty.call(reviews, bill.bill_id) ? reviews[bill.bill_id] : null;
-          return /^\d{4}-\d{2}-\d{2}$/.test(String(review?.date)) && Boolean(review?.fingerprint)
-            && review.fingerprint === fingerprint([bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n"));
-        }).length;
         const n = (count) => count.toLocaleString("en-US");
         const plural = (count, one, many) => (count === 1 ? one : many);
         const part = (kind, text) => (counts[kind] ? `<a href="./?summary=${kind}">${n(counts[kind])} ${text}</a>` : `${n(counts[kind])} ${text}`);
@@ -341,11 +346,30 @@
           + `${part("text", `${plural(counts.text, "has", "have")} a summary written from the full bill text`)}, `
           + `${part("title", `${plural(counts.title, "has one", "have one")} written from the title and short description only`)}, and `
           + `${part("pending", `${plural(counts.pending, "is", "are")} waiting for a new or updated summary`)}. `
-          + (checked ? `<a href="./?summary=reviewed">${n(checked)} ${plural(checked, "has", "have")} been checked by a person against the official bill page</a>.`
-            : "None has been checked by a person yet.");
-        line.hidden = false;
-      }).catch(() => {});
-    })();
+          + '<span id="review-count">Loading review records…</span>';
+
+        const reviews = (await reviewFile)?.summaries;
+        if (request !== countsRequest) return;
+        const reviewCount = document.getElementById("review-count");
+        if (!reviews || typeof reviews !== "object" || Array.isArray(reviews)) {
+          reviewCount.textContent = "Review records are unavailable.";
+          return;
+        }
+        const checked = bills.filter((bill) => {
+          const review = Object.prototype.hasOwnProperty.call(reviews, bill.bill_id) ? reviews[bill.bill_id] : null;
+          return /^\d{4}-\d{2}-\d{2}$/.test(String(review?.date)) && Boolean(review?.fingerprint)
+            && review.fingerprint === fingerprint([bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n"));
+        }).length;
+        reviewCount.innerHTML = checked
+          ? `<a href="./?summary=reviewed">${n(checked)} ${plural(checked, "has", "have")} been checked by a person against the official bill page</a>.`
+          : "None has been checked by a person yet.";
+      } catch {
+        if (request === countsRequest) line.textContent = "Summary counts are unavailable.";
+      } finally {
+        if (request === countsRequest) line.removeAttribute("aria-busy");
+      }
+    }
+    loadSummaryCounts();
   </script>
 </body>
 </html>

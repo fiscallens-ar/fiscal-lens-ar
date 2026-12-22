@@ -24,6 +24,7 @@
   <p id="summary" data-status="running">Running…</p>
   <pre id="log"></pre>
   <iframe id="site" title="Site under test"></iframe>
+  <script src="./browser-fixtures.js"></script>
 
 <script>
 /* ------------------------------------------------------------------ *
@@ -114,12 +115,16 @@ const spaces = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
  * ------------------------------------------------------------------ */
 async function run() {
   const fetchText = async (path) => { const response = await fetch(path, { cache: "no-store" }); return response.ok ? response.text() : ""; };
-  const data = JSON.parse(await fetchText("../data/bills.json"));
-  const meta = JSON.parse(await fetchText("../data/meta.json"));
+  const published = JSON.parse(await fetchText("../data/bills.json"));
+  const publishedMeta = JSON.parse(await fetchText("../data/meta.json"));
   const indexHtml = await fetchText("../index.html");
   const css = await fetchText("../styles.css");
   const aboutHtml = await fetchText("../about.html");
-  const reviewData = JSON.parse(await fetchText("../data/reviews.json"));
+  const reviewData = JSON.parse(await fetchText("../data/reviews.json") || '{"summaries":{}}');
+  const reviewedIds = currentReviewIds(published, reviewData.summaries);
+  const data = exampleBills();
+  const meta = { ...publishedMeta, bill_count: data.length, cadence_hours: 6,
+    session: { ...publishedMeta.session, sine_die: false }, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
   const byId = Object.fromEntries(data.map((bill) => [bill.bill_id, bill]));
   const freshMeta = { ...meta, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
   // The test page and the site share an origin, so this clears what earlier runs saved.
@@ -135,9 +140,32 @@ async function run() {
     w.eval(`ensureCardRendered(${JSON.stringify(id)})`);
     return d.querySelector(`.bill-card[data-bill-id="${id}"]`);
   };
-  /** The whole real list is back: every bill listed, its first cards drawn, no placeholders. */
+  /** The whole example list is back: every bill listed, its first cards drawn, no placeholders. */
   const allListed = () => w.eval("visibleBills.length") === data.length
     && cardsShown(d).length >= drawnFor(data.length) && !d.querySelector(".skeleton-card");
+
+  // Start from a known snapshot for interactions. Reuse the site's cache on
+  // navigation so the initial URL, history and deep links are handled normally.
+  const useExampleResponses = (win) => {
+    mockFetch(win, {
+      "bills.json": () => win.Promise.resolve(jsonResponse(win, data)),
+      "meta.json": () => win.Promise.resolve(jsonResponse(win, meta)),
+      "reviews.json": () => win.Promise.resolve(jsonResponse(win, { version: 1, summaries: {} })),
+      "coverage.json": () => win.Promise.resolve(jsonResponse(win, {}, 404)),
+      "details/": () => win.Promise.resolve(jsonResponse(win, {}, 404)),
+    });
+  };
+  const loadExample = async (src) => {
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ savedAt: Date.now(), bills: data, meta }));
+    const win = await loadSite(src);
+    useExampleResponses(win);
+    const registry = win.eval("VERIFIED_CALCULATORS");
+    if (!registry.HB1008) {
+      registry.HB1008 = exampleCalculator();
+      await win.loadBills();
+    }
+    return win;
+  };
 
   /* --- First paint, motion tokens and the privacy notice (static files) --- */
   ok("index.html ships 6 card placeholders in a busy grid, so the first paint is never a blank page",
@@ -154,9 +182,27 @@ async function run() {
     ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
       .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
 
+  /* --- Real snapshot: changes in eligibility or review coverage are normal (L09) --- */
   w = await loadSite("../index.html");
   d = w.document;
   await until(() => d.querySelectorAll(".bill-card").length > 0);
+  const publishedIds = published.map((bill) => bill.bill_id).sort();
+  ok("the deployed list's first batch fits its published count",
+    publishedMeta.bill_count === published.length && cardsShown(d).length === drawnFor(published.length));
+  w.eval("appendCards(visibleBills.length)");
+  ok("the deployed list renders every published ID once",
+    cardsShown(d).sort().join() === publishedIds.join() && new Set(publishedIds).size === published.length);
+  const registered = w.eval("VERIFIED_CALCULATORS");
+  const enabled = published.filter((bill) => registered[bill.bill_id]).map((bill) => bill.bill_id).sort();
+  const publishedChips = [...d.querySelectorAll(".bill-card .calc-chip")].map((chip) => chip.closest(".bill-card").dataset.billId).sort();
+  ok("published calculator chips agree with the reviewed registry, even when no tool is available",
+    publishedChips.join() === enabled.join() && Object.keys(registered).every((id) => id === "HB1008"), publishedChips.join());
+  $("#calculator-filter").value = "Calculator";
+  $("#calculator-filter").dispatchEvent(new w.Event("change"));
+  ok("the calculator filter returns exactly the eligible published bills", cardsShown(d).sort().join() === enabled.join());
+
+  w = await loadExample("../index.html");
+  d = w.document;
 
   /* --- Calculator math (pure functions, checked by hand) ---------- */
   let r = w.minimumWageImpact(11, 40, 15);
@@ -212,7 +258,7 @@ async function run() {
 
   /* --- Calculators only where the bill text supports them ----------- */
   const calculatorBills = w.eval("Object.keys(VERIFIED_CALCULATORS)");
-  ok("only HB1008 has a calculator", JSON.stringify(calculatorBills) === '["HB1008"]', calculatorBills);
+  ok("only HB1008 in the wage example has a calculator", JSON.stringify(calculatorBills) === '["HB1008"]', calculatorBills);
 
   /* --- Cards --------------------------------------------------------- */
   let cards = [...d.querySelectorAll(".bill-card")];
@@ -220,7 +266,7 @@ async function run() {
     cards.length === drawnFor(data.length), `${cards.length} of ${data.length}`);
   w.eval("appendCards(visibleBills.length)");
   cards = [...d.querySelectorAll(".bill-card")];
-  ok("every bill in data/bills.json renders", cards.length === data.length, `${cards.length}/${data.length}`);
+  ok("every example bill renders", cards.length === data.length, `${cards.length}/${data.length}`);
   ok("card is a keyboard-reachable button", cards[0].getAttribute("role") === "button" && cards[0].tabIndex === 0);
   ok("card leads with a plain-English headline", (cards[0].querySelector("h3.card-headline")?.textContent || "").length > 10);
   ok("bill number reads 'HB 1234'", /^[A-Z]+ \d+$/.test(cards[0].querySelector(".bill-id").textContent));

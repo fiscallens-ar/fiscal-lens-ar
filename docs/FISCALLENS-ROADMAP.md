@@ -1,6 +1,6 @@
 # FiscalLens AR • 2027 improvement roadmap
 
-**96 tasks across 12 categories** · Planned 16 December 2026 against checkout `6ed3025`. Scope is the Arkansas 96th General Assembly regular session and readers who may never have followed a bill.
+**143 tasks across 12 categories** · Original 96 planned 16 December 2026 against checkout `6ed3025`. Expanded 21 December 2026 against `c6beb79`. Scope is the Arkansas 96th General Assembly regular session and readers who may never have followed a bill.
 
 [Competitor comparisons and reader feedback](FISCALLENS-RESEARCH.md) · [Tracker instructions](ROADMAP-APP.md) · [Existing audit](AUDIT-2026-12-15.md)
 
@@ -9,6 +9,26 @@
 1. **Protect the public record.** Start with A01, A08, E01 and D01. Confirm the right session, say when it was checked, verify the one calculator and remove unverified fiscal claims at the source.
 2. **Give a resident an answer they can check.** Trace SB9 from the current program to the proposal with A02, B05 and B01. Replace the baseline or withdraw the explanation if the evidence changes.
 3. **Help people follow the session.** Move from action text and dates to committee referrals and confirmed meetings. Favor a direct link to state alerts while testing demand for a weekly edition.
+
+## 21 December audit and next work
+
+**Start here for the new work.** The original sequence and checkboxes remain in place. Ranks #97–#143 order this second pass without moving earlier assignments. A new P0 can run immediately. Search the tracker for a priority or ID and check **Needs** before starting. A missing Needs line means the work can start independently.
+
+| Order within this pass | Work to start | Why it matters |
+| --- | --- | --- |
+| P0 · 6 | L09 → B09, A09, A10, K09 → K10 | Let legitimate corrections ship. Remove an incorrect effective date, prevent another bill’s record from being published and keep obsolete copy from sounding verified. |
+| P1 · 29 | A11–A14, C09–C10, H09, K11–K12, L10–L12, I09–I10 | Check evidence, versions, counts, privacy and recovery before depending on them. Include E02 from the first pass before extending calculator coverage. |
+| P1 · continued | E09–E11, F09–F12, J09–J11, B10–B11, D09–D10 | Make answers findable, operable and reproducible. Use A03 for marked text and B05 for provision links. Keep official sources available when interpretation is uncertain. |
+| P2 · 10 | C11, E12, F13, I11, J12–J14, K13, L13–L14 | Improve long histories, reading, sharing, private storage and maintenance. |
+| P3 · 2 | K14, K15 | Refine public previews and the meaning of local measurements. |
+
+**Evidence and estimates.** The priority and size at the start of each new description are searchable. P0 means a critical trust or release problem, P1 a high-impact barrier to the core task, P2 a meaningful usability or maintenance gain and P3 a refinement. XS means a tiny edit, S a contained change, M a moderate assignment and L a bounded integration. Split anything larger. D and token estimates retain their original meaning. “Observed” describes the checkout or a rendered path. “Fixture” describes a reproduced failure with synthetic inputs. “Risk”, “Opportunity” and “Preventive” identify reasoned improvements without claiming a live incident. File references use the audited revision.
+
+**What was checked.** The 50 measures were filed, with one draft each and no recorded votes, referrals, amendments or supplements. All 50 used older title-based summaries and had matching copy reviews. None had a v2 document fingerprint. The state comparison in data/coverage.json listed SB14 and SB15 as delayed. These are dated observations, not a live count. Edge 159 at 1366×845, 768×1024 and 375×667 opened all 50 generated pages and all 50 dialogs plus the index, plain list, About, guide and nested 404. Narrow, large-text, no-script, print, keyboard, blocked-resource and axe checks supplemented this pass. The 2,000-record performance test met L05 in all three rounds. Local tests used synthetic data for later stages. Device and screen-reader reviews, production administration, model calls and audience analytics were outside this run.
+
+**Execution checks.** For each change run `python scripts/validate_bills.py --meta data/meta.json --details data/details`, `python -m unittest discover -s tests` and `python tests/run_browser_tests.py` in addition to its specific cases. Serve the static project over HTTP. Exercise both the root and GitHub Pages subpath for URL changes. Regenerate affected outputs from source in a disposable copy before comparing them. Test source outages with fixtures, never by sending a real report. Use the [provider reference](https://api.legiscan.com/dl/LegiScan_API_User_Manual.pdf) and dated state records. If evidence is missing, show the gap. Only a person can supply a new human review.
+
+**Existing work to reuse.** A03 already covers whole-document extraction. F05 and C07 consume that work. E02 already calls for version-based suspension, and E08 needs separate evidence for all three proposals. SB9’s baseline belongs to B01, annual state fiscal tables to D04 and the county transfer to D05. F06 still calls for sponsors on similar-title cards. H02, L03, L04 and L06 have partial implementations or external checks. Keep their current status until their own criteria pass. Physical phones, NVDA and VoiceOver, bilingual review and participant research stay with E04, J03, J05 and J07.
 
 ## Reading the estimates
 
@@ -20,22 +40,22 @@
 
 ## Choose a work area
 
-Each category has eight tasks. The estimate sums the bands for that category, with no extra allowance for its prerequisites in other categories. The first 20 tasks together span roughly **119k–240k implementation tokens**. The whole list spans **622k–1,251k** if each task is done separately. Use the ranges for planning, not billing.
+Each category started with eight tasks. The totals below include the audit additions. The estimate sums the bands for that category, with no extra allowance for its prerequisites in other categories. The first 20 tasks together span roughly **119k–240k implementation tokens**. The whole list spans **916k–1,839k** if each task is done separately. Use the ranges for planning, not billing.
 
 | Area | Resident question | First two IDs | Estimated tokens |
 | --- | --- | --- | --- |
-| [A. Bill text and data quality](#a-bill-text-and-data-quality) | Can I trust this version? | A01, A08 | 81–162k |
-| [B. Plain-language explanations](#b-plain-language-explanations) | What changes for me? | B05, B01 | 57–114k |
-| [C. Bill progress and amendments](#c-bill-progress-and-amendments) | Has it become law? | C04, C01 | 55–111k |
-| [D. Public money and fiscal reports](#d-public-money-and-fiscal-reports) | What would the state or my county pay? | D01, D02 | 51–102k |
-| [E. Household estimates](#e-household-estimates) | What would this mean for my paycheck? | E01, E02 | 42–84k |
-| [F. Search and comparison](#f-search-and-comparison) | Which proposal did I hear about? | F06, F01 | 47–96k |
-| [G. Hearings and participation](#g-hearings-and-participation) | When and where can I follow the discussion? | G07, G01 | 48–96k |
-| [H. Representatives and votes](#h-representatives-and-votes) | Who sponsored it and how did my member vote? | H01, H02 | 37–75k |
-| [I. Following and sharing](#i-following-and-sharing) | What has changed since I last checked? | I05, I01 | 43–87k |
-| [J. Accessible reading and learning](#j-accessible-reading-and-learning) | Can I read it on my terms? | J03, J04 | 42–84k |
-| [K. Trust and accountability](#k-trust-and-accountability) | Where did this claim come from? | K01, K03 | 32–66k |
-| [L. Reliability during session](#l-reliability-during-session) | Will the site keep working during a busy week? | L01, L02 | 87–174k |
+| [A. Bill text and data quality](#a-bill-text-and-data-quality) | Can I trust this version? | A01, A08 | 141–282k |
+| [B. Plain-language explanations](#b-plain-language-explanations) | What changes for me? | B05, B01 | 75–150k |
+| [C. Bill progress and amendments](#c-bill-progress-and-amendments) | Has it become law? | C04, C01 | 73–147k |
+| [D. Public money and fiscal reports](#d-public-money-and-fiscal-reports) | What would the state or my county pay? | D01, D02 | 63–126k |
+| [E. Household estimates](#e-household-estimates) | What would this mean for my paycheck? | E01, E02 | 60–120k |
+| [F. Search and comparison](#f-search-and-comparison) | Which proposal did I hear about? | F06, F01 | 71–144k |
+| [G. Hearings and participation](#g-hearings-and-participation) | When and where can I follow the discussion? | G07, G01 | 51–102k |
+| [H. Representatives and votes](#h-representatives-and-votes) | Who sponsored it and how did my member vote? | H01, H02 | 43–87k |
+| [I. Following and sharing](#i-following-and-sharing) | What has changed since I last checked? | I05, I01 | 61–123k |
+| [J. Accessible reading and learning](#j-accessible-reading-and-learning) | Can I read it on my terms? | J03, J04 | 72–144k |
+| [K. Trust and accountability](#k-trust-and-accountability) | Where did this claim come from? | K01, K03 | 77–156k |
+| [L. Reliability during session](#l-reliability-during-session) | Will the site keep working during a busy week? | L01, L02 | 129–258k |
 
 **Small tasks to start independently** include C02 (explain prefiling), K01 (link to the project), H01 (find legislators), I05 (existing state notifications), F01 (number variants), F08 (empty results) and K05 (privacy notice). All seven are D1 and estimated at 1–3k each.
 
@@ -78,6 +98,36 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Record successful checks even on no-change runs. Put Arkansas local time and typical six-hour cadence above the list, separately from the last legislative action.
   - **Complete when** A no-change run advances the clock. A failed run leaves it alone. A clock older than two expected cycles prompts readers to verify on the state site.
 
+- [ ] **A09** · #99 · D4 · 12–24k · **Reject mismatched provider records before writing**
+  - **P0 · L** · Fixture at scripts/fetch_bills.py:962–1090. An HB2 reply with another session and link was accepted under HB1. Compare master session, unique numbers and provider IDs, getBill identity, revision and state URL on both update and backfill. Reject a bad master as a unit. Isolate individual conflicts before model use or file writes.
+  - **Complete when** FakeLegiScan tests swap bills, return a blank object, duplicate an ID, change a hash mid-run and return a 2025 link. No mixed records or model calls for bad inputs. A good sibling updates, retained data is flagged and recovery clears the flag.
+  - **Needs** A01
+
+- [ ] **A10** · #102 · D4 · 12–24k · **Account for every missed record on a successful check**
+  - **P0 · L** · Fixture at scripts/fetch_bills.py:1029–1035,1110–1140. A partial master and zero budget advanced the clock with zero stale records. Persist first missed time and reason for absent, rate-limited and deferred changed bills. Count never-fetched IDs separately. In app.js:535 distinguish source check time from record age. Keep the last good files.
+  - **Complete when** Run a two-bill fixture with one missing, then zero budget, repeated misses and recovery. No vanished bill or reset age. Counts reconcile with validator and visible notices. Unchanged confirmed bills and pending AI work alone do not count as stale.
+  - **Needs** L01
+
+- [ ] **A11** · #103 · D3 · 6–12k · **Recheck summary eligibility after backfill**
+  - **P1 · M** · Fixture at scripts/fetch_bills.py:1023–26,1085–1108. An outdated summary queued for refresh can acquire a version hold during detail backfill and still call the model. Evaluate the final record again before consuming quota, including retries. Keep pending and hold flags consistent.
+  - **Complete when** Unit test an old prompt plus a v1 backfill with a same-day tie. Zero calls for the held item, a valid sibling still gets its slot and the validator accepts the batch. Resolve versions and confirm one successful retry.
+  - **Needs** A06
+
+- [ ] **A12** · #104 · D4 · 12–24k · **Make missing or ambiguous versions visible before selection**
+  - **P1 · L** · Risk at scripts/fetch_bills.py:457–510. Filtering unlabeled entries, trimming to 60 and using the highest same-day doc_id can conceal uncertainty. The [provider field guide](https://api.legiscan.com/dl/LegiScan_API_User_Manual.pdf#page=36) identifies documents without promising chronological IDs. Resolve against the untrimmed set using verified order or hold. Keep missing labels explicit.
+  - **Complete when** Permutation tests cover an undated 61st version, missing type, identical duplicates and conflicting equal-day IDs. No unproven winner reaches the prompt or current-version link. Update the existing tie test to describe the evidence required.
+  - **Needs** A02
+
+- [ ] **A13** · #105 · D4 · 12–24k · **Verify each state list page before claiming coverage**
+  - **P1 · L** · Fixture at scripts/check_coverage.py:61–87 and app.js:514. A wrong-session page or repeated first page passes parsing. Check final URL, kind, session evidence, page number and consistent totals. Treat an exhausted cap or broken pagination as unavailable. Publish the checked kinds and keep the original successful timestamp.
+  - **Complete when** Mock redirects, page 1 twice, an overstated total, a valid empty kind and a cap overrun. Only complete traversals advance checked. On first outage, stale comparison or malformed coverage.json no all-covered claim appears. Verify delayed and missing clocks survive.
+  - **Needs** A07
+
+- [ ] **A14** · #131 · D3 · 6–12k · **Isolate malformed model responses before publication**
+  - **P1 · M** · Risk at scripts/fetch_bills.py:729–784. A list-valued category raises during set membership outside the guarded call. Nonempty oversized prose and prohibited dollar claims can reach the batch despite prompt rules. Validate the returned fields at intake and coordinate limits with validate_bills.py. Never log raw prompts or credentials.
+  - **Complete when** Mock an array category, missing key, whitespace, overlong answer, invented fiscal figure and valid sibling. Only the affected answer becomes pending. A later valid retry succeeds. Test a legitimate numeric bill ID so ordinary references survive.
+  - **Needs** A04
+
 ## B. Plain-language explanations
 
 - [ ] **B01** · #14 · D4 · 6–12k · **Show current rules beside the proposal**
@@ -117,6 +167,21 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Create a small set of 12 manually checked bills covering tax indexing, similar titles, an amendment and a resolution. Record required facts and prohibited inferences.
   - **Complete when** A candidate summary that invents a rate change for HB1014 fails. Keep the reviewer’s dated results and rerun the set after prompt changes.
 
+- [ ] **B09** · #98 · D3 · 6–12k · **Withdraw unsupported immediate-start claims**
+  - **P0 · M** · Observed in data/bills.json:1393 and bills/SB6.html. The summary infers immediate enactment from an emergency clause. [Filed SB6 §3, p. 3](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/SB6.pdf#page=3) specifies July 1, 2027. Remove that inference from title-based copy, also checking HB1040. Guard model intake and validation against recurrence. Leave B04 to extract actual dates and never transfer a review to rewritten words.
+  - **Complete when** Search, dialog, print, CSV and regenerated pages no longer repeat unsupported timing. Run an unchanged sync and a model retry with an immediate-effect claim, plus a legitimate emergency-title control. Confirm no invented date or new human credit.
+  - **Needs** L09
+
+- [ ] **B10** · #120 · D3 · 6–12k · **Explain definitions that change the scope of a proposal**
+  - **P1 · M** · Opportunity in HB1018. The broad school-food summary omits how the proposal defines the term. Link its definition, parent-provided food exception and conditions to [§1, pp. 1–2](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/HB1018.pdf#page=2). Use a bill-specific note and one sourced boundary example, separate from the procedural glossary.
+  - **Complete when** Show the definition, a case outside the rule and an unresolved case without classifying brands. Browser and fixture checks reach the provision from the term, retain the legal wording and withdraw the note on a version change.
+  - **Needs** B05
+
+- [ ] **B11** · #121 · D3 · 6–12k · **Expose conflicting dates for the same transition**
+  - **P1 · M** · Opportunity in [SB9 §2, p. 2](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/SB9.pdf#page=2). Subsections (a)–(c) use different years for termination, transfer and waiver language. Attach a provision-by-provision discrepancy note to the summary and print brief. Quote dates with their own events and flag what cannot be resolved from the text.
+  - **Complete when** A reader can locate the 2027 termination, January 2028 transfer and December 2028 wording separately. Fixture tests keep the discrepancy through reordering and retire it on amendment. No prediction about individual benefits or assumption of a drafting error.
+  - **Needs** B05
+
 ## C. Bill progress and amendments
 
 - [x] **C01** · #09 · D2 · 3–6k · **Put the latest action in words**
@@ -155,6 +220,21 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Link a confirmed act number to its final text and any published agency implementation guidance. Keep the original proposal URL usable.
   - **Complete when** An enacted fixture resolves by both bill and act number. Obsolete proposal language is marked historical, and missing guidance is explicit.
   - **Needs** C05
+
+- [ ] **C09** · #108 · D3 · 6–12k · **Require an exact measure before declaring enactment**
+  - **P1 · M** · Fixture at scripts/fetch_bills.py:243,804 and app.js:1759,2296. A fractional status 4.9 maps to Passed and a notice naming HB2 can assign its act to HB1. Parse codes strictly, match the whole measure number and reconcile dated events. Preserve ambiguous notices as raw history.
+  - **Complete when** Unit and browser cases cover HB1 versus HB10, shuffled history, conflicting act numbers, a withdrawn override motion and malformed codes. Badge, law row, act search, CSV and generated page agree. Never infer enactment solely from a substring.
+  - **Needs** C04, C08
+
+- [ ] **C10** · #110 · D3 · 6–12k · **Use one matched history for every bill action**
+  - **P1 · M** · Observed with mismatched SB9 details at app.js:2132,2412,2464. History rejects a different change_hash but the contact draft still names its amended version. Centralize the ID and revision check before exposing details to contact, law, reporting, saved changes and version links.
+  - **Complete when** Inject conflicting responses before and after a bill switch, reopen the cached view and inspect copied text. No mismatched date, version or act escapes. A matching retry restores all valid fields and preserves a draft.
+  - **Needs** C03, A02
+
+- [ ] **C11** · #132 · D3 · 6–12k · **Disclose omissions from long legislative histories**
+  - **P2 · M** · Risk at scripts/fetch_bills.py:306,365–379,457–554. Caps and malformed entries silently drop earlier activity while README promises every action. Preserve available provider identifiers and counts of omitted rows by kind in detail files. Surface a dated partial-history note and the complete record link.
+  - **Complete when** Generate 401 actions, 121 votes and a missing-date item. The newest valid event stays visible, totals reconcile and the reader sees which parts are incomplete. A legacy file with unknown coverage makes no completeness promise. Check size limits and lazy loading.
+  - **Needs** C03
 
 ## D. Public money and fiscal reports
 
@@ -197,6 +277,16 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** Each sample state returns the correct IDs. A failed lookup cannot enter the checked-without-report group.
   - **Needs** D03
 
+- [ ] **D09** · #122 · D3 · 6–12k · **Explain private utility cost shifts without predicting bills**
+  - **P1 · M** · Opportunity in data/bills.json SB11 and app.js soWhat. The summary compresses cost allocation into one general claim. Use [SB11 §2, pp. 2–3](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/SB11.pdf#page=2) to distinguish incremental and embedded cost, who could pay, and discretion over credits. Separate this evidence from state-budget reports.
+  - **Complete when** Test the sourced example on a phone and in print. The record distinguishes operator, utility, other customers and regulator, shows what is conditional and offers no household savings figure. A text mismatch suppresses the example.
+  - **Needs** B05
+
+- [ ] **D10** · #123 · D3 · 6–12k · **Distinguish tax indexing from a change in tax rates**
+  - **P1 · M** · Opportunity at about.html:107 and HB1014. Its explanation reports missing details. Walk through [HB1014 §§2–4](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/HB1014.pdf#page=2) with the proposed index, cap, effective tax year and separate treatment of tables and deduction. Link plain definitions of deduction, rate and tax owed from the brief.
+  - **Complete when** Trace each assertion to marked language in the filed version. A text-first example distinguishes inflation adjustment from a new rate, explains the no-increase case and gives no personal saving. Check mobile anchors, print and changed-version suppression. Keep HB1014 out of the calculator registry.
+  - **Needs** B05
+
 ## E. Household estimates
 
 - [x] **E01** · #03 · D2 · 6–12k · **Record a human review of the wage calculator**
@@ -237,6 +327,26 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A hand-checked comparison includes each distinct year. An unreviewed or superseded version loses its calculation without hiding the other bills.
   - **Needs** E02, E05, B04
 
+- [ ] **E09** · #111 · D3 · 6–12k · **Validate a whole pasted wage or schedule**
+  - **P1 · M** · Observed at app.js:3666–3694,3804–3872. Removing internal spaces and currency signs converts 12 50 to 1250 and 2$0 hours to 20. A 308-digit input produced Infinity on blur. Use field-specific grammar and bounds before rounding. Keep partial typing editable and explain rejected input beside the field.
+  - **Complete when** Browser tests paste those strings, malformed grouping, $12.50, 12,50, 12., zero, blank and excessive precision. Invalid entries never produce plausible amounts or nonfinite output through blur, reset and switching. A genuine zero remains visible.
+  - **Needs** E03
+
+- [ ] **E10** · #112 · D3 · 6–12k · **Round gross changes once per displayed period**
+  - **P1 · M** · Observed at app.js:3632–3641,3822–26,3889. At $11.05 and 20.50 hours the exact weekly increase is $80.975 but renders $80.97. Compute in cents and hundredths of hours with rational scaling. Document nearest cent with half cents up for the illustration. Keep the unrounded base for each period.
+  - **Complete when** Check $80.98 weekly and $4,210.70 annual, $11.01 at 3.50 hours gives $60.52 monthly and $11.24 at 31.25 gives $467.42 employer at 7.65%. Compare a cent by quarter-hour grid with an independent decimal reference. Preserve the reviewed example.
+  - **Needs** E03
+
+- [ ] **E11** · #113 · D2 · 3–6k · **Separate the employer tax assumption from the proposal**
+  - **P1 · S** · Observed at app.js:3602,3619,3771. The payers line applies 7.65% to each raise. [HB1008 §2](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/HB1008.pdf#page=2) supplies the wage floor. Cite [IRS Topic 751](https://www.irs.gov/taxtopics/tc751) separately with a check date, covered-wage and wage-base limits. Describe future rates as uncertain.
+  - **Complete when** Inspect the top example and calculator together. Readers can tell whose cost is shown, why 6.2% plus 1.45% is illustrative and why 2028 could differ. $3,900 gross remains separate from the $298.35 employer illustration. No take-home estimate.
+  - **Needs** E01
+
+- [ ] **E12** · #133 · D2 · 3–6k · **Keep slider and typed schedules consistent**
+  - **P2 · S** · Observed at app.js:3730–3763,3845–3871. $14.99 and 30.5 hours appear as 15 and 31 on ranges. Zero hours appears as 10. Align allowed values or mark preset controls as separate shortcuts. Offer decimal hours input and expose the actual selection to assistive technology.
+  - **Complete when** Test zero, fractional, minimum and maximum fields with keyboard, pointer, blur, reset and bill switching. Range text and displayed result never imply different schedules. Keep the E04 physical-device check separate.
+  - **Needs** E03
+
 ## F. Search and comparison
 
 - [x] **F01** · #43 · D1 · 1–3k · **Recognize common ways to type a bill number**
@@ -272,6 +382,30 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 - [x] **F08** · #44 · D1 · 1–3k · **Explain why a search found nothing**
   - Identify whether active filters hide matching bills and offer a way to loosen just those filters. Offer the state search when local coverage is insufficient.
   - **Complete when** A query blocked by a topic displays the hidden match count. Restoring results keeps the query intact. A true miss offers an official lookup.
+
+- [ ] **F09** · #114 · D3 · 6–12k · **Match words without unrelated substrings**
+  - **P1 · M** · Observed at app.js:1281. Rent finds SB9 through current and car insurance finds Medicare. Match complete normalized tokens and quoted phrases in literal mode and in committed word searches. Define labeled inflection or prefix matches for ordinary typing, including wage and wages. Preserve number normalization and aliases.
+  - **Complete when** Run both modes with rent, car insurance, NOL, wages, ARHOME, punctuation, H.B. 1008 and an exact phrase. No interior-word false hits. Recheck tests/perf_list.py at 2,000 records and verify sorting and share URLs.
+  - **Needs** F02
+
+- [ ] **F10** · #115 · D3 · 6–12k · **Show the beginning of newly filtered results**
+  - **P1 · M** · Observed at app.js:1241,1411,3413. From 60% down the list, selecting Business & Law leaves SB3 and the footer visible. On committed filtering, sort, mobile Show and search Enter bring the first result or empty explanation below sticky controls. Preserve focus during typing.
+  - **Complete when** Repeat at 375×667 and desktop with reset, a shorter list and a miss. The first answer is in view. Saving a bill, incremental typing, opening more results and Back still preserve position. Check reduced motion.
+  - **Needs** I04
+
+- [ ] **F11** · #124 · D3 · 6–12k · **Find short-title bills by a verified provision**
+  - **P1 · M** · Observed at app.js:355. Income tax finds HB1033 alone and CPI finds nothing although HB1014 §§2–3 address both. Add a small versioned list of sourced subject phrases for short-title records and expose the matching passage label. Keep these distinct from aliases and optional full-text search.
+  - **Complete when** Browser tests find HB1014 by income tax, CPI and standard deduction, link the cited section and avoid matching a rate cut. A changed source removes its phrases. No full-text payload loads and one bill counts once.
+  - **Needs** B05
+
+- [ ] **F12** · #125 · D2 · 3–6k · **Route a missing bill number to the known filing**
+  - **P1 · S** · Observed at app.js:514,1518. Coverage names SB14 and SB15 as delayed while a search for SB14 returns zero. Reuse a validated coverage entry in empty and partial-number states. Give the exact state link and comparison date without manufacturing a result.
+  - **Complete when** Test SB14, SB 14, SB1, delayed, overdue, unavailable and newly arrived fixtures. A local exact hit supersedes yesterday’s gap, a filtered-out hit keeps its filter recovery and similar numbers cannot impersonate a missing ID.
+  - **Needs** A07, F08
+
+- [ ] **F13** · #137 · D2 · 3–6k · **Give first-time readers a useful starting point**
+  - **P2 · S** · Opportunity at index.html topbar and ledger heading. At 320×640 the inactive Sunday Brief is prominent, the guide is below the list and no bill is visible initially. Put a short independent-project and AI scope line with guide, results jump and calculator discovery near search. Use existing filters, keeping stale warnings visible.
+  - **Complete when** At 320px keyboard and touch users can reach the first answer directly, identify the session and open the guide. A calculator shortcut follows the available count and disappears at zero. The prelaunch notice remains reachable without suggesting signup.
 
 ## G. Hearings and participation
 
@@ -314,6 +448,11 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A calendar import retains local time across daylight saving changes. Conditional starts and cancelled hearings do not generate misleading timed events.
   - **Needs** G04
 
+- [ ] **G09** · #126 · D2 · 3–6k · **Preserve exceptions on the session calendar**
+  - **P1 · S** · Observed at app.js:562–615 and guide.html#session. The [Bureau schedule](https://arkleg.state.ar.us/Home/FTPDocument?path=/assembly/2027/Documents/Session_Important_Dates_2027.pdf) qualifies prefiling by election certification and marks specific extendible deadlines. Attach each condition to its date on both surfaces. Avoid inferring actual extensions.
+  - **Complete when** Tie each row to its source page and compare the guide and banner in pre-session and in-session fixtures. A starred deadline shows the recess qualification, an unstarred one does not acquire it and November 16 is never stated unconditionally.
+  - **Needs** C02
+
 ## H. Representatives and votes
 
 - [x] **H01** · #33 · D1 · 1–3k · **Help residents find both legislators**
@@ -354,6 +493,11 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** A meeting with no roll call cannot generate an all-absent list. Each unavailable state names what was checked and when.
   - **Needs** H04
 
+- [ ] **H09** · #109 · D3 · 6–12k · **Preserve unknown outcomes and check roll-call arithmetic**
+  - **P1 · M** · Fixture at scripts/fetch_bills.py:328,474,540–545, scripts/validate_bills.py:307 and app.js:2551. An unknown outcome becomes false, fractional counts truncate and 9 yes plus 4 no can accompany total 7. Respect documented 0/1 flags, reject fractional counts and distinguish unavailable adoption from rejection. Preserve the record link.
+  - **Complete when** Exercise null, boolean, string, 2, fractional, zero and missing values. Impossible totals raise a validation diagnostic and no confident tally is rendered. Partial counts stay partial. Never deduce passage from arithmetic. Test both votes and amendments.
+  - **Needs** H04
+
 ## I. Following and sharing
 
 - [x] **I01** · #54 · D3 · 6–12k · **Save bills privately on this device**
@@ -391,6 +535,21 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - Download the current filtered results as a spreadsheet-friendly CSV including session, status, latest action, source and data date.
   - **Complete when** Rows match visible IDs and order. Commas, quoted titles and spreadsheet formula-like text are handled safely. Private inputs stay out.
   - **Needs** C01, A08
+
+- [ ] **I09** · #128 · D3 · 6–12k · **Show what a copied list will include**
+  - **P1 · M** · Observed at app.js:3158–3176,3245. Saved with one item copies a public search of all 50 with only a screen-reader caveat. A 207-character query silently loses its ending. Name the public scope visibly, align input and URL limits and expose a selectable link if clipboard access fails.
+  - **Complete when** Try a one-item Saved view and a query of 29 repetitions of “health ” followed by zzzz in a clean profile. No private IDs, no silent truncation and no false success. The recipient gets the stated result count for unchanged data.
+  - **Needs** I03
+
+- [ ] **I10** · #129 · D3 · 6–12k · **Prevent missing or duplicate text events in the feed**
+  - **P1 · M** · Fixture at scripts/build_feed.py:59–65,108–118. Index zero is assumed filed, identical document IDs repeat and a matching bill number admits older details. Compare revisions, use explicit version evidence and deduplicate stable text events before slicing the feed.
+  - **Complete when** Parse generated Atom for duplicate IDs, a lone amendment, disputed ordering, mismatched details and two real same-day actions. No invented first filing, no dropped confirmed amendment, stable IDs after reordering and no duplicate entries on repeat runs.
+  - **Needs** I06, A12
+
+- [ ] **I11** · #138 · D3 · 6–12k · **Respect saved-list changes in other tabs**
+  - **P2 · M** · Risk at app.js:2889–2932 and about.html storage controls. Each tab rewrites its entire saved map. An older open bill can restore cleared records. Reconcile storage events and re-read before writing. Keep blocked-storage behavior local.
+  - **Complete when** Use two tabs to save different bills, remove one, then clear from About. Counts and visible controls converge. A later save cannot resurrect old selections or mark a change read. Simulate denied storage and keep the tab warning.
+  - **Needs** I01
 
 ## J. Accessible reading and learning
 
@@ -431,6 +590,35 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** With scripting disabled, a reader can locate SB9 and reach the correct session. A missing data file still leaves the state lookup available.
   - **Needs** A08
 
+- [ ] **J09** · #116 · D3 · 6–12k · **Keep mobile filter focus above the sticky footer**
+  - **P1 · M** · Observed in Edge at 375×667. Sort at y613 was behind Show starting at y580. Tab then reached links behind the panel. In app.js:1220–44 and styles.css:3318–3456 reserve scroll space and close on focus exit or keep navigation inside with an obvious exit.
+  - **Complete when** Tab and Shift+Tab through every control with transitions on and off. Each focused value is visible. Escape restores the trigger, toggling orientation clears obsolete state and hidden page links cannot capture focus underneath.
+  - **Needs** J04
+
+- [ ] **J10** · #117 · D3 · 6–12k · **Give each result a native, named opener**
+  - **P1 · M** · Observed at app.js:1674–1718. Axe flags article with role=button and the page jumps from h1 to h3. Provide a native button with ID and readable headline in a correctly nested heading. Associate status and latest action as description. Keep selectable text and the full pointer target.
+  - **Complete when** Run axe on all 50 cards, then use Enter, Space, pointer, selection and Back. Each card has one visible focus stop. HB1022 and HB1024 have distinguishable names. Recheck batching, sizing and keyboard access to the last record.
+
+- [ ] **J11** · #118 · D3 · 6–12k · **Restore focus to something the reader can see**
+  - **P1 · M** · Observed at app.js:2662–2707. Escape from a direct SB9 link at 390×844 focused a card around y12308 while the page stayed at the top. Use the visible opener when present. For direct and removed results, reveal a valid return target or focus the visible results heading.
+  - **Complete when** Check deep link, filtered-out bill, removal in Saved, Next across a batch, Escape, Close and Back. The active element intersects the unobscured viewport, Tab proceeds logically and a normal list visit keeps its original scroll.
+  - **Needs** I04
+
+- [ ] **J12** · #134 · D2 · 3–6k · **Recover nested missing links without JavaScript**
+  - **P2 · S** · Observed at 404.html:8–17,34–45. With scripts disabled, /fiscal-lens-ar/some/missing/link resolves both recovery links to another missing directory. Provide a subpath-safe no-script route to the list, guide and plain index. Keep the noindex directive.
+  - **Complete when** Serve the custom 404 at two nested depths under the production path and at the site root. Activate recovery links with scripts off and on. Each reaches a real page and no loop occurs.
+  - **Needs** J08
+
+- [ ] **J13** · #135 · D3 · 6–12k · **Prevent clipped filters and overlapping large text**
+  - **P2 · M** · Observed in styles.css:668–712,3318 onward. The selected measure type clips at desktop widths and the heading overlaps the count at 320px with doubled text. Reflow select labels and heading groups, including the hidden committee field. Keep long contact and report previews readable at keyboard focus.
+  - **Complete when** Check 320, 800, 1024 and 1400 CSS pixels, 100% and 200% text, both themes and system fonts. Assert element bounds and readable selected values in addition to page width. At 320×568 keyboard users can reach the ends of both previews.
+  - **Needs** J04
+
+- [ ] **J14** · #136 · D2 · 3–6k · **Keep private reading state off printed sheets**
+  - **P2 · S** · Observed under print media in styles.css:3862–3954. List print retains Saved and Details controls. A changed brief includes Mark as seen. Suppress device-specific badges, unread markers and controls in paper output while retaining official record warnings.
+  - **Complete when** Inspect list and detail PDFs for a saved, changed and stale bill. Private state, controls, wage and drafts are absent. Public source, status, check date and stale warning survive. Check a two-page brief for clipping.
+  - **Needs** J01, I01
+
 ## K. Trust and accountability
 
 - [x] **K01** · #11 · D1 · 1–3k · **Make project ownership and code visible**
@@ -469,6 +657,41 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
   - **Complete when** Pasting the citation into plain text identifies the exact document. An unknown version stays labeled and the link still reaches the source.
   - **Needs** B05
 
+- [ ] **K09** · #100 · D4 · 12–24k · **Bind human checks to the evidence reviewed**
+  - **P0 · L** · Fixture at scripts/record_reviews.py:38–85. A revised title or document with identical prose still earns the old check. Bind new checks to session, source version, title and the existing four fields. Share eligibility rules across app.js, about.html and build_bill_pages.py. Preserve old checks as explicitly limited copy reviews. Never backdate or bulk-upgrade them.
+  - **Complete when** Run identical Python and browser cases for action only, amended text, changed title, missing evidence, stale, pending and held. Only a current match counts as a current check. Filters, static notes and counts agree. Recording ineligible checks fails with IDs.
+  - **Needs** A05, K06
+
+- [ ] **K10** · #101 · D4 · 12–24k · **Keep superseded explanations out of current answers**
+  - **P0 · L** · Fixture at app.js:345–362, 1690–1715, 1977–2002 and scripts/build_bill_pages.py:80. Retained summary text can still drive headlines, topical hits and a standalone checked paragraph while an update is held. Define one display policy. Lead with official facts and the reason for the delay, move old copy into explicitly dated history or suppress it. Keep record-age warnings separate.
+  - **Complete when** Seed a changed bill with an old unique claim, a hold, a stale record and a new pending bill. Inspect list, search, dialog, no-script page, CSV and print. No old claim appears as current, the source remains usable and a successful refresh removes only the applicable warning.
+  - **Needs** A04, K09
+
+- [ ] **K11** · #107 · D3 · 6–12k · **Resolve review labels on the first opening**
+  - **P1 · M** · Observed on /?bill=SB9 at three widths. app.js:489–501 loads all 50 reviews after opening but leaves both labels absent. about.html:320–345 treats failure as zero. Represent loading, unavailable and empty separately. Refresh only matching note nodes and counts. Ignore older requests.
+  - **Complete when** Browser tests delay reviews, switch bills, inject 503, summaries=null, empty and valid responses. A direct link agrees with a reopened bill and About. No stale label, console error, reset wage, lost draft, scroll jump or focus change.
+  - **Needs** K06
+
+- [ ] **K12** · #127 · D2 · 3–6k · **Correct the privacy and reporting walkthrough**
+  - **P1 · S** · Observed at about.html:159–245 versus app.js:3328–3380 and analytics.js. About denies an email channel. Explain what opening a GitHub draft, sending mail, copying a query link and exporting Saved disclose. Separate optional custom events from the independent page beacon. Avoid promises about recipient systems.
+  - **Complete when** Preview without sending. Inspect mailto, issue URL, clipboard, CSV, requests and storage using synthetic data with opt-out on and off. Text names the sender-address consequence and distinguishes public posts, local drafts and the unlaunched newsletter. No report or wage in event data.
+  - **Needs** K03, K05
+
+- [ ] **K13** · #139 · D3 · 6–12k · **Share bill-specific previews through canonical pages**
+  - **P2 · M** · Observed at app.js:2647 and index.html:18–30. Copy link emits a query with generic home metadata despite dedicated bill pages. Offer a clearly named permanent summary link alongside the direct interactive route. Retain legacy navigation and the GitHub Pages subpath. Keep print and report links unambiguous.
+  - **Complete when** Fetch two copied public summary URLs with scripts disabled. Titles, canonical and preview metadata identify different bills. Each opens the matching interactive view in one action. Direct links still work and neither route carries searches or calculator state.
+  - **Needs** K07
+
+- [ ] **K14** · #142 · D2 · 3–6k · **Make long official titles useful in search previews**
+  - **P3 · S** · Opportunity at scripts/build_bill_pages.py:52–56,84–94. Half of 50 titles exceed 140 characters. Put ID, state, session and a concise neutral subject first in preview fields. Preserve full legal titles in the body and avoid unsourced AI headlines.
+  - **Complete when** Generate short, long, identical-title and character-escaping fixtures. Each preview opens with distinguishing context and ends at a word boundary without breaking entities. No canonical changes. Inspect generated markup without claiming a ranking improvement.
+  - **Needs** K07
+
+- [ ] **K15** · #143 · D2 · 3–6k · **Count report actions accurately without adding tracking**
+  - **P3 · S** · Observed at analytics.js and app.js report handlers. feedback_sent is triggered by opening a draft or copying text. Distinguish the observable action from delivery in event names, tests and docs/DATA-AND-ANALYTICS.md. Keep providers optional and payloads bounded.
+  - **Complete when** With stub providers verify draft, email and copy events make no delivery claim, failed copy is distinct and typed details never enter payloads. Confirm opt-out and missing-provider behavior without configuring a service.
+  - **Needs** K03
+
 ## L. Reliability during session
 
 - [x] **L01** · #39 · D4 · 12–24k · **Keep one failed upstream request from blocking the batch**
@@ -506,3 +729,31 @@ Each category has eight tasks. The estimate sums the bands for that category, wi
 - [ ] **L08** · #95 · D3 · 6–12k · **Make releases reproducible and limit write access**
   - Pin workflow actions and Python dependencies to reviewed revisions, document updates and separate read-only generation from the job that publishes validated files.
   - **Complete when** A clean install reproduces the same dependencies. Generation cannot write to the repository and the publishing step accepts only the expected data artifacts.
+
+- [ ] **L09** · #97 · D4 · 12–24k · **Let valid data updates pass the browser release checks**
+  - **P0 · L** · Fixture at tests/ui-tests.html:2325–2363,2497–2525. One valid SB13 rewrite broke four checks because they assume all reviews still match and no provenance exists. Move behavior tests to deterministic data with explicit matching and nonmatching reviews. Use dataset-independent invariants for the real snapshot. Keep the release gate strict.
+  - **Complete when** Run tests/run_browser_tests.py on the checkout and isolated copies with new provenance, a stale review, no reviews, pending text and a suspended calculator. No wait depends on legacy data. A deliberately wrong review label still fails. Use no live services.
+
+- [ ] **L10** · #106 · D3 · 6–12k · **Validate the list before replacing a usable browser copy**
+  - **P1 · M** · Observed with app.js:191–251,300–337. HTTP 200 containing [] overwrote a cached list of 50 and rendered zero results. Validate network and cached candidates for shape, duplicate IDs, usable records and available metadata consistency before committing. Reject a bad pair together and retain the retry path.
+  - **Complete when** Mock empty, malformed, duplicate, wrong-count and valid payloads, both warm and cold. Only a valid replacement changes storage. A fallback names its age, first visits see retry and state lookup, and a genuine zero-result search still works.
+  - **Needs** A08
+
+- [ ] **L11** · #119 · D3 · 6–12k · **Keep a working lookup during partial startup**
+  - **P1 · M** · Observed at index.html noscript, app.js:400–434,1168. Blocking app.js leaves skeletons forever. Failed data plus typing gives zero matches. Missing interactions.js breaks topic arrow keys. Show plain index and state lookup in ordinary markup until ready, gate inactive controls and supply keyboard behavior independently of animation.
+  - **Complete when** Block each script, return 404 for bills.json and throttle a successful response. First-time readers can always reach a source. Failed loads never announce zero matches. Success or Retry removes redundant fallback content and restores all keyboard controls.
+  - **Needs** J08
+
+- [ ] **L12** · #130 · D3 · 6–12k · **Detect impossible clocks and misleading metadata**
+  - **P1 · M** · Fixture at scripts/check_freshness.py:32–42. A 2040 last_checked passes as fresh. scripts/validate_bills.py:268–285 checks total but omits session and record counters. Validate session and recomputable totals. Give the watcher and app.js a documented skew tolerance and a distinct unknown-time state.
+  - **Complete when** With a fixed clock test slight and large future skew, wrong year, invalid cadence, pending and stale count mismatches, valid no-change and recovery. Broken data cannot look fresh or close an alert. Mock the issue API.
+  - **Needs** A08, L02
+
+- [ ] **L13** · #140 · D3 · 6–12k · **Verify generated files on ordinary changes too**
+  - **P2 · M** · Preventive. Current outputs match, but .github/workflows/checks.yml validates JSON without rebuilding generated content. Rebuild static bills, plain index, feed and sitemap in a temporary directory and compare normalized files, IDs and local anchors. Report the generator to rerun. Do not contact the state in CI.
+  - **Complete when** A changed review, orphan page, missing sitemap entry or broken internal guide anchor fails a fixture. A clean checkout is deterministic under LF and CRLF. The check leaves the worktree unchanged and runs in the shared checks job.
+  - **Needs** K07, I06
+
+- [ ] **L14** · #141 · D3 · 6–12k · **Remove the font dependency from first reading**
+  - **P2 · M** · Opportunity at index.html:30–33, guide.html, about.html and scripts/build_bill_pages.py. Remote font stylesheets block rendering and add an external request even for one bill. Compare a system fallback with locally hosted licensed subsets. Retain the existing typography where affordable and update About if requests change.
+  - **Complete when** Log requests, transfer bytes and first visible text under simulated slow and offline font delivery. No remote CSS is required for reading. Verify both themes, §, accented names, numeric alignment, filter widths and attribution for any bundled fonts.
