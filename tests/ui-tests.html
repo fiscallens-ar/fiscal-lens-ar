@@ -336,8 +336,9 @@ async function run() {
       labels.length >= 12 && !missing.length && !!content.querySelector('.ai-note a[href="./about.html#how-summaries-are-made"]'),
       `${labels.length} labels, missing: ${missing.join(" | ")}`);
   }
-  ok("summary says the AI only saw the title and description",
-    /title and short official description only/.test(content.querySelector(".provenance")?.textContent || ""));
+  ok("summary says what the AI was given: the bill's full text, or only its title and description",
+    (byId.HB1014.summary_basis === "bill_text" ? /from the bill's full text/ : /title and short official description only/)
+      .test(content.querySelector(".provenance")?.textContent || ""));
   ok("fiscal impact is not claimed as a fact", /Not worked out yet/.test(content.textContent) && !/No fiscal note filed/.test(content.textContent));
   ok("'so what' line: who gains, who pays and how much are 'Not worked out yet' for a bill FiscalLens hasn't worked out",
     /^Who gains, who pays and how much: Not worked out yet\./.test(spaces(content.querySelector(".so-what")?.textContent)));
@@ -612,7 +613,14 @@ async function run() {
     && $("#bill-grid").getAttribute("aria-busy") === "true"
     && /Loading bills/.test($("#results-count").textContent));
   const placeholderHeight = boxOf(d.querySelector(".skeleton-card")).height;
-  release(jsonResponse(w, data));
+  // The cards measured against the estimates in styles.css hold the same text whatever the
+  // bot last wrote: a summary from the full text, which doesn't repeat the title. Each title
+  // differs, or every card would list the others as having the same title.
+  const sampleCard = (bill) => ({
+    title: `To Amend The Fee For A Certified Copy Of A Death Certificate; To Fund County Records Offices; And To Amend The Vital Records Law (${bill.bill_id}).`,
+    what_it_does: "Would raise the fee for a certified copy of a death certificate from $11 to $15, starting January 1, 2028. Counties would keep the added amount to pay for their records offices.",
+  });
+  release(jsonResponse(w, data.map((bill) => ({ ...bill, ...sampleCard(bill) }))));
   await until(() => allListed());
   ok("placeholders give way to the real bills", allListed()
     && !d.querySelector(".skeleton-card") && !$("#bill-grid").hasAttribute("aria-busy"));
@@ -2361,12 +2369,15 @@ async function run() {
     const nativeFetch = w.fetch;
     const kinds = { HB1004: { summary_basis: "bill_text" }, HB1005: { summary_status: "pending" }, HB1006: { summary_status: "pending", what_it_does: "" } };
     mockFetch(w, {
-      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => ({ ...bill, ...(kinds[bill.bill_id] || {}) })))),
+      // Every other bill reads as written from its title, whatever the bot last wrote.
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map(({ summary_basis, summary_status, ...bill }) => (
+        { ...bill, what_it_does: bill.what_it_does || "Would change a law.", ...(kinds[bill.bill_id] || {}) })))),
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
       "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
     });
+    const live = w.eval("bills");
     w.loadBills();
-    await until(() => w.eval("bills.some((bill) => bill.summary_basis === 'bill_text')") && allListed());
+    await until(() => w.eval("bills") !== live && allListed());
     const shown = (value) => { change($("#summary-filter"), value); return JSON.parse(w.eval("JSON.stringify(visibleBills.map((bill) => bill.bill_id))")).sort(); };
     const fromText = shown("text");
     const pending = shown("pending");
@@ -2379,8 +2390,9 @@ async function run() {
     ok("...is kept in the address, counted as a filter and cleared by Reset",
       kept && $("#summary-filter").value === "All" && allListed() && !/summary=/.test(w.location.search), w.location.search);
     w.fetch = nativeFetch;
+    const mocked = w.eval("bills");
     w.loadBills();
-    await until(() => allListed() && !w.eval("bills.some((bill) => bill.summary_basis)"));
+    await until(() => w.eval("bills") !== mocked && allListed());
   }
 
   /* ===== A person's checks of the AI-written parts (K06), from data/reviews.json ===== */
@@ -2492,7 +2504,7 @@ async function run() {
     await closeBill();
     const deep = $('.bill-card[data-bill-id="HB3050"]');
     const neighbour = $('.bill-card[data-bill-id="HB3049"]');
-    deep.scrollIntoView({ block: "center" });
+    deep.scrollIntoView({ block: "center", behavior: "instant" }); // html scrolls smoothly; a scroll still moving would be measured halfway
     await wait(80);
     const scrolled = w.scrollY;
     const deepTop = boxOf(deep).top;

@@ -793,10 +793,11 @@ main {
 /* Long lists (roadmap L05): past the first twelve, a card far off screen skips layout
    and paint until it scrolls near, so a keystroke redraws only what can be seen. It
    keeps its last measured height, and until it has one it takes a typical card's:
-   measured with the real list (December 2026), 236-273px in two or three columns
-   and 157-259px in one, typically 248px and 204px. The value is the height inside
-   the padding and border, so 206px here makes a 248px card, and 170px in the 520px
-   block a 204px one; a browser test compares it with real cards. It stays in the
+   248px in two or three columns and 236px in one, measured (December 2026) with
+   summaries written from the full text, which don't repeat the title, so the card
+   shows it too. The value is the height inside the padding and border, so 206px here
+   makes a 248px card, and 202px in the 520px block a 236px one; a browser test
+   compares it with cards holding such a summary. It stays in the
    page for find-in-page, screen readers and keyboard focus. The first twelve are
    always laid out in full, so the top of a fresh list is never an estimate. */
 .bill-card:nth-child(n+13) {
@@ -1587,7 +1588,7 @@ main {
    fade, not a sweeping shimmer; reduced motion stops it (see the end). */
 .skeleton-card {
   display: flex;
-  /* About as tall as a typical real card (measured: 248px here, 204px on phones),
+  /* About as tall as a typical real card (measured: 248px here, 236px on phones),
      so the rows below don't jump when the list arrives. Check again if the card
      design changes; a browser test compares the two. */
   min-height: 248px;
@@ -3671,11 +3672,11 @@ svg {
   }
 
   .bill-card:nth-child(n+13) {
-    contain-intrinsic-block-size: auto 170px;
+    contain-intrinsic-block-size: auto 202px;
   }
 
   .skeleton-card {
-    min-height: 204px;
+    min-height: 236px;
     padding: 16px;
   }
 
