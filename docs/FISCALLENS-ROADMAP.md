@@ -167,7 +167,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - Create a small set of 12 manually checked bills covering tax indexing, similar titles, an amendment and a resolution. Record required facts and prohibited inferences.
   - **Complete when** A candidate summary that invents a rate change for HB1014 fails. Keep the reviewer’s dated results and rerun the set after prompt changes.
 
-- [ ] **B09** · #98 · D3 · 6–12k · **Withdraw unsupported immediate-start claims**
+- [x] **B09** · #98 · D3 · 6–12k · **Withdraw unsupported immediate-start claims**
   - **P0 · M** · Observed in data/bills.json:1393 and bills/SB6.html. The summary infers immediate enactment from an emergency clause. [Filed SB6 §3, p. 3](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/SB6.pdf#page=3) specifies July 1, 2027. Remove that inference from title-based copy, also checking HB1040. Guard model intake and validation against recurrence. Leave B04 to extract actual dates and never transfer a review to rewritten words.
   - **Complete when** Search, dialog, print, CSV and regenerated pages no longer repeat unsupported timing. Run an unchanged sync and a model retry with an immediate-effect claim, plus a legitimate emergency-title control. Confirm no invented date or new human credit.
   - **Needs** L09
