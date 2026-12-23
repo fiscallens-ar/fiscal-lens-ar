@@ -75,7 +75,7 @@ class ProviderIdentityTest(fixtures.SyncTestCase):
                 result = self.run_sync(fake, summarize=summarize, now="2027-01-06T12:00:00Z")
                 bills = self.bills()
                 self.assertEqual(result["failed"], ["HB1"])
-                self.assertEqual(bills["HB1"], {**kept, "stale_since": "2027-01-06T12:00:00Z"})  # nothing mixed in
+                self.assertEqual(bills["HB1"], {**kept, "stale_since": "2027-01-06T12:00:00Z", "stale_reason": "failed"})  # nothing mixed in
                 self.assertEqual(self.detail("HB1"), kept_details)
                 self.assertEqual([bill_id for bill_id, _ in asked], ["HB2"])  # no model call for the bad answer
                 self.assertEqual((bills["HB2"]["change_hash"], bills["HB2"]["title"]), ("new2", "Title of HB2" + AMENDED))

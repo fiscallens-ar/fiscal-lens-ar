@@ -45,9 +45,10 @@ UNCATEGORIZED = "Uncategorized"  # only while a summary is pending
 REQUIRED_TEXT_FIELDS = ("bill_id", "title", "status", "category")
 OPTIONAL_TEXT_FIELDS = (
     "what_it_does", "supporters_argue", "critics_argue", "fiscal_note", "change_hash",
-    "status_raw", "summary_status", "stale_since", "last_action", "last_action_chamber",
+    "status_raw", "summary_status", "stale_since", "stale_reason", "last_action", "last_action_chamber",
     "summary_input_hash",
 )
+STALE_REASONS = {"failed", "rate_limited", "deferred", "absent"}  # written by scripts/fetch_bills.py (A10)
 SUMMARY_STATUSES = {"pending"}
 ACTION_CHAMBERS = {"House", "Senate"}  # last_action_chamber, from the bill's LegiScan history
 ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
@@ -274,7 +275,10 @@ def validate(bills, previous=None):
         if bill.get("stale_since") is not None and not is_iso_datetime(bill.get("stale_since")):
             errors.append(f"{where}: stale_since {bill.get('stale_since')!r} is not a UTC timestamp")
         elif bill.get("stale_since"):
-            warnings.append(f"{where}: could not be refreshed since {bill['stale_since']}")
+            reason = f" ({bill['stale_reason']})" if bill.get("stale_reason") else ""
+            warnings.append(f"{where}: could not be refreshed since {bill['stale_since']}{reason}")
+        if bill.get("stale_reason") is not None and (bill["stale_reason"] not in STALE_REASONS or not bill.get("stale_since")):
+            errors.append(f"{where}: stale_reason {bill['stale_reason']!r} must be one of {sorted(STALE_REASONS)}, with stale_since")
 
     if previous is not None:
         if not isinstance(previous, list):
@@ -309,6 +313,13 @@ def validate_meta(meta, bills=None):
     count = meta.get("bill_count")
     if isinstance(bills, list) and count != len(bills):
         errors.append(f"meta.json: bill_count {count!r} does not match the {len(bills)} bills in the data file")
+    stale = meta.get("stale_records")  # the site counts the records themselves, so the two must agree (A10)
+    marked = sum(1 for bill in bills if isinstance(bill, dict) and bill.get("stale_since")) if isinstance(bills, list) else stale
+    if stale is not None and stale != marked:
+        errors.append(f"meta.json: stale_records {stale!r} does not match the {marked} bills marked stale_since")
+    never = meta.get("never_fetched")
+    if never is not None and (not isinstance(never, int) or isinstance(never, bool) or never < 0):
+        errors.append(f"meta.json: never_fetched {never!r} must be a whole number of bills")
     return errors, warnings
 
 

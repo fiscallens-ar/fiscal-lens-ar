@@ -463,6 +463,11 @@ function hoursSince(date) {
   return Math.max(0, Math.floor((Date.now() - date.getTime()) / 3600000));
 }
 
+/** When a kept record first missed a refresh (roadmaps L01, A10), or null: its age, apart from the check time. */
+function staleSince(bill) {
+  return bill?.stale_since && !Number.isNaN(Date.parse(bill.stale_since)) ? new Date(bill.stale_since) : null;
+}
+
 /** The line above the list, kept separate from each bill's last legislative action. */
 function renderFreshness() {
   const checked = checkedAt();
@@ -474,7 +479,15 @@ function renderFreshness() {
   const cadence = Number(dataMeta.cadence_hours) || 6;
   dataFreshness.hidden = false;
   dataFreshness.classList.toggle("is-stale", isDataStale());
-  dataFreshness.textContent = `Data checked ${formatArkansasTime(checked)} · usually every ${cadence} hours`;
+  // The same counts as meta.json and the validator: records older than this check, and new bills not fetched yet (A10).
+  const older = bills.filter(staleSince).length;
+  const waiting = Number.isInteger(dataMeta.never_fetched) && dataMeta.never_fetched > 0 ? dataMeta.never_fetched : 0;
+  dataFreshness.textContent = [
+    `Data checked ${formatArkansasTime(checked)}`,
+    `usually every ${cadence} hours`,
+    older ? `${older} ${older === 1 ? "bill's record is" : "bills' records are"} older` : "",
+    waiting ? `${waiting} newly listed ${waiting === 1 ? "bill" : "bills"} not added yet` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 /* Coverage (roadmap A07): once a day the sync compares this list with the Legislature's own lists. */
@@ -2145,7 +2158,7 @@ function printSource(bill) {
   return `<div class="print-only print-source">
       <p><strong>Official bill page:</strong> ${escapeHtml(safeOfficialUrl(bill))}</p>
       <p><strong>On FiscalLens AR:</strong> ${escapeHtml(shareUrlFor(bill))}</p>
-      <p>${escapeHtml(billFreshnessText())}. FiscalLens AR is independent and not part of the Arkansas General Assembly. Its summaries are written by AI; the official bill page is the record.</p>
+      <p>${escapeHtml(billFreshnessText(bill))}. FiscalLens AR is independent and not part of the Arkansas General Assembly. Its summaries are written by AI; the official bill page is the record.</p>
     </div>`;
 }
 
@@ -2188,7 +2201,7 @@ function sourceBar(bill) {
       </button>
       <span class="sr-only" role="status" data-copy-status></span>
       <span class="sr-only" role="status" data-save-status></span>
-      <p class="freshness">${escapeHtml(billFreshnessText())}</p>
+      <p class="freshness">${escapeHtml(billFreshnessText(bill))}</p>
     </div>
     <p class="save-warning"${savedStorage === "blocked" && saved ? "" : " hidden"}>${escapeHtml(STORAGE_BLOCKED_TEXT)}</p>`;
 }
@@ -2201,10 +2214,11 @@ function savedChangeNotice(bill) {
       <button type="button" class="link-button" data-mark-seen>Mark as seen</button></p>`;
 }
 
-function billFreshnessText() {
+function billFreshnessText(bill) {
   const checked = checkedAt();
   if (!checked) return "When this data was last checked isn't recorded yet.";
-  const parts = [`Data checked ${formatArkansasTime(checked)}`];
+  const since = staleSince(bill);
+  const parts = [`Data checked ${formatArkansasTime(checked)}${since ? `, but this bill's record is from before ${formatArkansasTime(since)}` : ""}`];
   if (isDataStale()) parts.push("may be out of date");
   if (dataSource?.kind === "fallback") parts.push("saved copy on this device");
   return parts.join(" · ");
@@ -2212,8 +2226,14 @@ function billFreshnessText() {
 
 function recordNotices(bill) {
   const notes = [];
-  if (bill.stale_since && !Number.isNaN(Date.parse(bill.stale_since))) {
-    notes.push(`FiscalLens couldn't refresh this bill's record at its recent checks (since ${formatArkansasTime(new Date(bill.stale_since))}). Details may be out of date, so check the official bill page.`);
+  const since = staleSince(bill);
+  if (since) {
+    const when = formatArkansasTime(since);
+    notes.push(bill.stale_reason === "absent"
+      ? `LegiScan has stopped listing this bill (since ${when}), so this is the last record FiscalLens got. Check the official bill page.`
+      : bill.stale_reason === "deferred" || bill.stale_reason === "rate_limited"
+        ? `This bill changed at LegiScan, and FiscalLens hasn't fetched the change yet (waiting since ${when}). Check the official bill page for what changed.`
+        : `FiscalLens couldn't refresh this bill's record at its recent checks (since ${when}). Details may be out of date, so check the official bill page.`);
   }
   if (bill.summaryHold) {
     notes.push("This bill's summary is on hold: LegiScan lists versions of its text that can't be put in order, so FiscalLens can't tell which one is current. Check the official bill page, which has every version.");
@@ -2270,7 +2290,7 @@ function recordSection(bill) {
         ${nextStepRow(bill)}
         ${lawRow(bill)}
         <div><dt>Sources</dt><dd><a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page on arkleg.state.ar.us${NEW_TAB_MARK}</a>.
-          Bill data from LegiScan. ${escapeHtml(billFreshnessText())}.</dd></div>
+          Bill data from LegiScan. ${escapeHtml(billFreshnessText(bill))}.</dd></div>
       </dl>
     </section>
     ${historySection(bill)}

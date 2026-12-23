@@ -1047,6 +1047,8 @@ async function run() {
         return { ...bill, what_it_does: "", supporters_argue: "", critics_argue: "", category: "Uncategorized", summary_status: "pending" };
       }
       if (bill.bill_id === "HB1006") return { ...bill, stale_since: "2027-01-06T12:00:00Z" };
+      if (bill.bill_id === "HB1016") return { ...bill, stale_since: "2027-01-05T06:00:00Z", stale_reason: "absent" };
+      if (bill.bill_id === "HB1017") return { ...bill, stale_since: "2027-01-06T00:00:00Z", stale_reason: "deferred" };
       if (bill.bill_id === "HB1007") { const copy = { ...bill }; delete copy.fiscal_note; return copy; }
       if (bill.bill_id === "HB1010") return { ...bill, fiscal_note: "No fiscal note filed" };
       if (bill.bill_id === "HB1009") return { ...bill, summary_status: "pending" };
@@ -1055,10 +1057,13 @@ async function run() {
     });
     mockFetch(w, {
       "bills.json": () => w.Promise.resolve(jsonResponse(w, oddData)),
-      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, { ...freshMeta, stale_records: 3, never_fetched: 1 })),
     });
     w.loadBills();
     await until(() => !!cardOf("HB1004")?.querySelector('.status-badge[data-tone="unknown"]'));
+    ok("the line above the list counts the records older than the check and the new bills not added yet (A10)",
+      / · usually every 6 hours · 3 bills' records are older · 1 newly listed bill not added yet$/.test(spaces($("#data-freshness").textContent)),
+      $("#data-freshness").textContent);
     const unconfirmed = cardOf("HB1004");
     ok("an unconfirmed status gets its own dashed badge, never a guessed 'Introduced'",
       unconfirmed?.querySelector(".status-badge").textContent === "Status unconfirmed"
@@ -1080,6 +1085,9 @@ async function run() {
     ok("its bill view says the summary is pending, makes up no arguments, and keeps the official link",
       /Summary pending\./.test(view.textContent) && !view.querySelector(".support-critics")
       && view.querySelector(".source-link").href.startsWith("https://arkleg.state.ar.us/"));
+    ok("a record refreshed at the latest check gives the check time alone (A10)",
+      /^Data checked .+ C[SD]T$/.test(spaces(view.querySelector(".source-bar .freshness")?.textContent)),
+      view.querySelector(".source-bar .freshness")?.textContent);
     ok("its 'Jump to' list leaves out the arguments it doesn't have",
       [...view.querySelectorAll(".bill-contents [data-jump-to]")].map((button) => button.dataset.jumpTo).join() === "summary-heading,record-heading,history-heading");
     await closeOdd();
@@ -1090,6 +1098,17 @@ async function run() {
     view = await openOdd("HB1006");
     ok("a record that couldn't be refreshed says since when, and to check the official page",
       /couldn't refresh this bill's record at its recent checks \(since .+ C[SD]T\)/.test(spaces(view.querySelector(".record-notice")?.textContent)));
+    ok("its check line tells the check time apart from the record's age (A10)",
+      /^Data checked .+ C[SD]T, but this bill's record is from before Jan 6, 6:00 AM CST$/.test(spaces(view.querySelector(".source-bar .freshness")?.textContent)),
+      view.querySelector(".source-bar .freshness")?.textContent);
+    await closeOdd();
+    view = await openOdd("HB1016");
+    ok("a bill LegiScan stopped listing says so, since when, and that this is the last record (A10)",
+      /LegiScan has stopped listing this bill \(since Jan 5, 12:00 AM CST\), so this is the last record FiscalLens got/.test(spaces(view.querySelector(".record-notice")?.textContent)));
+    await closeOdd();
+    view = await openOdd("HB1017");
+    ok("a changed bill left for the next run says the change isn't fetched yet (A10)",
+      /changed at LegiScan, and FiscalLens hasn't fetched the change yet \(waiting since Jan 5, 6:00 PM CST\)/.test(spaces(view.querySelector(".record-notice")?.textContent)));
     await closeOdd();
     view = await openOdd("HB1009");
     ok("a bill that changed after its summary was written says an update is pending",

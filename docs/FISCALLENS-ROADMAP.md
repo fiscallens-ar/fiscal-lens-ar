@@ -103,7 +103,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** FakeLegiScan tests swap bills, return a blank object, duplicate an ID, change a hash mid-run and return a 2025 link. No mixed records or model calls for bad inputs. A good sibling updates, retained data is flagged and recovery clears the flag.
   - **Needs** A01
 
-- [ ] **A10** · #102 · D4 · 12–24k · **Account for every missed record on a successful check**
+- [x] **A10** · #102 · D4 · 12–24k · **Account for every missed record on a successful check**
   - **P0 · L** · Fixture at scripts/fetch_bills.py:1029–1035,1110–1140. A partial master and zero budget advanced the clock with zero stale records. Persist first missed time and reason for absent, rate-limited and deferred changed bills. Count never-fetched IDs separately. In app.js:535 distinguish source check time from record age. Keep the last good files.
   - **Complete when** Run a two-bill fixture with one missing, then zero budget, repeated misses and recovery. No vanished bill or reset age. Counts reconcile with validator and visible notices. Unchanged confirmed bills and pending AI work alone do not count as stale.
   - **Needs** L01

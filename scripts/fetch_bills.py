@@ -12,11 +12,17 @@ How this protects the site and the LegiScan quota
   150). Anything over the budget keeps its old record and old hash, so the next
   run picks it up. Four runs a day stay far below LegiScan's free monthly allowance.
 * One failed bill never sinks the batch: it keeps its last good record, marked
-  with `stale_since`, and is retried next run. So does a bill whose getBill
-  answer is about another bill, session or revision, or links to another
-  session: it is refused before any summary or file is written (roadmap A09).
-  Repeated HTTP 429 (rate limited) stops further detail calls for this run
-  instead of hammering the API.
+  with `stale_since` and `stale_reason`, and is retried next run. So does a
+  bill whose getBill answer is about another bill, session or revision, or
+  links to another session: it is refused before any summary or file is
+  written (roadmap A09). Repeated HTTP 429 (rate limited) stops further detail
+  calls for this run instead of hammering the API.
+* Every record a run couldn't refresh says so (roadmap A10): a changed bill
+  left for the next run (budget or rate limit) and a bill LegiScan stops
+  listing are marked like a failed one. `stale_since` is when it first missed
+  a refresh, never reset by later misses. A bill the master list confirms
+  unchanged is not stale, and neither is a pending summary. New bills not
+  fetched yet are counted in meta.json's `never_fetched`.
 * Nothing is written unless the session and its master list look right. An
   empty or malformed master list leaves the published files untouched, and so
   do an ambiguous session match and a master list for another session or with
@@ -946,6 +952,15 @@ def apply_summary(record, summary, previous):
     return record
 
 
+def kept_stale(record, reason, now):
+    """The last good record, kept, marked with when it first missed a refresh and why (roadmaps L01, A10).
+
+    reason is the latest one: failed, rate_limited, deferred (over the run's budget) or absent (not on
+    the master list). The first time is kept across runs, so a record's age is never reset by a miss.
+    """
+    return {**record, "stale_since": record.get("stale_since") or now, "stale_reason": reason}
+
+
 def migrate_record(record):
     """Upgrades a record written by an older version of this script.
 
@@ -1096,8 +1111,10 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             and previous.get("last_action_date") == last_action_date
         if unchanged:
             # Same bill, same date: the master list's wording fills in records
-            # written before last_action was kept. Costs no extra request.
-            previous = with_latest_action(previous, last_action)
+            # written before last_action was kept. Costs no extra request. The
+            # master list confirms the record, so it is no longer stale (A10).
+            previous = {key: value for key, value in with_latest_action(previous, last_action).items()
+                        if key not in ("stale_since", "stale_reason")}
             if previous.get("summary_status") == "pending" and not previous.get("summary_hold"):
                 # The bill didn't change but its summary failed last time: retry the
                 # summary alone. This costs no LegiScan request. A held summary
@@ -1115,7 +1132,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             # Over budget (or LegiScan asked us to slow down): keep the old record
             # and its old change_hash, so the next run tries again.
             if previous:
-                updated.append(previous)
+                updated.append(kept_stale(previous, "rate_limited" if rate_limited else "deferred", now))
             deferred.append(bill_id)
             continue
 
@@ -1129,9 +1146,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             rate_limited = rate_limited or exc.rate_limited
             print(f"Warning: kept the last good record for {bill_id} ({exc})", file=sys.stderr)
             if previous:
-                stale = dict(previous)
-                stale["stale_since"] = previous.get("stale_since") or now
-                updated.append(stale)
+                updated.append(kept_stale(previous, "rate_limited" if exc.rate_limited else "failed", now))
             continue
 
         record = build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date)
@@ -1216,7 +1231,9 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     # Bills LegiScan no longer lists stay published; the validator would refuse
     # to drop them anyway, and a short master list is more likely an upstream hiccup.
     known = {b["bill_id"] for b in updated}
-    updated.extend(bill for bill_id, bill in existing_by_id.items() if bill_id not in known)
+    absent = [kept_stale(bill, "absent", now) for bill_id, bill in existing_by_id.items() if bill_id not in known]
+    updated.extend(absent)
+    never_fetched = sorted(bill_id for bill_id in set(deferred) | set(failed) if bill_id not in existing_by_id)
 
     text = serialize(updated)
     old_text = DATA_PATH.read_text(encoding="utf-8") if DATA_PATH.exists() else None
@@ -1233,6 +1250,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         "bill_count": len(updated),
         "pending_summaries": sum(1 for b in updated if b.get("summary_status") == "pending"),
         "stale_records": sum(1 for b in updated if b.get("stale_since")),
+        "never_fetched": len(never_fetched),
         "deferred_to_next_run": len(waiting),
         "details_missing": details_missing,
         "session": {
@@ -1251,6 +1269,8 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         f"{f' ({refreshed} of them rewritten for a new prompt or model)' if refreshed else ''}, "
         f"{reused} summaries kept because their input didn't change, "
         f"{len(failed)} kept from the last good run, {len(deferred)} deferred to the next run"
+        f"{f', {len(never_fetched)} new bills not fetched yet' if never_fetched else ''}"
+        f"{f', {len(absent)} no longer listed by LegiScan' if absent else ''}"
         f"{f', {len(summary_waiting)} summaries waiting for the next run' if summary_waiting else ''}"
         f"{f', {details_missing} still without a details file' if details_missing else ''}"
         f"{' (LegiScan rate limit hit)' if rate_limited else ''}. "
@@ -1260,7 +1280,8 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     return {"written": True, "changed": changed, "failed": failed, "deferred": deferred,
             "detail_calls": detail_calls, "summary_calls": summary_calls, "rate_limited": rate_limited,
             "reused": reused, "backfilled": backfilled, "summary_waiting": summary_waiting, "refreshed": refreshed,
-            "details_written": details_written, "details_missing": details_missing}
+            "details_written": details_written, "details_missing": details_missing,
+            "absent": [bill["bill_id"] for bill in absent], "never_fetched": never_fetched}
 
 
 def main():
