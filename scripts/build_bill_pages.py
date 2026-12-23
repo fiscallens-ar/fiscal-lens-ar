@@ -27,6 +27,11 @@ FROM_TITLE = ("Written by AI from the bill's title and short official descriptio
               "so it may miss or misstate details.")
 AI_NOTE = f"{FROM_TITLE} {CHECK_IT}"
 AI_TEXT_NOTE = f"Written by AI from the bill's full text and not reviewed by a person. {CHECK_IT}"
+# Why a changed bill's summary isn't current (roadmap K10); app.js gives the same reasons.
+PENDING = ("An updated summary is pending: this bill changed after its summary was written. "
+           "Until FiscalLens writes it, the official bill page has the current text.")
+HELD = ("The summary is on hold: LegiScan lists versions of this bill's text that can't be put in order, so FiscalLens "
+        "can't tell which one is current. The official bill page has every version.")
 # A check from before checks recorded the bill's version (roadmap K09); app.js says the same.
 OLDER_CHECK = ("The person who runs FiscalLens checked this wording on {day}, but that older check didn't record "
                "which version of the bill it was made against.")
@@ -86,6 +91,12 @@ def page(bill, review=None, kind=None):
     summary = str(bill.get("what_it_does") or "").strip()
     summary_block = (f'\n    <h2>In plain English</h2>\n    <p>{text(summary)}</p>\n    <p class="about-small">{text(summary_note(bill, review, kind))}</p>'
                      if summary else "")
+    if summary and bill.get("summary_status") == "pending":
+        # Its words describe an earlier version: the reason leads, the old copy is dated history (roadmap K10).
+        written = f" written {day_text(bill['summary_generated'])}" if is_day(bill.get("summary_generated")) else ""
+        summary_block = (f'\n    <h2>In plain English</h2>\n    <p>{text(HELD if bill.get("summary_hold") else PENDING)}</p>'
+                         f'\n    <details>\n      <summary>Earlier summary{text(written)}, from before the bill\'s latest change</summary>'
+                         f'\n      <p>{text(summary)}</p>\n      <p class="about-small">{text(summary_note(bill))}</p>\n    </details>')
     return f"""<!doctype html>
 <html lang="en">
 <head>

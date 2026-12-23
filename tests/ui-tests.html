@@ -1132,6 +1132,75 @@ async function run() {
     await until(() => allListed() && !$('.status-badge[data-tone="unknown"]'));
   }
 
+  /* --- K10: a changed bill's earlier summary is history, not the current answer --- */
+  {
+    const claim = "Would ban purple zebras statewide.";
+    const heldClaim = "Would tax glitter at forty percent.";
+    const seeded = data.map((bill) => {
+      if (bill.bill_id === "HB1009") return { ...bill, what_it_does: claim, summary_status: "pending", summary_generated: "2026-12-21" };
+      if (bill.bill_id === "HB1015") return { ...bill, what_it_does: heldClaim, summary_status: "pending", summary_hold: "text_versions" };
+      if (bill.bill_id === "HB1006") return { ...bill, stale_since: "2027-01-06T12:00:00Z", stale_reason: "failed" };
+      if (bill.bill_id === "HB1005") return { ...bill, what_it_does: "", supporters_argue: "", critics_argue: "", category: "Uncategorized", summary_status: "pending" };
+      return bill;
+    });
+    const serve = (list) => mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, list)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, { ...freshMeta, stale_records: list.filter((bill) => bill.stale_since).length })),
+    });
+    serve(seeded);
+    w.loadBills();
+    await until(() => cardOf("HB1009")?.querySelector(".card-headline")?.textContent === byId.HB1009.title);
+    const outside = (view, selector) => { const copy = view.cloneNode(true); copy.querySelectorAll(selector).forEach((node) => node.remove()); return copy.textContent; };
+    ok("the list leads with the official title of a bill whose summary is pending or held, and labels it",
+      ["HB1009", "HB1015", "HB1005"].every((id) => cardOf(id).querySelector(".card-headline").textContent === byId[id].title
+        && !!cardOf(id).querySelector(".pending-chip") && /Summary pending\./.test(cardOf(id).getAttribute("aria-label")))
+      && !/zebras|glitter/.test(cardOf("HB1009").textContent + cardOf("HB1015").textContent + cardOf("HB1009").getAttribute("aria-label")));
+    type(w, $("#search"), "zebras");
+    const foundOld = cardsShown(d).length;
+    type(w, $("#search"), "glitter");
+    ok("search finds nothing by an earlier summary's words", foundOld === 0 && cardsShown(d).length === 0, `${foundOld} ${cardsShown(d)}`);
+    type(w, $("#search"), "");
+    const csv = w.eval("billsCsv(visibleBills)");
+    ok("the CSV gives the official title, never the earlier summary",
+      !/zebras|glitter/.test(csv) && csv.split("\r\n").some((row) => row.includes("HB 1009") && row.split(byId.HB1009.title).length === 3));
+    let view = await openCard("HB1009");
+    const history = view.querySelector(".earlier-summary");
+    ok("its bill view leads with the title and the reason, and keeps the earlier summary closed, dated and apart",
+      $("#modal-title").textContent === byId.HB1009.title && /An updated summary is pending\./.test(view.querySelector(".detail-section").textContent)
+      && /changed after its summary was written/.test(view.querySelector(".record-notice")?.textContent || "")
+      && history && !history.open && /^Earlier summary written Dec 21, 2026, from before the bill's latest change$/.test(spaces(history.querySelector("summary").textContent))
+      && history.textContent.includes(claim) && !outside(view, ".earlier-summary").includes("zebras"), spaces(history?.querySelector("summary").textContent));
+    ok("the arguments written with it are gone, and the official page is still one click away",
+      !view.querySelector(".support-critics") && !view.querySelector('[data-jump-to="arguments-heading"]')
+      && view.querySelector(".source-link").href.startsWith("https://arkleg.state.ar.us/"));
+    ok("on paper the earlier summary stays closed: print shows the reason and the official page, not the old words",
+      !history.open && view.querySelector(".print-source").textContent.includes("Official bill page") && !outside(view, ".earlier-summary").includes("zebras"));
+    await closeBill();
+    view = await openCard("HB1015");
+    ok("a held summary says so, and its earlier words sit in the same closed history",
+      /Summary on hold\./.test(view.querySelector(".detail-section").textContent) && !view.querySelector(".earlier-summary").open
+      && !outside(view, ".earlier-summary").includes("glitter") && !/changed after its summary was written/.test(view.textContent));
+    await closeBill();
+
+    // HB1009's summary is rewritten at the next check; HB1006 still couldn't be refreshed.
+    serve(seeded.map((bill) => bill.bill_id === "HB1009"
+      ? (({ summary_status, ...rest }) => ({ ...rest, what_it_does: "Would paint every crosswalk blue.", summary_generated: "2027-01-07" }))(bill) : bill));
+    w.loadBills();
+    await until(() => cardOf("HB1009")?.querySelector(".card-headline")?.textContent === "Would paint every crosswalk blue");
+    view = await openCard("HB1009");
+    const rewritten = !view.querySelector(".earlier-summary") && !view.querySelector(".record-notice") && !!view.querySelector(".support-critics")
+      && /Would paint every crosswalk blue\./.test(view.querySelector(".detail-section").textContent) && !cardOf("HB1009").querySelector(".pending-chip");
+    await closeBill();
+    view = await openCard("HB1006");
+    ok("a refresh removes only the warning it settles: the rewritten summary is current, the stale record still says so",
+      rewritten && /couldn't refresh this bill's record/.test(view.querySelector(".record-notice")?.textContent || "")
+      && !!cardOf("HB1015").querySelector(".pending-chip"));
+    await closeBill();
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => allListed() && !cardOf("HB1009").querySelector(".pending-chip"));
+  }
+
   /* --- Bills with the same official title (HB1022 and HB1024) --------------- */
   {
     const twin = cardOf("HB1022");

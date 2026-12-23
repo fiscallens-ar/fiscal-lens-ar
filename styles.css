@@ -2365,7 +2365,8 @@ svg {
 }
 
 /* One short line above the list; the comparison's details open under it. */
-.coverage-details > summary {
+.coverage-details > summary,
+.earlier-summary > summary {
   width: fit-content;
   cursor: pointer;
 }

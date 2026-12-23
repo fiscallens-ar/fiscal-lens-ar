@@ -96,6 +96,23 @@ class BillPageTest(unittest.TestCase):
         self.assertIn(pages.AI_TEXT_NOTE, from_text)
         self.assertNotIn("title and short official description only", from_text)
 
+    def test_a_changed_or_held_bills_earlier_summary_is_dated_history(self):
+        claim = "Would ban purple zebras statewide."
+        old = {**BILL, "what_it_does": claim, "summary_status": "pending", "summary_basis": "bill_text",
+               "summary_generated": "2026-12-21", "summary_input_hash": "h", "summary_text_id": 3}
+        for bill, reason in [(old, pages.PENDING), ({**old, "summary_hold": "text_versions"}, pages.HELD)]:
+            with self.subTest(hold=bool(bill.get("summary_hold"))):
+                html = pages.page(bill)
+                before, _, history = html.partition("<details>")
+                self.assertNotIn("zebras", before)  # not as the current answer, nor in the preview
+                self.assertIn(pages.text(reason), before)
+                self.assertIn("Earlier summary written Dec 21, 2026, from before the bill's latest change", history)
+                self.assertIn(claim, history.partition("</details>")[0])
+                self.assertNotIn("checked", html)  # no person's check carries over (K09)
+                self.assertIn("../?bill=HB1008", read(html).hrefs)  # the source stays usable
+        # Once rewritten, the summary is the current answer again.
+        self.assertNotIn("<details>", pages.page({key: value for key, value in old.items() if key != "summary_status"}))
+
     def test_a_checked_summary_names_the_check_and_still_says_ai_wrote_it(self):
         bill = {**BILL, "what_it_does": "Cuts the state sales tax on groceries."}
         review = {"date": "2026-12-21", "evidence": "x"}

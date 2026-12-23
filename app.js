@@ -363,7 +363,8 @@ function applySnapshot(data, meta, source) {
         committeeKey: committeeKeyOf(committee),
         // displayId lets "HB 1004" (with a space) match as well as "HB1004". Folded
         // (lower case, no punctuation) so "homeowners association" finds "Homeowners' Associations".
-        haystack: ` ${foldText(`${bill.bill_id} ${displayId} ${bill.title} ${bill.what_it_does || ""} ${sponsorsText} ${bill.last_action || ""} ${committee?.name || ""}`)} `,
+        // A pending summary describes an earlier version of the bill, so it finds nothing (K10).
+        haystack: ` ${foldText(`${bill.bill_id} ${displayId} ${bill.title} ${bill.summary_status === "pending" ? "" : bill.what_it_does || ""} ${sponsorsText} ${bill.last_action || ""} ${committee?.name || ""}`)} `,
       };
     });
   linkSameTitleBills(bills);
@@ -960,6 +961,8 @@ const SUMMARY_LEAD_IN = /^(?:this|the)\s+(?:proposed\s+)?(?:bill|legislation|act
 const SENTENCE = /^[\s\S]{20,}?[.!?](?=\s+["'“A-Z]|$)/;
 
 function getPlainHeadline(bill) {
+  // A pending summary's words describe an earlier version of the bill, so the official title leads (K10).
+  if (bill.summary_status === "pending") return String(bill.title || bill.bill_id || "");
   const explicit = bill.plain_title || bill.plain_english_title;
   if (explicit) return String(explicit).trim();
 
@@ -1791,7 +1794,7 @@ function createBillCard(bill) {
     `${bill.displayId}, ${statusLabel(bill.status)}: ${bill.headline}.`,
     action ? `Latest action: ${action}` : "",
     twins ? `Same official title as ${twins}.` : "",
-    bill.summaryPending && !bill.what_it_does ? "Summary pending." : "",
+    bill.summaryPending ? "Summary pending." : "",
     saved ? `Saved.${change ? ` New since you saved it: ${change}` : ""}${rewritten ? " Its summary was rewritten since then." : ""}` : "",
     alias ? `Found because it says “${alias.other}”, another name for “${alias.typed}”.` : "",
     "Open bill details.",
@@ -1812,7 +1815,7 @@ function createBillCard(bill) {
     <div class="card-footer">
       <span class="category-pill">${escapeHtml(categoryLabel(bill.category))}</span>
       ${bill.calculator ? '<span class="calc-chip">Calculator</span>' : ""}
-      ${bill.summaryPending && !bill.what_it_does ? '<span class="pending-chip">Summary pending</span>' : ""}
+      ${bill.summaryPending ? '<span class="pending-chip">Summary pending</span>' : ""}
       ${saved ? '<span class="saved-chip">Saved</span>' : ""}
       ${change ? '<span class="new-chip">New activity</span>' : rewritten ? '<span class="new-chip">Summary rewritten</span>' : ""}
       <span class="card-cta" aria-hidden="true">Details <span class="card-arrow">→</span></span>
@@ -2091,6 +2094,7 @@ function showDialogFrom(originRect) {
 
 function billViewMarkup(bill) {
   const pendingWithoutText = bill.summaryPending && !bill.what_it_does;
+  const superseded = bill.summaryPending && Boolean(bill.what_it_does); // K10: its words are history now
   return `
     <header class="modal-header">
       <div class="modal-meta">
@@ -2101,15 +2105,19 @@ function billViewMarkup(bill) {
       <h2 id="modal-title" tabindex="-1">${escapeHtml(bill.headline)}</h2>
       ${soWhat(bill)}
       ${sourceBar(bill)}
-      ${contentsNav(bill, pendingWithoutText)}
+      ${contentsNav(bill, bill.summaryPending)}
     </header>
     ${savedChangeNotice(bill)}
     ${recordNotices(bill)}
     <div class="detail-grid">
       ${pendingWithoutText
         ? detailSection("What it does", "Summary pending. FiscalLens couldn't write a plain-English summary for this bill yet and will try again at its next update. Until then, the official bill page has the full text.", "", "wide", "summary-heading")
-        : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide", "summary-heading")}
-      ${pendingWithoutText ? "" : `<div class="support-critics">
+        : superseded
+          ? `${detailSection("What it does", bill.summaryHold
+            ? "Summary on hold. Until FiscalLens can tell which version of the text is current, the official bill page has every version."
+            : "An updated summary is pending. Until FiscalLens writes it, the official bill page has the current text.", "", "wide", "summary-heading")}${earlierSummary(bill)}`
+          : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide", "summary-heading")}
+      ${bill.summaryPending ? "" : `<div class="support-critics">
         ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
         <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups. <span data-argument-review>${escapeHtml(argumentReviewText(bill))}</span> <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
@@ -2126,13 +2134,26 @@ function billViewMarkup(bill) {
 }
 
 /**
+ * A changed or held bill's earlier summary (roadmap K10): dated history, closed by default and so left
+ * off paper, without the arguments written with it. Never the current answer, which waits for a rewrite.
+ */
+function earlierSummary(bill) {
+  const written = isDay(bill.summary_generated) ? ` written ${formatDate(bill.summary_generated)}` : "";
+  return `<details class="detail-section detail-section--wide earlier-summary">
+      <summary>Earlier summary${written}, from before the bill's latest change</summary>
+      <p>${escapeHtml(bill.what_it_does)}</p>
+      <p class="provenance">${escapeHtml(summaryProvenance(bill))}</p>
+    </details>`;
+}
+
+/**
  * A short contents list under the header (roadmap J02). Buttons, not #links, so
  * the address and the history stay as they are. Only parts this bill has.
  */
-function contentsNav(bill, pendingWithoutText) {
+function contentsNav(bill, withoutArguments) {
   const items = [
     ["summary-heading", "Summary"],
-    pendingWithoutText ? null : ["arguments-heading", "Arguments"],
+    withoutArguments ? null : ["arguments-heading", "Arguments"],
     bill.calculator ? ["calculator-heading", "Calculator"] : null,
     ["record-heading", "Status and sources"],
     ["history-heading", "History"],

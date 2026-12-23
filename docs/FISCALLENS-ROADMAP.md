@@ -662,7 +662,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Run identical Python and browser cases for action only, amended text, changed title, missing evidence, stale, pending and held. Only a current match counts as a current check. Filters, static notes and counts agree. Recording ineligible checks fails with IDs.
   - **Needs** A05, K06
 
-- [ ] **K10** · #101 · D4 · 12–24k · **Keep superseded explanations out of current answers**
+- [x] **K10** · #101 · D4 · 12–24k · **Keep superseded explanations out of current answers**
   - **P0 · L** · Fixture at app.js:345–362, 1690–1715, 1977–2002 and scripts/build_bill_pages.py:80. Retained summary text can still drive headlines, topical hits and a standalone checked paragraph while an update is held. Define one display policy. Lead with official facts and the reason for the delay, move old copy into explicitly dated history or suppress it. Keep record-age warnings separate.
   - **Complete when** Seed a changed bill with an old unique claim, a hold, a stale record and a new pending bill. Inspect list, search, dialog, no-script page, CSV and print. No old claim appears as current, the source remains usable and a successful refresh removes only the applicable warning.
   - **Needs** A04, K09
