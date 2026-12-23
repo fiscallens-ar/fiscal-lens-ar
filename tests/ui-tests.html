@@ -232,9 +232,11 @@ async function run() {
     ok("each topic shows exactly the published bills filed under it", wrongTopics.length === 0, wrongTopics.join());
     w.resetFilters();
     change($("#calculator-filter"), "Calculator");
-    const registered = Object.keys(w.eval("VERIFIED_CALCULATORS"));
-    ok("the calculator filter shows exactly the published bills that have a checked calculator",
-      listed().join() === billsWhere((bill) => registered.includes(bill.bill_id)).join(), listed().join());
+    const calculators = w.eval("VERIFIED_CALCULATORS");
+    const onCheckedText = (bill) => Boolean(calculators[bill.bill_id]) && calculators[bill.bill_id].session === publishedMeta?.session?.id
+      && calculators[bill.bill_id].textId === bill.summary_text_id && bill.summary_status !== "pending" && !bill.stale_since;
+    ok("the calculator filter shows exactly the published bills whose checked calculator matches their current text (E02)",
+      listed().join() === billsWhere(onCheckedText).join(), listed().join());
     const pages = await Promise.all(ids.map(async (id) => [id, await fetchText(`../published/bills/${id}.html`)]));
     const pageChecks = pages.filter(([, page]) => page.includes("checked it against the official bill page")).map(([id]) => id);
     ok("each static bill page names a person's check exactly when the list counts it as current (K09)",
@@ -1199,6 +1201,40 @@ async function run() {
     w.fetch = realFetch;
     w.loadBills();
     await until(() => allListed() && !cardOf("HB1009").querySelector(".pending-chip"));
+  }
+
+  /* --- E02: a calculator only while the bill's text is the one a person checked --- */
+  {
+    const tryHB1008 = async (changes, ready) => {
+      mockFetch(w, {
+        "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1008" ? { ...bill, ...changes } : bill)))),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      });
+      w.loadBills();
+      await until(() => ready(w.eval("bills.find((bill) => bill.bill_id === 'HB1008')") || {}));
+      change($("#calculator-filter"), "Calculator");
+      const filtered = cardsShown(d).join();
+      change($("#calculator-filter"), "All");
+      const view = await openCard("HB1008");
+      await wait(60);
+      const seen = { filtered, calculator: !!view.querySelector(".calculator"), off: spaces(view.querySelector(".calculator-off")?.textContent),
+        soWhat: spaces(view.querySelector(".so-what")?.textContent) };
+      await closeBill();
+      return seen;
+    };
+    const amended = await tryHB1008({ summary_text_id: 9999999 }, (bill) => bill.summary_text_id === 9999999);
+    ok("an amended text switches the calculator off, takes it out of the calculator filter and says why",
+      amended.filtered === "" && !amended.calculator && /Not worked out yet/.test(amended.soWhat)
+      && /^The calculator for HB 1008 is off\. A person checked it against the bill as filed on November 20, 2026, but the bill's text has changed since\./.test(amended.off), amended.off);
+    const unknown = await tryHB1008({ summary_text_id: undefined }, (bill) => bill.summary_text_id === undefined);
+    ok("no record of the current text switches it off too", unknown.filtered === "" && !unknown.calculator
+      && /FiscalLens has no record of which text version is current/.test(unknown.off), unknown.off);
+    const referral = "Read first time, rules suspended, read second time, referred to PUBLIC HEALTH, WELFARE AND LABOR COMMITTEE- HOUSE";
+    const moved = await tryHB1008({ last_action: referral, last_action_date: "2027-01-12" }, (bill) => bill.last_action === referral);
+    ok("an action alone leaves the calculator on and in the filter", moved.filtered === "HB1008" && moved.calculator && moved.off === "", JSON.stringify(moved));
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'HB1008').last_action") === byId.HB1008.last_action);
   }
 
   /* --- Bills with the same official title (HB1022 and HB1024) --------------- */

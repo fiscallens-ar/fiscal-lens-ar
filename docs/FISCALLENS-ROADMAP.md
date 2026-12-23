@@ -293,7 +293,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - Check the HB1008 registry entry against the filed document and applicable baseline. Show review status honestly and suspend the estimate if the review cannot be completed.
   - **Complete when** A dated review records section, version, inputs and independent arithmetic. The published label agrees with the record and never credits AI work to a person.
 
-- [ ] **E02** · #06 · D3 · 6–12k · **Suspend estimates after a text change**
+- [x] **E02** · #06 · D3 · 6–12k · **Suspend estimates after a text change**
   - Key calculator eligibility to the reviewed document fingerprint and session in addition to the ID. Explain why a stale estimate is unavailable.
   - **Complete when** An amendment or missing fingerprint hides the tool and removes it from the calculator filter. An action-only change leaves a matching tool available.
   - **Needs** A02

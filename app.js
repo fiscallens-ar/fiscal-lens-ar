@@ -343,11 +343,13 @@ function applySnapshot(data, meta, source) {
       const measure = measureInfo(bill.bill_id);
       const sponsorRefs = readSponsorRefs(bill.sponsor_refs);
       const committee = readCommittee(bill.committee);
+      const calculatorOff = calculatorOffReason(bill, meta?.session?.id);
       return {
         ...bill,
         displayId,
         headline: getPlainHeadline(bill),
-        calculator: VERIFIED_CALCULATORS[bill.bill_id] ?? null,
+        calculator: calculatorOff ? null : VERIFIED_CALCULATORS[bill.bill_id] ?? null,
+        calculatorOff,
         summaryPending: bill.summary_status === "pending",
         summaryHold: bill.summary_hold === "text_versions",
         actNumber: Number.isInteger(bill.act_number) && bill.act_number > 0 ? bill.act_number : null,
@@ -2124,6 +2126,7 @@ function billViewMarkup(bill) {
       </div>`}
     </div>
     ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading" tabindex="-1">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}
+    ${bill.calculatorOff ? `<p class="record-notice calculator-off">The calculator for ${escapeHtml(bill.displayId)} is off. A person checked it against ${escapeHtml(VERIFIED_CALCULATORS[bill.bill_id].textVersion)}, but ${escapeHtml(bill.calculatorOff)}. It comes back when the current text is the one checked, or once a person checks the new text.</p>` : ""}
     ${recordSection(bill)}
     <p class="back-to-top"><button type="button" class="link-button" data-jump-to="top">Back to the top of ${billRef(bill.displayId)}</button></p>
     ${printSource(bill)}
@@ -3740,6 +3743,9 @@ const VERIFIED_CALCULATORS = {
     currentMinimum: 11.0, // Ark. Code § 11-4-210(a)(3): $11.00 since January 1, 2021
     effectiveDate: "January 1, 2028",
     textVersion: "the bill as filed on November 20, 2026",
+    // That version's LegiScan document ID, in that session (roadmap E02): any other text switches the calculator off.
+    session: 2284,
+    textId: 3467139,
     provision:
       "Section 2 would raise Arkansas's minimum wage from $11.00 to $15.00 per hour, starting January 1, 2028 (amending Ark. Code § 11-4-210(a)).",
     // The bill view's "so what" lines. Keep them to what Section 2 itself says.
@@ -3760,6 +3766,24 @@ const VERIFIED_CALCULATORS = {
     },
   },
 };
+
+/**
+ * Why a checked calculator can't be offered for this record (roadmap E02), or "" while the record shows the
+ * text it was checked against: same session, a current summary written from that very document, and a
+ * record refreshed at the latest check. An amendment brings a new text, so its summary is rewritten or
+ * pending and the calculator switches off; an action alone changes none of these, so it stays.
+ */
+function calculatorOffReason(bill, sessionId) {
+  const calculator = VERIFIED_CALCULATORS[bill.bill_id];
+  if (!calculator) return "";
+  if (sessionId !== calculator.session) return "this list isn't from the session it was checked in";
+  if (bill.stale_since) return "this bill's record couldn't be refreshed at the latest check";
+  if (bill.summary_status === "pending") return "the bill has changed since, and FiscalLens hasn't confirmed its current text";
+  if (bill.summary_text_id !== calculator.textId) {
+    return bill.summary_text_id ? "the bill's text has changed since" : "FiscalLens has no record of which text version is current";
+  }
+  return "";
+}
 
 /** Employer share of payroll tax on wages: 6.2% Social Security + 1.45% Medicare. */
 const EMPLOYER_PAYROLL_TAX_RATE = 0.0765;
