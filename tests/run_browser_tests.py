@@ -8,12 +8,20 @@ headless Chrome, Chromium or Edge. It prints every check and exits with code 1
 if any check fails or the page never finishes. To use a particular browser,
 set BROWSER=/path/to/browser. Standard library only.
 
-You can also open the page yourself: run `python -m http.server 8000` in the
-repository root, then visit http://localhost:8000/tests/ui-tests.html.
+The site's data/ is served from tests/fixtures/data, a frozen copy, so the
+bot's updates can't change what the interaction checks start from (roadmap
+L09). Its meta.json reads as checked an hour before the run, so it never looks
+out of date. The files the bot last wrote stay under /published/, for the
+checks that must hold for any valid data. Refresh the copy on purpose, when a
+check needs something it lacks.
+
+To open the page yourself, run `python tests/run_browser_tests.py --serve` and
+visit the address it prints.
 """
 import functools
 import html
 import http.server
+import json
 import os
 import platform
 import re
@@ -22,9 +30,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+FIXTURE = "/tests/fixtures"
 BROWSER_CANDIDATES = [
     "google-chrome",
     "google-chrome-stable",
@@ -51,15 +61,44 @@ def find_browser():
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    checked = ""  # when the frozen meta.json says the data was checked; one value for the whole run
+
+    def translate_path(self, path):
+        if path.startswith("/published/"):
+            return super().translate_path(path[len("/published"):])
+        if path.startswith("/data/"):
+            return super().translate_path(FIXTURE + path)
+        return super().translate_path(path)
+
+    def do_GET(self):
+        if self.path.split("?", 1)[0] != "/data/meta.json":
+            return super().do_GET()
+        meta = json.loads(Path(self.translate_path(self.path)).read_text(encoding="utf-8"))
+        meta["last_checked"] = meta["last_changed"] = self.checked
+        body = json.dumps(meta).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def log_message(self, *args):
         pass
 
 
 def main():
+    QuietHandler.checked = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     handler = functools.partial(QuietHandler, directory=str(ROOT))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/tests/ui-tests.html"
+    if "--serve" in sys.argv[1:]:
+        print(f"Serving the tests at {url} (Ctrl+C stops it).")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        return 0
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         command = [

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "session": "2027R",
+  "checked": "2026-12-22T23:10:51Z",
+  "status": "ok",
+  "attempted": "2026-12-22T23:10:51Z",
+  "lag_hours": 48,
+  "counts": {
+    "HB": {
+      "state": 37,
+      "here": 37
+    },
+    "SB": {
+      "state": 14,
+      "here": 14
+    },
+    "HJR": {
+      "state": 1,
+      "here": 1
+    }
+  },
+  "delayed": [],
+  "missing": [],
+  "extra": []
+}

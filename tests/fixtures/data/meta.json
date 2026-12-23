@@ -1,0 +1,17 @@
+{
+  "last_checked": "2026-12-23T13:45:43Z",
+  "last_changed": "2026-12-22T23:05:11Z",
+  "cadence_hours": 6,
+  "bill_count": 52,
+  "pending_summaries": 0,
+  "stale_records": 0,
+  "deferred_to_next_run": 0,
+  "details_missing": 0,
+  "session": {
+    "id": 2284,
+    "name": "96th General Assembly (2027 Regular)",
+    "year": 2027,
+    "prefile": true,
+    "sine_die": false
+  }
+}

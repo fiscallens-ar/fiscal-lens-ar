@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "bill_id": "SB2",
+  "change_hash": "d36409ce03ca72c9b66467960e749f2a",
+  "fetched": "2026-12-22T00:33:39Z",
+  "history": [
+    {
+      "date": "2026-11-16",
+      "action": "Filed",
+      "chamber": "Senate"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-11-16",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB2.pdf",
+      "doc_id": 3466476,
+      "text_hash": "cf2dc898e7122241c7f094d6489ce019"
+    }
+  ],
+  "latest_text": {
+    "date": "2026-11-16",
+    "type": "Draft",
+    "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB2.pdf",
+    "doc_id": 3466476,
+    "text_hash": "cf2dc898e7122241c7f094d6489ce019"
+  },
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}

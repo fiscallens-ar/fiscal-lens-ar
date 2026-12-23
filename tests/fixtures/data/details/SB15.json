@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "bill_id": "SB15",
+  "change_hash": "4965ac0787a665221564847c4a64b28d",
+  "fetched": "2026-12-22T00:33:39Z",
+  "history": [
+    {
+      "date": "2026-12-21",
+      "action": "Filed",
+      "chamber": "Senate"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-12-21",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB15.pdf",
+      "doc_id": 3474900,
+      "text_hash": "0b71f82fa14ebf4fef255728ef921e66"
+    }
+  ],
+  "latest_text": {
+    "date": "2026-12-21",
+    "type": "Draft",
+    "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB15.pdf",
+    "doc_id": 3474900,
+    "text_hash": "0b71f82fa14ebf4fef255728ef921e66"
+  },
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}

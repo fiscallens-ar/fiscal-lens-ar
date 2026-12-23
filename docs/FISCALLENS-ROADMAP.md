@@ -730,7 +730,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - Pin workflow actions and Python dependencies to reviewed revisions, document updates and separate read-only generation from the job that publishes validated files.
   - **Complete when** A clean install reproduces the same dependencies. Generation cannot write to the repository and the publishing step accepts only the expected data artifacts.
 
-- [ ] **L09** · #97 · D4 · 12–24k · **Let valid data updates pass the browser release checks**
+- [x] **L09** · #97 · D4 · 12–24k · **Let valid data updates pass the browser release checks**
   - **P0 · L** · Fixture at tests/ui-tests.html:2325–2363,2497–2525. One valid SB13 rewrite broke four checks because they assume all reviews still match and no provenance exists. Move behavior tests to deterministic data with explicit matching and nonmatching reviews. Use dataset-independent invariants for the real snapshot. Keep the release gate strict.
   - **Complete when** Run tests/run_browser_tests.py on the checkout and isolated copies with new provenance, a stale review, no reviews, pending text and a suspended calculator. No wait depends on legacy data. A deliberately wrong review label still fails. Use no live services.
 

@@ -100,6 +100,11 @@ const hoursAgo = (hours) => new Date(Date.now() - hours * 3600000).toISOString()
 /** Events the page recorded. analytics.js keeps the last 50 in memory; with no provider, none leave the page. */
 const eventsOf = (w, name) => w.FiscalLensAnalytics.recent.filter((event) => event.name === name);
 const boxOf = (element) => element.getBoundingClientRect();
+/** Draws every card in full until the returned style is removed. A card far down the list keeps an estimated
+    height until the browser first draws it, on the browser's own schedule (L05), so a check that measures
+    cards there draws them first. */
+const drawAllCards = (w) => w.document.head.appendChild(Object.assign(w.document.createElement("style"),
+  { textContent: ".bill-card{content-visibility:visible!important}" }));
 const sameBox = (a, b, tolerance = 1.5) => ["left", "top", "width", "height"].every((key) => Math.abs(a[key] - b[key]) <= tolerance);
 const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
 const cardsShown = (d) => [...d.querySelectorAll(".bill-card")].map((card) => card.dataset.billId);
@@ -114,14 +119,19 @@ const spaces = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
  * ------------------------------------------------------------------ */
 async function run() {
   const fetchText = async (path) => { const response = await fetch(path, { cache: "no-store" }); return response.ok ? response.text() : ""; };
+  // data/ is the frozen copy in tests/fixtures/data, which run_browser_tests.py serves in its place, so a bot
+  // update can't change what these checks start from (L09). The files the bot last wrote are under ../published/.
   const data = JSON.parse(await fetchText("../data/bills.json"));
   const meta = JSON.parse(await fetchText("../data/meta.json"));
+  const published = JSON.parse(await fetchText("../published/data/bills.json"));
+  const publishedMeta = JSON.parse(await fetchText("../published/data/meta.json"));
+  const publishedReviewText = await fetchText("../published/data/reviews.json");
   const indexHtml = await fetchText("../index.html");
   const css = await fetchText("../styles.css");
   const aboutHtml = await fetchText("../about.html");
   const reviewData = JSON.parse(await fetchText("../data/reviews.json"));
-  /* The published checks that still match their bill word for word, worked out apart from the site's code. A rewritten
-     summary loses its check, so after the bot rewrites summaries this can be fewer than recorded, or none (L09). */
+  /* The checks that still match their bill word for word, worked out apart from the site's code. A rewritten
+     summary loses its check, so after the bot rewrites summaries this can be fewer than recorded, or none. */
   const reviewText = (bill) => [bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n");
   const fnv = (text) => {
     const value = text.trim();
@@ -129,10 +139,24 @@ async function run() {
     for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 0x01000193);
     return value ? (hash >>> 0).toString(36) : "";
   };
-  const currentReviews = data.filter((bill) => {
-    const entry = reviewData.summaries[bill.bill_id];
+  const matchingChecks = (bills, reviews) => bills.filter((bill) => {
+    const entry = reviews?.summaries?.[bill.bill_id];
     return entry && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && entry.fingerprint === fnv(reviewText(bill));
   }).map((bill) => bill.bill_id).sort();
+  const currentReviews = matchingChecks(data, reviewData);
+  const publishedChecks = matchingChecks(published, publishedReviewText ? JSON.parse(publishedReviewText) : null);
+  // The rule of summaryKind() in app.js: every measure's summary is one of the three.
+  const kindOf = (bill) => (bill.summary_status === "pending" || !bill.what_it_does ? "pending" : bill.summary_basis === "bill_text" ? "text" : "title");
+  /** The About page's line for `bills`: each kind of summary, and `checked` (null when the review file is unavailable). */
+  const summaryCounts = (bills, checked) => {
+    const n = (count) => count.toLocaleString("en-US");
+    const count = (kind) => n(bills.filter((bill) => kindOf(bill) === kind).length);
+    return new RegExp(`^Of the ${n(bills.length)} measures in the list as of [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \\d{1,2}:\\d{2} [AP]M C[SD]T, `
+      + `${count("text")} ha(s|ve) a summary written from the full bill text, ${count("title")} ha(s|ve) one written from the title and short description only, `
+      + `and ${count("pending")} (is|are) waiting for a new or updated summary\\. `
+      + (checked === null ? "Review records are unavailable\\.$"
+        : checked ? `${n(checked)} ha(s|ve) been checked by a person against the official bill page\\.$` : "None has been checked by a person yet\\.$"));
+  };
   const byId = Object.fromEntries(data.map((bill) => [bill.bill_id, bill]));
   const freshMeta = { ...meta, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
   // The test page and the site share an origin, so this clears what earlier runs saved.
@@ -151,6 +175,14 @@ async function run() {
   /** The whole real list is back: every bill listed, its first cards drawn, no placeholders. */
   const allListed = () => w.eval("visibleBills.length") === data.length
     && cardsShown(d).length >= drawnFor(data.length) && !d.querySelector(".skeleton-card");
+  const change = (select, value) => { select.value = value; select.dispatchEvent(new w.Event("change")); };
+  const currentBill = () => new URL(w.location).searchParams.get("bill");
+  const openCard = async (id) => {
+    cardOf(id).click();
+    await until(() => $("#bill-modal").open && currentBill() === id);
+    return $("#modal-content");
+  };
+  const closeBill = async () => { $("#modal-close").click(); await wait(60); };
 
   /* --- First paint, motion tokens and the privacy notice (static files) --- */
   ok("index.html ships 6 card placeholders in a busy grid, so the first paint is never a blank page",
@@ -166,6 +198,48 @@ async function run() {
   ok("the privacy notice names every storage key and outside host the page uses",
     ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
       .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
+
+  /* --- The published files, whatever the bot last wrote (L09) ----------------------------
+     The other checks start from the frozen copy served at data/. These hold for any valid data,
+     so a new filing, a rewritten summary or a check that no longer matches can't fail them. */
+  {
+    const ids = published.map((bill) => bill.bill_id).sort();
+    const billsWhere = (test) => published.filter(test).map((bill) => bill.bill_id).sort();
+    const listed = () => JSON.parse(w.eval("JSON.stringify(visibleBills.map((bill) => bill.bill_id))")).sort();
+    w = await loadSite("../published/index.html");
+    d = w.document;
+    await until(() => w.eval("bills.length") === published.length && w.eval("reviewState") !== "loading");
+    ok("the published list matches its own count, and no bill number appears twice",
+      publishedMeta.bill_count === published.length && new Set(ids).size === ids.length, `${publishedMeta.bill_count} vs ${published.length}`);
+    w.eval("appendCards(visibleBills.length)");
+    ok("every published bill gets exactly one card", cardsShown(d).sort().join() === ids.join(), `${cardsShown(d).length} of ${ids.length}`);
+    const wrongKinds = ["text", "title", "pending"].filter((kind) => {
+      change($("#summary-filter"), kind);
+      return listed().join() !== billsWhere((bill) => kindOf(bill) === kind).join();
+    });
+    ok("each summary filter shows exactly the published bills whose summary is of that kind", wrongKinds.length === 0, wrongKinds.join());
+    change($("#summary-filter"), "reviewed");
+    ok("\"Checked by a person\" shows exactly the published checks that still match their bill word for word",
+      listed().join() === publishedChecks.join(), `${listed().join()} vs ${publishedChecks.join()}`);
+    w.resetFilters();
+    const wrongTopics = w.eval("categories").filter((topic) => topic !== "All").filter((topic) => {
+      w.selectCategory(topic);
+      return listed().join() !== billsWhere((bill) => bill.category === topic).join();
+    });
+    ok("each topic shows exactly the published bills filed under it", wrongTopics.length === 0, wrongTopics.join());
+    w.resetFilters();
+    change($("#calculator-filter"), "Calculator");
+    const registered = Object.keys(w.eval("VERIFIED_CALCULATORS"));
+    ok("the calculator filter shows exactly the published bills that have a checked calculator",
+      listed().join() === billsWhere((bill) => registered.includes(bill.bill_id)).join(), listed().join());
+    w = await loadSite("../published/about.html");
+    d = w.document;
+    const line = d.getElementById("summary-counts");
+    await until(() => !line.hidden && !line.hasAttribute("aria-busy") && !/Loading/.test(line.textContent));
+    ok("the About page counts each kind of published summary and the checks that still match",
+      summaryCounts(published, publishedReviewText ? publishedChecks.length : null).test(spaces(line.textContent)), spaces(line.textContent));
+    localStorage.removeItem(SNAPSHOT_KEY); // the published list was saved for reuse; the frozen copy starts clean
+  }
 
   w = await loadSite("../index.html");
   d = w.document;
@@ -307,6 +381,7 @@ async function run() {
   // (a page barely taller than the window can lose its scrollbar on its own).
   // "act" is in most official titles, HB1014's among them, and titles stay put when summaries are rewritten.
   type(w, search, "act");
+  const drawn = drawAllCards(w); // HB1014's card is far down: measure it, not its estimate
   w.scrollTo(0, 300);
   const scrollBefore = w.scrollY;
   const modal = d.querySelector("#bill-modal");
@@ -320,6 +395,7 @@ async function run() {
     w.getComputedStyle(d.documentElement).overflowY === "hidden"
     && sameBox(boxOf(cardBehind), cardBoxBefore, 0.5) && Math.abs(w.scrollY - scrollBefore) < 2,
     `scrollbar room ${gutterFull}px, scroll ${scrollBefore} -> ${w.scrollY}, card ${JSON.stringify(cardBoxBefore)} -> ${JSON.stringify(boxOf(cardBehind))}`);
+  drawn.remove();
   ok("HB1014 has no calculator (it changes inflation indexing, not tax rates)",
     !content.querySelector("#calculator-mount") && !content.querySelector(".calculator"));
   const headings = [...content.querySelectorAll(".detail-section h3")].map((h) => h.textContent);
@@ -726,9 +802,10 @@ async function run() {
       d.querySelector('head link[rel="alternate"][type="application/atom+xml"]')?.getAttribute("href") === "./data/feed.xml"
       && !!d.querySelector('.site-footer a[href="./data/feed.xml"]'));
     const atom = "http://www.w3.org/2005/Atom";
-    const feed = new DOMParser().parseFromString(await (await fetch("../data/feed.xml", { cache: "no-store" })).text(), "application/xml");
+    // The feed and the plain list are built from the published files, so they're checked against those.
+    const feed = new DOMParser().parseFromString(await (await fetch("../published/data/feed.xml", { cache: "no-store" })).text(), "application/xml");
     const entries = [...feed.getElementsByTagNameNS(atom, "entry")];
-    const known = new Set(data.map((bill) => bill.bill_id));
+    const known = new Set(published.map((bill) => bill.bill_id));
     const linksBack = (entry) => {
       const match = /^https:\/\/fiscallens-ar\.github\.io\/fiscal-lens-ar\/\?bill=([A-Z]+\d+)$/.exec(entry.getElementsByTagNameNS(atom, "link")[0]?.getAttribute("href") || "");
       return !!match && known.has(match[1]);
@@ -758,7 +835,7 @@ async function run() {
       && lookup.querySelector('input[name="ddBienniumSession"]')?.value === "2027/2027R" && !!lookup.querySelector('input[name="id"]')?.required,
       note ? spaces(note.textContent) : "no notice shown");
     home.remove();
-    const list = await withoutScripts("../data/bills.html");
+    const list = await withoutScripts("../published/data/bills.html");
     const sb9 = list.contentDocument.getElementById("SB9")?.querySelector("a");
     const sb9Url = sb9 ? new URL(sb9.href) : null;
     ok("the plain list finds SB 9 by its number and links its official page for the 2027 session, says when the data was checked, and has no scripts",
@@ -1239,14 +1316,6 @@ async function run() {
   }
 
   /* ===== This round: chamber and type, aliases, scanning a bill, saved bills, links, history ===== */
-  const change = (select, value) => { select.value = value; select.dispatchEvent(new w.Event("change")); };
-  const currentBill = () => new URL(w.location).searchParams.get("bill");
-  const openCard = async (id) => {
-    cardOf(id).click();
-    await until(() => $("#bill-modal").open && currentBill() === id);
-    return $("#modal-content");
-  };
-  const closeBill = async () => { $("#modal-close").click(); await wait(60); };
   /** The text of one row of a bill's official record ("Type", "Status", "Sponsors"...). */
   const recordRow = (view, term) => spaces([...view.querySelectorAll(".record-list > div")]
     .find((row) => row.querySelector("dt")?.textContent === term)?.querySelector("dd")?.textContent);
@@ -2504,6 +2573,7 @@ async function run() {
     await closeBill();
     const deep = $('.bill-card[data-bill-id="HB3050"]');
     const neighbour = $('.bill-card[data-bill-id="HB3049"]');
+    const drawn = drawAllCards(w); // a card above drawn for the first time mid-check would move this one
     deep.scrollIntoView({ block: "center", behavior: "instant" }); // html scrolls smoothly; a scroll still moving would be measured halfway
     await wait(80);
     const scrolled = w.scrollY;
@@ -2517,6 +2587,7 @@ async function run() {
       cardsShown(d).length === 96 && $('.bill-card[data-bill-id="HB3049"]') === neighbour && !!savedCard.querySelector(".saved-chip")
       && Math.abs(w.scrollY - scrolled) <= 1 && Math.abs(boxOf(savedCard).top - deepTop) <= 2 && d.activeElement === savedCard,
       `${cardsShown(d).length} cards, scroll ${Math.round(scrolled)} -> ${Math.round(w.scrollY)}, top ${Math.round(deepTop)} -> ${Math.round(boxOf(savedCard).top)}, focus ${d.activeElement?.dataset?.billId}`);
+    drawn.remove();
     for (const id of ["HB3050", "HB3001"]) {
       view = await openCard(id);
       view.querySelector("[data-save-bill]").click();
@@ -2572,7 +2643,6 @@ async function run() {
 
   /* --- The about page counts the summaries from the list itself (K06) ----------------- */
   {
-    const kindOf = (bill) => (bill.summary_status === "pending" || !bill.what_it_does ? "pending" : bill.summary_basis === "bill_text" ? "text" : "title");
     const count = (kind) => data.filter((bill) => kindOf(bill) === kind).length;
     w = await loadSite("../about.html");
     d = w.document;
@@ -2582,10 +2652,7 @@ async function run() {
     // Only the published checks that still match their bill count.
     const checked = currentReviews.length;
     ok("the about page counts each kind of summary from the list, as of its last change, and how many a person has checked",
-      new RegExp(`^Of the ${data.length} measures in the list as of [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \\d{1,2}:\\d{2} [AP]M C[SD]T, `
-        + `${count("text")} ha(s|ve) a summary written from the full bill text, ${count("title")} ha(s|ve) one written from the title and short description only, `
-        + `and ${count("pending")} (is|are) waiting for a new or updated summary\\. `
-        + (checked ? `${checked} ha(s|ve) been checked by a person against the official bill page\\.$` : "None has been checked by a person yet\\.$")).test(said)
+      summaryCounts(data, checked).test(said)
       && count("text") + count("title") + count("pending") === data.length, said);
     const links = [...line.querySelectorAll("a")].map((link) => link.getAttribute("href"));
     ok("...and each count above zero links to the list showing exactly those bills",

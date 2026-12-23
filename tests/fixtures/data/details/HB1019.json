@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "bill_id": "HB1019",
+  "change_hash": "ec6f79a4423e1e427b5970348ce19611",
+  "fetched": "2026-12-22T00:33:39Z",
+  "history": [
+    {
+      "date": "2026-12-07",
+      "action": "Filed",
+      "chamber": "House"
+    }
+  ],
+  "referrals": [],
+  "texts": [
+    {
+      "date": "2026-12-07",
+      "type": "Draft",
+      "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1019.pdf",
+      "doc_id": 3469509,
+      "text_hash": "3d340e6ad0f059b16cdb5172b27b59e9"
+    }
+  ],
+  "latest_text": {
+    "date": "2026-12-07",
+    "type": "Draft",
+    "url": "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1019.pdf",
+    "doc_id": 3469509,
+    "text_hash": "3d340e6ad0f059b16cdb5172b27b59e9"
+  },
+  "amendments": [],
+  "votes": [],
+  "supplements": []
+}

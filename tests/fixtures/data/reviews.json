@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "note": "Test data for tests/ui-tests.html, not a record of checks: HB1008, HB1022 and SB9 match this copy's wording on purpose; HB1004 and HB1006 hold checks of earlier wording.",
+  "summaries": {
+    "HB1004": {
+      "date": "2026-12-21",
+      "fingerprint": "8kb8je"
+    },
+    "HB1006": {
+      "date": "2026-12-21",
+      "fingerprint": "1sxaxv7"
+    },
+    "HB1008": {
+      "date": "2026-12-23",
+      "fingerprint": "109u2x6"
+    },
+    "HB1022": {
+      "date": "2026-12-23",
+      "fingerprint": "1dj2tf0"
+    },
+    "SB9": {
+      "date": "2026-12-23",
+      "fingerprint": "1aucrm0"
+    }
+  }
+}
