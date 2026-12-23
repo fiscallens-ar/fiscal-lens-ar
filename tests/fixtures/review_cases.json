@@ -1,0 +1,127 @@
+{
+  "about": "Cases that scripts/record_reviews.py (tests/test_record_reviews.py) and reviews.js (tests/ui-tests.html) must decide the same way (roadmap K09). Each records a check of `bill` in `session` on `date`: its evidence, or with `older` the wording alone as checks did before K09. It then changes the bill by `change`, the session by `session` and the check by `review`, and expects `current`: \"current\", \"wording\" or null.",
+  "session": 2284,
+  "date": "2026-12-23",
+  "bill": {
+    "bill_id": "HB1008",
+    "title": "To Raise The Minimum Wage.",
+    "category": "Taxes & Economy",
+    "what_it_does": "Would raise the state minimum wage from $11.00 to $15.00 an hour on January 1, 2028.",
+    "supporters_argue": "Higher pay for workers earning less than $15.00 an hour.",
+    "critics_argue": "Higher costs for small employers, who may hire fewer people.",
+    "summary_basis": "bill_text",
+    "summary_text_id": 3467074,
+    "summary_input_hash": "d335d2c0dc257166",
+    "summary_generated": "2026-12-22",
+    "status": "Introduced",
+    "change_hash": "a1",
+    "last_action": "Filed",
+    "last_action_date": "2026-11-20"
+  },
+  "evidence": "18pi03m",
+  "cases": [
+    {
+      "name": "unchanged",
+      "current": "current"
+    },
+    {
+      "name": "action only",
+      "change": {
+        "change_hash": "b2",
+        "last_action": "Referred to Public Health",
+        "last_action_date": "2027-01-13"
+      },
+      "current": "current"
+    },
+    {
+      "name": "amended text, same wording",
+      "change": {
+        "summary_text_id": 3480001,
+        "summary_input_hash": "0f0f0f0f0f0f0f0f"
+      },
+      "current": null
+    },
+    {
+      "name": "changed title",
+      "change": {
+        "title": "To Raise The Minimum Wage; And To Declare An Emergency."
+      },
+      "current": null
+    },
+    {
+      "name": "missing evidence",
+      "change": {
+        "summary_input_hash": null
+      },
+      "current": null
+    },
+    {
+      "name": "another session",
+      "session": 2399,
+      "current": null
+    },
+    {
+      "name": "no session",
+      "session": null,
+      "current": null
+    },
+    {
+      "name": "stale",
+      "change": {
+        "what_it_does": "Would raise the state minimum wage to $15.00 an hour."
+      },
+      "current": null
+    },
+    {
+      "name": "pending",
+      "change": {
+        "summary_status": "pending"
+      },
+      "current": null
+    },
+    {
+      "name": "held",
+      "change": {
+        "summary_hold": "text_versions"
+      },
+      "current": null
+    },
+    {
+      "name": "impossible date",
+      "review": {
+        "date": "2026-02-30"
+      },
+      "current": null
+    },
+    {
+      "name": "older check of the wording",
+      "older": true,
+      "current": "wording"
+    },
+    {
+      "name": "older check, then an action",
+      "older": true,
+      "change": {
+        "change_hash": "b2",
+        "last_action_date": "2027-01-13"
+      },
+      "current": "wording"
+    },
+    {
+      "name": "older check, then rewritten",
+      "older": true,
+      "change": {
+        "critics_argue": "Some costs."
+      },
+      "current": null
+    },
+    {
+      "name": "older check, pending",
+      "older": true,
+      "change": {
+        "summary_status": "pending"
+      },
+      "current": null
+    }
+  ]
+}

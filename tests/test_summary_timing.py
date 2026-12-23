@@ -47,9 +47,9 @@ class SummaryTimingTest(fixtures.SyncTestCase):
             self.assertEqual(validate_bills.validate([recovered]), ([], []))
             old = {**recovered, "what_it_does": UNSUPPORTED}
             checks = {"SB6": {"date": "2026-12-21", "fingerprint": record_reviews.reviewed_fingerprint(old)}}
-            review = record_reviews.matching(recovered, checks)
-            self.assertIsNone(review)
-            self.assertNotIn("checked it against", build_bill_pages.page(recovered, review))
+            kind = record_reviews.check_of(recovered, checks["SB6"], 2284)
+            self.assertIsNone(kind)  # the check was of other words: it never moves to these
+            self.assertNotIn("checked", build_bill_pages.page(recovered, checks["SB6"], kind))
 
             self.assertFalse(fetch_bills.sync("test", "test")["changed"])
             self.assertEqual(self.bills()["SB6"], recovered)

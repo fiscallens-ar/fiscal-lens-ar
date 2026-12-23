@@ -657,7 +657,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Pasting the citation into plain text identifies the exact document. An unknown version stays labeled and the link still reaches the source.
   - **Needs** B05
 
-- [ ] **K09** · #100 · D4 · 12–24k · **Bind human checks to the evidence reviewed**
+- [x] **K09** · #100 · D4 · 12–24k · **Bind human checks to the evidence reviewed**
   - **P0 · L** · Fixture at scripts/record_reviews.py:38–85. A revised title or document with identical prose still earns the old check. Bind new checks to session, source version, title and the existing four fields. Share eligibility rules across app.js, about.html and build_bill_pages.py. Preserve old checks as explicitly limited copy reviews. Never backdate or bulk-upgrade them.
   - **Complete when** Run identical Python and browser cases for action only, amended text, changed title, missing evidence, stale, pending and held. Only a current match counts as a current check. Filters, static notes and counts agree. Recording ineligible checks fails with IDs.
   - **Needs** A05, K06

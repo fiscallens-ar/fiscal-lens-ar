@@ -505,8 +505,9 @@ async function loadReviews() {
   }
   if (request !== reviewRequest) return;
   if (reviews && typeof reviews === "object" && !Array.isArray(reviews)) {
+    // A current check fingerprints its evidence; an older one, recorded before K09, the wording alone.
     summaryReviews = new Map(Object.entries(reviews).filter(([id, review]) => /^[A-Z]{2,4}\d{1,5}$/.test(id)
-      && isDay(review?.date) && /^[0-9a-z]{1,7}$/.test(String(review?.fingerprint ?? ""))));
+      && isDay(review?.date) && /^[0-9a-z]{1,7}$/.test(String(review?.evidence ?? review?.fingerprint ?? ""))));
     reviewState = "ready";
   } else {
     reviewState = "unavailable";
@@ -523,7 +524,13 @@ function reviewStatusText() {
 
 function argumentReviewText(bill) {
   const review = summaryReview(bill);
+  if (review?.kind === "wording") return olderCheckText(review);
   return review ? `The person who runs FiscalLens checked them on ${formatDate(review.date)}.` : reviewStatusText();
+}
+
+/** A check from before checks recorded the bill's version (K09); scripts/build_bill_pages.py says the same. */
+function olderCheckText(review) {
+  return `The person who runs FiscalLens checked this wording on ${formatDate(review.date)}, but that older check didn't record which version of the bill it was made against.`;
 }
 
 /** Change only the notes. Reopening the dialog would lose a draft report, focus and reading position. */
@@ -536,14 +543,15 @@ function refreshReviewLabels() {
 }
 
 /**
- * A person's check of this bill's topic, summary and possible arguments, only while they still
- * read exactly as checked: a summary the bot rewrites loses the mark until it's checked again.
- * scripts/record_reviews.py writes the same fingerprint.
+ * A person's check of this bill's topic, summary and possible arguments (K06, K09), or null. Its kind is
+ * "current" only while the session, text version, title and wording are all as checked, so a rewritten
+ * summary or a new text version loses the mark; "wording" is an older check of the wording alone, which
+ * never counts as current. reviews.js holds the rules, shared with about.html and scripts/record_reviews.py.
  */
 function summaryReview(bill) {
   const review = summaryReviews.get(bill.bill_id);
-  const checked = fingerprint([bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n"));
-  return review && checked && review.fingerprint === checked ? review : null;
+  const kind = review ? FiscalLensReviews.checkOf(bill, review, dataMeta?.session?.id) : null;
+  return kind ? { date: review.date, kind } : null;
 }
 
 function coverageMarkup(data) {
@@ -1376,7 +1384,7 @@ function passesFilters(bill) {
     && (type === "All" || (type === "bills" ? bill.isBill : !bill.isBill))
     && (calculatorFilter.value === "All" || Boolean(bill.calculator))
     && (committeeFilter.value === "All" || bill.committeeKey === committeeFilter.value)
-    && (summaryFilter.value === "All" || (summaryFilter.value === "reviewed" ? Boolean(summaryReview(bill)) : summaryKind(bill) === summaryFilter.value))
+    && (summaryFilter.value === "All" || (summaryFilter.value === "reviewed" ? summaryReview(bill)?.kind === "current" : summaryKind(bill) === summaryFilter.value))
     && (sponsorFilter === null || (leadOnly ? bill.leadIds : bill.sponsorIds).has(sponsorFilter))
     && (!savedOnly || savedBills.has(bill.bill_id));
 }
@@ -2712,8 +2720,9 @@ function summaryProvenance(bill) {
   const made = isDay(bill.summary_generated) && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(String(bill.summary_model ?? ""))
     ? ` It was written on ${formatDate(bill.summary_generated)} by ${bill.summary_model}.` : "";
   const review = summaryReview(bill);
-  const checked = review ? ` The person who runs FiscalLens checked it against the official bill page on ${formatDate(review.date)}.`
-    : reviewState === "ready" ? "" : ` ${reviewStatusText()}`;
+  const checked = review?.kind === "wording" ? ` ${olderCheckText(review)}`
+    : review ? ` The person who runs FiscalLens checked it against the official bill page on ${formatDate(review.date)}.`
+      : reviewState === "ready" ? "" : ` ${reviewStatusText()}`;
   if (bill.summary_basis === "bill_text") {
     return `Written by AI from the bill's full text${review || reviewState !== "ready" ? "" : " and not reviewed by a person"}.${made}${checked} Check the official bill page before relying on it.`;
   }
@@ -3026,11 +3035,7 @@ function persistSavedBills() {
 
 /** A short fingerprint of a text, so a rewritten summary is noticed without keeping a copy of it. */
 function fingerprint(text) {
-  const value = String(text ?? "").trim();
-  if (!value) return "";
-  let hash = 0x811c9dc5; // FNV-1a
-  for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 0x01000193);
-  return (hash >>> 0).toString(36);
+  return FiscalLensReviews.fingerprint(text);
 }
 
 /** The newest text version in this bill's loaded details (roadmap A02), when they match the list, or null. */

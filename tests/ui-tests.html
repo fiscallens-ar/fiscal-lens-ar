@@ -130,8 +130,9 @@ async function run() {
   const css = await fetchText("../styles.css");
   const aboutHtml = await fetchText("../about.html");
   const reviewData = JSON.parse(await fetchText("../data/reviews.json"));
-  /* The checks that still match their bill word for word, worked out apart from the site's code. A rewritten
-     summary loses its check, so after the bot rewrites summaries this can be fewer than recorded, or none. */
+  /* The checks that count as current, worked out apart from the site's code: the session, the text version and
+     input the summary came from, the title and the wording are all as checked (K09), and the summary is neither
+     pending nor held. A rewritten summary loses its check, so this can be fewer than recorded, or none. */
   const reviewText = (bill) => [bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n");
   const fnv = (text) => {
     const value = text.trim();
@@ -139,12 +140,14 @@ async function run() {
     for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 0x01000193);
     return value ? (hash >>> 0).toString(36) : "";
   };
-  const matchingChecks = (bills, reviews) => bills.filter((bill) => {
+  const evidenceText = (bill, session) => [session, bill.summary_text_id ?? "", bill.summary_input_hash ?? "", bill.title ?? "", reviewText(bill)].join("\n");
+  const matchingChecks = (bills, reviews, session) => bills.filter((bill) => {
     const entry = reviews?.summaries?.[bill.bill_id];
-    return entry && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && entry.fingerprint === fnv(reviewText(bill));
+    return entry && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && session != null && bill.summary_input_hash && bill.what_it_does
+      && bill.summary_status !== "pending" && !bill.summary_hold && entry.evidence === fnv(evidenceText(bill, session));
   }).map((bill) => bill.bill_id).sort();
-  const currentReviews = matchingChecks(data, reviewData);
-  const publishedChecks = matchingChecks(published, publishedReviewText ? JSON.parse(publishedReviewText) : null);
+  const currentReviews = matchingChecks(data, reviewData, meta.session?.id);
+  const publishedChecks = matchingChecks(published, publishedReviewText ? JSON.parse(publishedReviewText) : null, publishedMeta.session?.id);
   // The rule of summaryKind() in app.js: every measure's summary is one of the three.
   const kindOf = (bill) => (bill.summary_status === "pending" || !bill.what_it_does ? "pending" : bill.summary_basis === "bill_text" ? "text" : "title");
   /** The About page's line for `bills`: each kind of summary, and `checked` (null when the review file is unavailable). */
@@ -232,6 +235,10 @@ async function run() {
     const registered = Object.keys(w.eval("VERIFIED_CALCULATORS"));
     ok("the calculator filter shows exactly the published bills that have a checked calculator",
       listed().join() === billsWhere((bill) => registered.includes(bill.bill_id)).join(), listed().join());
+    const pages = await Promise.all(ids.map(async (id) => [id, await fetchText(`../published/bills/${id}.html`)]));
+    const pageChecks = pages.filter(([, page]) => page.includes("checked it against the official bill page")).map(([id]) => id);
+    ok("each static bill page names a person's check exactly when the list counts it as current (K09)",
+      pageChecks.join() === publishedChecks.join() && pages.every(([, page]) => page), `${pageChecks.join()} vs ${publishedChecks.join()}`);
     w = await loadSite("../published/about.html");
     d = w.document;
     const line = d.getElementById("summary-counts");
@@ -2470,14 +2477,28 @@ async function run() {
     ok("the page fingerprints text exactly as scripts/record_reviews.py does (tests/test_record_reviews.py pins the same values)",
       prints.join() === "7aigaz,eln323,13waept", prints.join());
     await until(() => w.eval("reviewState") === "ready");
-    const matched = JSON.parse(w.eval("JSON.stringify(bills.filter((bill) => summaryReview(bill)).map((bill) => bill.bill_id))")).sort();
-    ok("the published checks that still match their bill word for word are exactly the ones that show",
-      matched.join() === currentReviews.join(), `${matched.join()} vs ${currentReviews.join()}`);
+    const matched = JSON.parse(w.eval("JSON.stringify(bills.filter((bill) => summaryReview(bill)?.kind === 'current').map((bill) => bill.bill_id))")).sort();
+    ok("the checks that still match everything they covered are exactly the ones that show as current",
+      matched.join() === currentReviews.join() && currentReviews.length > 0, `${matched.join()} vs ${currentReviews.join()}`);
+    const cases = JSON.parse(await fetchText("./fixtures/review_cases.json"));
+    const rules = w.FiscalLensReviews;
+    ok("reviews.js fingerprints a check's evidence exactly as scripts/record_reviews.py does",
+      rules.evidence(cases.bill, cases.session) === cases.evidence, rules.evidence(cases.bill, cases.session));
+    const decidedOtherwise = cases.cases.filter((one) => {
+      const review = one.older ? { date: cases.date, fingerprint: rules.fingerprint(reviewText(cases.bill)) }
+        : { date: cases.date, evidence: rules.evidence(cases.bill, cases.session) };
+      return rules.checkOf({ ...cases.bill, ...one.change }, { ...review, ...one.review }, "session" in one ? one.session : cases.session) !== one.current;
+    }).map((one) => one.name);
+    ok("reviews.js decides every case in tests/fixtures/review_cases.json as record_reviews.py does (action only, amended text, changed title, missing evidence, stale, pending, held)",
+      decidedOtherwise.length === 0, decidedOtherwise.join("; "));
     // The rest bring their own checks, so they test the labels however many published checks still match.
     const nativeFetch = w.fetch;
-    const summarized = data.filter((bill) => bill.what_it_does && bill.summary_status !== "pending").slice(0, 3);
+    const summarized = data.filter((bill) => bill.what_it_does && bill.summary_status !== "pending" && !bill.summary_hold).slice(0, 4);
+    const older = summarized.pop(); // checked before K09: the wording alone
     const reviewed = summarized.map((bill) => bill.bill_id).sort();
-    const checks = { version: 1, summaries: Object.fromEntries(summarized.map((bill) => [bill.bill_id, { date: "2026-12-21", fingerprint: fnv(reviewText(bill)) }])) };
+    const checks = { version: 2, summaries: {
+      ...Object.fromEntries(summarized.map((bill) => [bill.bill_id, { date: "2026-12-21", evidence: fnv(evidenceText(bill, freshMeta.session.id)) }])),
+      [older.bill_id]: { date: "2026-12-20", fingerprint: fnv(reviewText(older)) } } };
     const serve = (bills) => mockFetch(w, {
       "bills.json": () => w.Promise.resolve(jsonResponse(w, bills)),
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
@@ -2486,8 +2507,16 @@ async function run() {
     });
     serve(data);
     w.loadBills();
-    await until(() => w.eval("reviewState") === "ready" && w.eval("summaryReviews.size") === reviewed.length);
-    let content = await openCard(reviewed[0]);
+    await until(() => w.eval("reviewState") === "ready" && w.eval("summaryReviews.size") === reviewed.length + 1);
+    let content = await openCard(older.bill_id);
+    const olderNote = `The person who runs FiscalLens checked this wording on ${w.formatDate("2026-12-20")}, but that older check didn't record which version of the bill it was made against.`;
+    ok("an older check of the wording alone says just that, under the summary and the arguments, and isn't a current check",
+      spaces(content.querySelector("#summary-heading")?.closest(".detail-section")?.textContent).includes(olderNote)
+      && spaces(content.querySelector(".ai-note")?.textContent).includes(olderNote) && !/checked it against the official bill page/.test(content.textContent),
+      spaces(content.querySelector(".provenance")?.textContent));
+    $("#modal-close").click();
+    await wait(60);
+    content = await openCard(reviewed[0]);
     const note = spaces(content.querySelector("#summary-heading")?.closest(".detail-section")?.textContent);
     const date = w.formatDate("2026-12-21");
     ok("a checked bill's summary note says a person checked it and when, and still says AI wrote it",
@@ -2502,10 +2531,10 @@ async function run() {
     serve(data.map((bill) => (bill.bill_id === rewritten ? { ...bill, what_it_does: `${bill.what_it_does} Rewritten.` } : bill)));
     w.loadBills();
     await until(() => w.eval(`bills.some((bill) => bill.what_it_does?.endsWith(" Rewritten."))`)
-      && w.eval("reviewState") === "ready" && w.eval("summaryReviews.size") === reviewed.length);
+      && w.eval("reviewState") === "ready" && w.eval("summaryReviews.size") === reviewed.length + 1);
     change($("#summary-filter"), "reviewed");
     const shown = JSON.parse(w.eval("JSON.stringify(visibleBills.map((bill) => bill.bill_id))")).sort();
-    ok("the \"Checked by a person\" filter shows exactly the checked bills, kept in the address, and a rewritten summary drops out",
+    ok("the \"Checked by a person\" filter shows exactly the current checks, kept in the address: a rewritten summary and an older check of the wording stay out",
       shown.join() === reviewed.filter((id) => id !== rewritten).join() && new URL(w.location).searchParams.get("summary") === "reviewed",
       `${shown.length} shown; ${rewritten} ${shown.includes(rewritten) ? "kept" : "dropped"}`);
     w.resetFilters();

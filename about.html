@@ -64,7 +64,7 @@
         read all of it, and otherwise from its title and short official description; the note under each summary says which.
         No person reviews them before they appear, so they can miss or misstate details.
         A summary the person who runs FiscalLens has checked against the official bill page says so, with the date, and a
-        summary that is rewritten loses that mark until it's checked again.
+        summary loses that mark when it is rewritten or its bill gets a new text version or title, until it's checked again.
         The arguments show the kinds of points a bill like this tends to draw; they are not statements by real people or groups.
       </li>
       <li>
@@ -271,6 +271,7 @@
     </p>
   </footer>
 
+  <script src="./reviews.js"></script>
   <script>
     /* Shows exactly what FiscalLens has saved on this device, and clears it on request. */
     (function () {
@@ -319,14 +320,6 @@
       line.hidden = false;
       const json = (url) => fetch(url, { cache: "no-store" })
         .then((response) => response.ok ? response.json() : null).catch(() => null);
-      // fingerprint() and summaryReview() in app.js: a check counts only while the bill still reads exactly as checked.
-      const fingerprint = (text) => {
-        const value = String(text ?? "").trim();
-        if (!value) return "";
-        let hash = 0x811c9dc5; // FNV-1a
-        for (let i = 0; i < value.length; i += 1) hash = Math.imul(hash ^ value.charCodeAt(i), 0x01000193);
-        return (hash >>> 0).toString(36);
-      };
       try {
         const reviewFile = json("./data/reviews.json");
         const [bills, meta] = await Promise.all([json("./data/bills.json"), json("./data/meta.json")]);
@@ -359,11 +352,9 @@
           reviewCount.textContent = "Review records are unavailable.";
           return;
         }
-        const checked = bills.filter((bill) => {
-          const review = Object.prototype.hasOwnProperty.call(reviews, bill.bill_id) ? reviews[bill.bill_id] : null;
-          return /^\d{4}-\d{2}-\d{2}$/.test(String(review?.date)) && Boolean(review?.fingerprint)
-            && review.fingerprint === fingerprint([bill.category, bill.what_it_does, bill.supporters_argue, bill.critics_argue].join("\n"));
-        }).length;
+        // The rules of reviews.js, as in the list: only a check of the bill exactly as it stands counts.
+        const checked = bills.filter((bill) => FiscalLensReviews.checkOf(bill,
+          Object.prototype.hasOwnProperty.call(reviews, bill.bill_id) ? reviews[bill.bill_id] : null, meta?.session?.id) === "current").length;
         reviewCount.innerHTML = checked
           ? `<a href="./?summary=reviewed">${n(checked)} ${plural(checked, "has", "have")} been checked by a person against the official bill page</a>.`
           : "None has been checked by a person yet.";

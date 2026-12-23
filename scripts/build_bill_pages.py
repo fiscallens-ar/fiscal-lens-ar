@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_text_index import BILL_ID, day_text, official_link, sort_key, status_text  # noqa: E402
-from record_reviews import load as load_reviews, matching  # noqa: E402
+from record_reviews import check_of, load as load_reviews, session_of  # noqa: E402
 
 ROOT = Path(".")
 SITE = "https://fiscallens-ar.github.io/fiscal-lens-ar/"
@@ -27,6 +27,9 @@ FROM_TITLE = ("Written by AI from the bill's title and short official descriptio
               "so it may miss or misstate details.")
 AI_NOTE = f"{FROM_TITLE} {CHECK_IT}"
 AI_TEXT_NOTE = f"Written by AI from the bill's full text and not reviewed by a person. {CHECK_IT}"
+# A check from before checks recorded the bill's version (roadmap K09); app.js says the same.
+OLDER_CHECK = ("The person who runs FiscalLens checked this wording on {day}, but that older check didn't record "
+               "which version of the bill it was made against.")
 
 
 def attr(value):
@@ -57,16 +60,18 @@ def description(bill, shown):
     return full if len(full) <= 300 else full[:297].rsplit(" ", 1)[0] + "…"
 
 
-def summary_note(bill, review=None):
-    """The note under the summary; it names a person's check while the summary still reads as checked (roadmap K06)."""
+def summary_note(bill, review=None, kind=None):
+    """The note under the summary; it names a person's check while everything checked is unchanged (roadmap K06, K09)."""
     from_text = bill.get("summary_basis") == "bill_text"
-    if not review:
+    if not kind:
         return AI_TEXT_NOTE if from_text else AI_NOTE
     made = "Written by AI from the bill's full text." if from_text else FROM_TITLE
+    if kind == "wording":
+        return f"{made} {OLDER_CHECK.format(day=day_text(review['date']))} {CHECK_IT}"
     return f"{made} The person who runs FiscalLens checked it against the official bill page on {day_text(review['date'])}. {CHECK_IT}"
 
 
-def page(bill, review=None):
+def page(bill, review=None, kind=None):
     bill_id = bill["bill_id"]
     shown = BILL_ID.sub(r"\1 \2", bill_id)
     title = str(bill.get("title") or shown)
@@ -79,7 +84,7 @@ def page(bill, review=None):
     sponsors = [str(name) for name in bill.get("sponsors") or [] if str(name).strip()]
     sponsor_line = f"\n    <p><strong>Sponsors:</strong> {text(', '.join(sponsors))}</p>" if sponsors else ""
     summary = str(bill.get("what_it_does") or "").strip()
-    summary_block = (f'\n    <h2>In plain English</h2>\n    <p>{text(summary)}</p>\n    <p class="about-small">{text(summary_note(bill, review))}</p>'
+    summary_block = (f'\n    <h2>In plain English</h2>\n    <p>{text(summary)}</p>\n    <p class="about-small">{text(summary_note(bill, review, kind))}</p>'
                      if summary else "")
     return f"""<!doctype html>
 <html lang="en">
@@ -163,9 +168,10 @@ def main(root=ROOT):
     folder = root / "bills"
     folder.mkdir(exist_ok=True)
     # A bill never leaves bills.json (the validator refuses that), so no page needs removing.
-    reviews = load_reviews(root)
+    reviews, session = load_reviews(root), session_of(root)
     for bill in bills:
-        write(folder / f"{bill['bill_id']}.html", page(bill, matching(bill, reviews)))
+        review = reviews.get(bill["bill_id"])
+        write(folder / f"{bill['bill_id']}.html", page(bill, review, check_of(bill, review, session)))
     write(root / "sitemap.xml", sitemap(bills))
     print(f"Wrote {len(bills)} bill pages and sitemap.xml.")
 
