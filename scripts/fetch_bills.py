@@ -87,6 +87,7 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse, urlunparse
 
@@ -811,13 +812,32 @@ def _extract_summary_dict(payload):
     return parsed
 
 
+DOLLARS = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s*(thousand|million|billion)\b)?", re.IGNORECASE)
+DOLLAR_SCALE = {"thousand": 10 ** 3, "million": 10 ** 6, "billion": 10 ** 9}
+
+
+def dollar_amounts(text):
+    """The dollar figures written in numerals in `text`, as numbers, so "$2 million" and "$2,000,000" agree."""
+    return {Decimal(number.replace(",", "")) * DOLLAR_SCALE.get(scale.lower(), 1) for number, scale in DOLLARS.findall(text)}
+
+
+def unsupported_amount(summary, sources):
+    """The first summary field giving a dollar figure that the model's sources don't (roadmap A14), or None.
+
+    shortcut: only figures written in numerals are compared ("two million dollars" isn't); add worded
+    amounts if a summary is ever caught stating one the bill doesn't.
+    """
+    known = dollar_amounts(sources)
+    return next((key for key in SUMMARY_KEYS if dollar_amounts(summary[key]) - known), None)
+
+
 def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text_excerpt=""):
     """Returns {category, what_it_does, supporters_argue, critics_argue}, or None.
 
     None means "no trustworthy summary this run": the caller publishes a pending
     record instead of invented filler.
     """
-    from validate_bills import unsupported_timing_field
+    from validate_bills import SUMMARY_MAX_LENGTH, unsupported_timing_field
 
     prompt = _build_summary_prompt(bill_id, clean_title, clean_description, bill_text_excerpt)
     try:
@@ -832,13 +852,23 @@ def make_llm_summary(clean_title, clean_description, bill_id, llm_key, bill_text
         if not isinstance(value, str) or not value.strip():
             print(f"Warning: summary for {bill_id} had no {key}; marked pending", file=sys.stderr)
             return None
+        if len(value.strip()) > SUMMARY_MAX_LENGTH:
+            print(f"Warning: summary for {bill_id} had a {key} over {SUMMARY_MAX_LENGTH} characters; marked pending", file=sys.stderr)
+            return None
         result[key] = value.strip()
+    category = summary.get("category")
+    if category is not None and not isinstance(category, str):  # CATEGORIES is a set: a list would stop the whole run (A14)
+        print(f"Warning: summary for {bill_id} had a category that isn't text; marked pending", file=sys.stderr)
+        return None
+    invented = unsupported_amount(result, f"{clean_title}\n{clean_description}\n{bill_text_excerpt}")
+    if invented:
+        print(f"Warning: {bill_id} {invented} gave a dollar figure its sources don't. Discarding summary.", file=sys.stderr)
+        return None
     # Only the bill's own text can support a start date, so the check covers title-only summaries (B09).
     timing = None if bill_text_excerpt else unsupported_timing_field(result)
     if timing:
         print(f"Warning: {bill_id} {timing} made an unsupported immediate-start claim. Discarding summary.", file=sys.stderr)
         return None
-    category = summary.get("category")
     result["category"] = category if category in CATEGORIES else UNCATEGORIZED
     return result
 

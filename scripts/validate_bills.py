@@ -50,6 +50,7 @@ OPTIONAL_TEXT_FIELDS = (
 )
 STALE_REASONS = {"failed", "rate_limited", "deferred", "absent"}  # written by scripts/fetch_bills.py (A10)
 SUMMARY_STATUSES = {"pending"}
+SUMMARY_MAX_LENGTH = 800  # characters in each summary field; scripts/fetch_bills.py refuses longer answers (A14)
 ACTION_CHAMBERS = {"House", "Senate"}  # last_action_chamber, from the bill's LegiScan history
 ACTION_MAX_LENGTH = 300  # keep in step with scripts/fetch_bills.py
 SUMMARY_BASES = {"title_description", "bill_text"}
@@ -234,6 +235,9 @@ def validate(bills, previous=None):
         elif chamber is not None and not action:
             errors.append(f"{where}: last_action_chamber is set but last_action is missing")
         errors.extend(f"{where}: {problem}" for problem in provenance_problems(bill))
+        errors.extend(f"{where}: {field} is longer than {SUMMARY_MAX_LENGTH} characters"
+                      for field in ("what_it_does", "supporters_argue", "critics_argue")
+                      if isinstance(bill.get(field), str) and len(bill[field]) > SUMMARY_MAX_LENGTH)
         # Only the bill's own text can support a start date (B09). Summaries too old to record how they were
         # made get a warning: the bot rewrites them, and the data isn't edited by hand.
         timing = None if bill.get("summary_basis") == "bill_text" else unsupported_timing_field(bill)

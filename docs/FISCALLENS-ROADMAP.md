@@ -123,7 +123,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Mock redirects, page 1 twice, an overstated total, a valid empty kind and a cap overrun. Only complete traversals advance checked. On first outage, stale comparison or malformed coverage.json no all-covered claim appears. Verify delayed and missing clocks survive.
   - **Needs** A07
 
-- [ ] **A14** · #131 · D3 · 6–12k · **Isolate malformed model responses before publication**
+- [x] **A14** · #131 · D3 · 6–12k · **Isolate malformed model responses before publication**
   - **P1 · M** · Risk at scripts/fetch_bills.py:729–784. A list-valued category raises during set membership outside the guarded call. Nonempty oversized prose and prohibited dollar claims can reach the batch despite prompt rules. Validate the returned fields at intake and coordinate limits with validate_bills.py. Never log raw prompts or credentials.
   - **Complete when** Mock an array category, missing key, whitespace, overlong answer, invented fiscal figure and valid sibling. Only the affected answer becomes pending. A later valid retry succeeds. Test a legitimate numeric bill ID so ordinary references survive.
   - **Needs** A04
