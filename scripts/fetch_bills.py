@@ -12,11 +12,15 @@ How this protects the site and the LegiScan quota
   150). Anything over the budget keeps its old record and old hash, so the next
   run picks it up. Four runs a day stay far below LegiScan's free monthly allowance.
 * One failed bill never sinks the batch: it keeps its last good record, marked
-  with `stale_since`, and is retried next run. Repeated HTTP 429 (rate limited)
-  stops further detail calls for this run instead of hammering the API.
+  with `stale_since`, and is retried next run. So does a bill whose getBill
+  answer is about another bill, session or revision, or links to another
+  session: it is refused before any summary or file is written (roadmap A09).
+  Repeated HTTP 429 (rate limited) stops further detail calls for this run
+  instead of hammering the API.
 * Nothing is written unless the session and its master list look right. An
   empty or malformed master list leaves the published files untouched, and so
-  does an ambiguous session match.
+  do an ambiguous session match and a master list for another session or with
+  a bill number or LegiScan ID listed twice.
 * data/meta.json records `last_checked` after every successful run, including
   runs where no bill changed. A failed run never advances it.
 
@@ -78,7 +82,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import parse_qs, urlparse, urlunparse
 
 import requests
 
@@ -847,6 +851,30 @@ def official_url(bill):
     )
 
 
+def matching_bill(payload, metadata, session_id):
+    """getBill's bill when it is the master list entry's bill, in this session and revision (roadmap A09).
+
+    Anything else raises LegiScanError, so the caller keeps its last good record
+    and nothing from the answer reaches a summary or a file.
+    """
+    bill = get_json_field(payload, "bill")
+    number = str(metadata.get("number") or "")
+    period = f"{SESSION_YEAR}/{SESSION_YEAR}R"
+    # shortcut: only the legislature's link format (?id=...&ddBienniumSession=...) is read; check a legiscan.com path too if state_link ever holds one.
+    link = parse_qs(urlparse(str(bill.get("state_link") or "")).query)
+    for part, wrong in (
+        ("LegiScan ID", str(bill.get("bill_id")) != str(metadata.get("bill_id"))),
+        ("bill number", bill.get("bill_number") != number),
+        ("session", str(bill.get("session_id")) != str(session_id)),
+        ("revision", bill.get("change_hash") != metadata.get("change_hash")),
+        ("state link", link.get("id", [number])[0].upper() != number.upper()
+         or link.get("ddBienniumSession", [period])[0] != period),
+    ):
+        if wrong:
+            raise LegiScanError(f"getBill answered with another {part} than the master list")
+    return bill
+
+
 ACT_NOTICE = re.compile(r"\bis now act (\d{1,4})\b", re.IGNORECASE)  # "Notification that HB1001 is now Act 12"
 
 
@@ -1012,10 +1040,18 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
     master_list = master.get("masterlist")
     if not isinstance(master_list, dict):
         raise LegiScanError("LegiScan did not return a master list; keeping the published files")
+    # The manual's example list has no session entry; when there is one it must name this session (A09).
+    listed_session = master_list.get("session", {"session_id": session.get("session_id")})
+    if not isinstance(listed_session, dict) or str(listed_session.get("session_id")) != str(session.get("session_id")):
+        raise LegiScanError("LegiScan's master list is not for the selected session; keeping the published files")
     entries = [m for key, m in master_list.items() if key != "session" and isinstance(m, dict) and m.get("number")]
     if not entries:
         print("LegiScan returned an empty master list; keeping the published files.")
         return {"written": False, "reason": "empty-master"}
+    for field in ("number", "bill_id"):  # one bad entry makes the whole list untrustworthy (A09)
+        values = [str(m.get(field)) for m in entries]
+        if len(set(values)) < len(values):
+            raise LegiScanError(f"LegiScan's master list repeats a bill {field}; keeping the published files")
     if dry_run:
         return plan_summaries(entries, existing_by_id, max_detail_calls=max_detail_calls,
                               max_summary_calls=max_summary_calls, include_text=include_text)
@@ -1087,7 +1123,7 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             time.sleep(pause_seconds)
         detail_calls += 1
         try:
-            payload = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
+            bill = matching_bill(legiscan("getBill", legiscan_key, id=metadata.get("bill_id")), metadata, session.get("session_id"))
         except LegiScanError as exc:
             failed.append(bill_id)
             rate_limited = rate_limited or exc.rate_limited
@@ -1098,7 +1134,6 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
                 updated.append(stale)
             continue
 
-        bill = get_json_field(payload, "bill")
         record = build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date)
         description = html.unescape(str(bill.get("description") or metadata.get("description") or ""))
         texts = document_entries(bill, "texts", ("type",))
@@ -1127,12 +1162,11 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             time.sleep(pause_seconds)
         detail_calls += 1
         try:
-            payload = legiscan("getBill", legiscan_key, id=metadata.get("bill_id"))
+            bill = matching_bill(legiscan("getBill", legiscan_key, id=metadata.get("bill_id")), metadata, session.get("session_id"))
         except LegiScanError as exc:
             rate_limited = rate_limited or exc.rate_limited
             print(f"Warning: couldn't fetch the details of {bill_id} this run ({exc})", file=sys.stderr)
             continue
-        bill = get_json_field(payload, "bill")
         record = build_record(
             bill_id, bill, metadata, current, current.get("change_hash"),
             clean_action(metadata.get("last_action")) or current.get("last_action") or "",

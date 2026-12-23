@@ -98,7 +98,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - Record successful checks even on no-change runs. Put Arkansas local time and typical six-hour cadence above the list, separately from the last legislative action.
   - **Complete when** A no-change run advances the clock. A failed run leaves it alone. A clock older than two expected cycles prompts readers to verify on the state site.
 
-- [ ] **A09** · #99 · D4 · 12–24k · **Reject mismatched provider records before writing**
+- [x] **A09** · #99 · D4 · 12–24k · **Reject mismatched provider records before writing**
   - **P0 · L** · Fixture at scripts/fetch_bills.py:962–1090. An HB2 reply with another session and link was accepted under HB1. Compare master session, unique numbers and provider IDs, getBill identity, revision and state URL on both update and backfill. Reject a bad master as a unit. Isolate individual conflicts before model use or file writes.
   - **Complete when** FakeLegiScan tests swap bills, return a blank object, duplicate an ID, change a hash mid-run and return a 2025 link. No mixed records or model calls for bad inputs. A good sibling updates, retained data is flagged and recovery clears the flag.
   - **Needs** A01

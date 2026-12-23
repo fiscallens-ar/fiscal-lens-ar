@@ -87,12 +87,16 @@ class FakeLegiScan:
                 raise self.master
             return {"status": "OK", "masterlist": self.master}
         if op == "getBill":
-            number = next(m["number"] for m in self.master.values() if m.get("bill_id") == params["id"])
+            entry = next(m for m in self.master.values() if isinstance(m, dict) and m.get("bill_id") == params["id"])
+            number = entry["number"]
             if number in self.rate_limited:
                 raise fetch_bills.LegiScanError("LegiScan getBill failed after 3 attempts (HTTP 429)", rate_limited=True)
             if number in self.failing:
                 raise fetch_bills.LegiScanError("LegiScan getBill failed after 3 attempts (Timeout)")
             payload = bill_detail(number)
+            # LegiScan's answer names the bill, its session and its revision, as the master list does.
+            payload["bill"].update(bill_id=entry["bill_id"], change_hash=entry.get("change_hash"),
+                                   session_id=SESSION["session_id"])
             payload["bill"].update(copy.deepcopy(self.extra.get(number, {})))
             return payload
         raise AssertionError(op)
