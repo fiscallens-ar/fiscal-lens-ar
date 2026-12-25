@@ -1,10 +1,11 @@
 {
-  "last_checked": "2026-12-24T22:51:59Z",
+  "last_checked": "2026-12-25T05:57:51Z",
   "last_changed": "2026-12-22T23:05:11Z",
   "cadence_hours": 6,
   "bill_count": 52,
   "pending_summaries": 0,
   "stale_records": 0,
+  "never_fetched": 0,
   "deferred_to_next_run": 0,
   "details_missing": 0,
   "session": {
