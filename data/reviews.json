@@ -1,197 +1,213 @@
 {
-  "version": 1,
+  "version": 2,
   "summaries": {
     "HB1004": {
-      "date": "2026-12-21",
-      "fingerprint": "8kb8je"
+      "date": "2026-12-24",
+      "evidence": "11zj8bp"
     },
     "HB1005": {
-      "date": "2026-12-21",
-      "fingerprint": "xjkn7t"
+      "date": "2026-12-24",
+      "evidence": "wbl3w"
     },
     "HB1006": {
-      "date": "2026-12-21",
-      "fingerprint": "1sxaxv7"
+      "date": "2026-12-24",
+      "evidence": "1fipu82"
     },
     "HB1007": {
-      "date": "2026-12-21",
-      "fingerprint": "1nyz449"
+      "date": "2026-12-24",
+      "evidence": "1s7xkws"
     },
     "HB1008": {
-      "date": "2026-12-21",
-      "fingerprint": "l4phbu"
+      "date": "2026-12-24",
+      "evidence": "pxwax1"
     },
     "HB1009": {
-      "date": "2026-12-21",
-      "fingerprint": "wkq6rd"
+      "date": "2026-12-24",
+      "evidence": "ht64ko"
     },
     "HB1010": {
-      "date": "2026-12-21",
-      "fingerprint": "1bhiicn"
+      "date": "2026-12-24",
+      "evidence": "1ed89ka"
     },
     "HB1011": {
-      "date": "2026-12-21",
-      "fingerprint": "16flh6i"
+      "date": "2026-12-24",
+      "evidence": "2pf9vb"
     },
     "HB1012": {
-      "date": "2026-12-21",
-      "fingerprint": "1xa6s50"
+      "date": "2026-12-24",
+      "evidence": "1pqalnc"
     },
     "HB1013": {
-      "date": "2026-12-21",
-      "fingerprint": "1ad9js6"
+      "date": "2026-12-24",
+      "evidence": "ncs07b"
+    },
+    "HB1014": {
+      "date": "2026-12-24",
+      "evidence": "1ir877o"
     },
     "HB1015": {
-      "date": "2026-12-21",
-      "fingerprint": "1kyj56l"
+      "date": "2026-12-24",
+      "evidence": "1x0kumi"
     },
     "HB1016": {
-      "date": "2026-12-21",
-      "fingerprint": "fary9j"
+      "date": "2026-12-24",
+      "evidence": "2pg59v"
     },
     "HB1017": {
-      "date": "2026-12-21",
-      "fingerprint": "1hrb52m"
+      "date": "2026-12-24",
+      "evidence": "uk9aa9"
     },
     "HB1018": {
-      "date": "2026-12-21",
-      "fingerprint": "1dev5oc"
+      "date": "2026-12-24",
+      "evidence": "1332n0t"
     },
     "HB1019": {
-      "date": "2026-12-21",
-      "fingerprint": "1r5d262"
+      "date": "2026-12-24",
+      "evidence": "1rczc5c"
     },
     "HB1020": {
-      "date": "2026-12-21",
-      "fingerprint": "158adsr"
+      "date": "2026-12-24",
+      "evidence": "y83i0a"
     },
     "HB1021": {
-      "date": "2026-12-21",
-      "fingerprint": "1g7z31p"
+      "date": "2026-12-24",
+      "evidence": "tkzcx1"
     },
     "HB1022": {
-      "date": "2026-12-21",
-      "fingerprint": "1oge1ro"
+      "date": "2026-12-24",
+      "evidence": "1aclb81"
     },
     "HB1023": {
-      "date": "2026-12-21",
-      "fingerprint": "fwwubc"
+      "date": "2026-12-24",
+      "evidence": "13subhj"
     },
     "HB1024": {
-      "date": "2026-12-21",
-      "fingerprint": "c2kwx5"
+      "date": "2026-12-24",
+      "evidence": "1pp73zg"
     },
     "HB1025": {
-      "date": "2026-12-21",
-      "fingerprint": "1xaqfos"
+      "date": "2026-12-24",
+      "evidence": "1qmrh5k"
     },
     "HB1026": {
-      "date": "2026-12-21",
-      "fingerprint": "uvzxt4"
+      "date": "2026-12-24",
+      "evidence": "13judkr"
     },
     "HB1027": {
-      "date": "2026-12-21",
-      "fingerprint": "1i4j0ev"
+      "date": "2026-12-24",
+      "evidence": "1c1zqv8"
     },
     "HB1028": {
-      "date": "2026-12-21",
-      "fingerprint": "18s1oy"
+      "date": "2026-12-24",
+      "evidence": "h9x665"
     },
     "HB1029": {
-      "date": "2026-12-21",
-      "fingerprint": "1weh7vx"
+      "date": "2026-12-24",
+      "evidence": "11do88p"
     },
     "HB1030": {
-      "date": "2026-12-21",
-      "fingerprint": "tvfgmm"
+      "date": "2026-12-24",
+      "evidence": "13sr2k"
     },
     "HB1031": {
-      "date": "2026-12-21",
-      "fingerprint": "slcxwa"
+      "date": "2026-12-24",
+      "evidence": "1v1hohu"
     },
     "HB1032": {
-      "date": "2026-12-21",
-      "fingerprint": "1b921mh"
+      "date": "2026-12-24",
+      "evidence": "1dutj14"
     },
     "HB1033": {
-      "date": "2026-12-21",
-      "fingerprint": "1y8934k"
+      "date": "2026-12-24",
+      "evidence": "9dftkj"
     },
     "HB1034": {
-      "date": "2026-12-21",
-      "fingerprint": "13n7eq3"
+      "date": "2026-12-24",
+      "evidence": "15qztkg"
     },
     "HB1035": {
-      "date": "2026-12-21",
-      "fingerprint": "15a6uj5"
+      "date": "2026-12-24",
+      "evidence": "dmaol3"
     },
     "HB1036": {
-      "date": "2026-12-21",
-      "fingerprint": "1xn5euq"
+      "date": "2026-12-24",
+      "evidence": "1xx2kk8"
     },
     "HB1037": {
-      "date": "2026-12-21",
-      "fingerprint": "106rlo7"
+      "date": "2026-12-24",
+      "evidence": "11qj1b0"
     },
     "HB1038": {
-      "date": "2026-12-21",
-      "fingerprint": "gc63ax"
+      "date": "2026-12-24",
+      "evidence": "1kgjg5c"
     },
     "HB1039": {
-      "date": "2026-12-21",
-      "fingerprint": "82i4qt"
+      "date": "2026-12-24",
+      "evidence": "1kvfsv3"
     },
     "HB1040": {
-      "date": "2026-12-21",
-      "fingerprint": "10npcr3"
+      "date": "2026-12-24",
+      "evidence": "10k2ohs"
+    },
+    "HJR1001": {
+      "date": "2026-12-24",
+      "evidence": "1kuw0eu"
     },
     "SB10": {
-      "date": "2026-12-21",
-      "fingerprint": "16ajnyy"
+      "date": "2026-12-24",
+      "evidence": "1tawpc"
     },
     "SB11": {
-      "date": "2026-12-21",
-      "fingerprint": "phb0f6"
+      "date": "2026-12-24",
+      "evidence": "1ufpgmk"
     },
     "SB12": {
-      "date": "2026-12-21",
-      "fingerprint": "1lwgfrs"
+      "date": "2026-12-24",
+      "evidence": "4zircg"
     },
     "SB13": {
-      "date": "2026-12-21",
-      "fingerprint": "15lxmvx"
+      "date": "2026-12-24",
+      "evidence": "rkj5h4"
+    },
+    "SB14": {
+      "date": "2026-12-24",
+      "evidence": "1mgnkw7"
+    },
+    "SB15": {
+      "date": "2026-12-24",
+      "evidence": "4w4o2i"
     },
     "SB2": {
-      "date": "2026-12-21",
-      "fingerprint": "w1u368"
+      "date": "2026-12-24",
+      "evidence": "1vui8gh"
     },
     "SB3": {
-      "date": "2026-12-21",
-      "fingerprint": "hp65we"
+      "date": "2026-12-24",
+      "evidence": "mj71ea"
     },
     "SB4": {
-      "date": "2026-12-21",
-      "fingerprint": "1qm169q"
+      "date": "2026-12-24",
+      "evidence": "1wytm0y"
     },
     "SB5": {
-      "date": "2026-12-21",
-      "fingerprint": "12xj8hh"
+      "date": "2026-12-24",
+      "evidence": "12p5wj0"
     },
     "SB6": {
-      "date": "2026-12-21",
-      "fingerprint": "1b2tq7m"
+      "date": "2026-12-24",
+      "evidence": "3ohjsf"
     },
     "SB7": {
-      "date": "2026-12-21",
-      "fingerprint": "tzxfok"
+      "date": "2026-12-24",
+      "evidence": "155rd8n"
     },
     "SB8": {
-      "date": "2026-12-21",
-      "fingerprint": "qucs45"
+      "date": "2026-12-24",
+      "evidence": "137gl44"
     },
     "SB9": {
-      "date": "2026-12-21",
-      "fingerprint": "1rqqt5c"
+      "date": "2026-12-24",
+      "evidence": "6qcm0g"
     }
   }
 }
