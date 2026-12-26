@@ -226,7 +226,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Unit and browser cases cover HB1 versus HB10, shuffled history, conflicting act numbers, a withdrawn override motion and malformed codes. Badge, law row, act search, CSV and generated page agree. Never infer enactment solely from a substring.
   - **Needs** C04, C08
 
-- [ ] **C10** · #110 · D3 · 6–12k · **Use one matched history for every bill action**
+- [x] **C10** · #110 · D3 · 6–12k · **Use one matched history for every bill action**
   - **P1 · M** · Observed with mismatched SB9 details at app.js:2132,2412,2464. History rejects a different change_hash but the contact draft still names its amended version. Centralize the ID and revision check before exposing details to contact, law, reporting, saved changes and version links.
   - **Complete when** Inject conflicting responses before and after a bill switch, reopen the cached view and inspect copied text. No mismatched date, version or act escapes. A matching retry restores all valid fields and preserves a draft.
   - **Needs** C03, A02

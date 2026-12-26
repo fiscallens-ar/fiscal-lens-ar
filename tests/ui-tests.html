@@ -2146,6 +2146,12 @@ async function run() {
     };
     const sb9Text = { doc_id: 7, date: "2026-11-30", type: "Draft", text_hash: "0".repeat(32), url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB9.pdf" };
     const brief = (id, history, extra = {}) => ({ version: 1, bill_id: id, change_hash: byId[id].change_hash, history, ...extra });
+    // HB1012's details are from a newer update than the list: a text version and a veto the list doesn't know yet (C10).
+    const hb1012Text = { doc_id: 12, date: "2026-12-11", type: "Amended", url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1012.pdf" };
+    const hb1012Details = { ...brief("HB1012", [{ date: "2026-12-10", action: "Filed", chamber: "House" }, { date: "2026-12-12", action: "Vetoed by the Governor.", chamber: "House" }]),
+      change_hash: "newer", texts: [hb1012Text], latest_text: hb1012Text };
+    let hb1012Reply = null; // a held reply, released by the test
+    const held = (answer) => { let release; const reply = new w.Promise((resolve) => { release = () => resolve(jsonResponse(w, answer)); }); return { reply: () => reply, release }; };
     const fetched = {};
     let sb9Fails = true;
     let listData = bare;
@@ -2156,7 +2162,7 @@ async function run() {
       "details/HB1008.json": detailRoute("HB1008", () => w.Promise.resolve(jsonResponse(w, details))),
       "details/HB1011.json": detailRoute("HB1011", () => w.Promise.resolve(jsonResponse(w, brief("HB1011", [{ date: "2026-12-10", action: "Filed", chamber: "House" }],
         { fetched: "2026-12-17T18:00:00Z", texts: [{ date: "2026-12-09", doc_id: 77 }, { date: "2026-12-10", type: "Introduced" }, { date: "2026-12-10", type: "Amended" }], latest_text: null })))),
-      "details/HB1012.json": detailRoute("HB1012", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1012", [{ date: "2026-12-10", action: "Filed", chamber: "House" }]), change_hash: "newer" }))),
+      "details/HB1012.json": detailRoute("HB1012", () => (hb1012Reply ? hb1012Reply() : w.Promise.resolve(jsonResponse(w, hb1012Details)))),
       "details/HB1014.json": detailRoute("HB1014", () => w.Promise.resolve(jsonResponse(w, { error: "not found" }, 404))),
       "details/HB1016.json": detailRoute("HB1016", () => w.Promise.resolve(jsonResponse(w, { oops: true }, 500))),
       "details/HB1013.json": detailRoute("HB1013", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1013", []), bill_id: "HB9999" }))),
@@ -2378,21 +2384,84 @@ async function run() {
       spaces(latestText?.textContent || ""));
     await closeBill();
 
+    // What the page says from the list alone, and what the details could leak into: the contact draft, a report, the law row (C10).
+    const listLaw = () => { const row = d.createElement("template"); row.innerHTML = w.lawRow(w.findBill("HB1012")); return spaces(row.content.textContent); };
+    const leaks = () => [/Latest text/.test($("#modal-content .contact-text").textContent) && "contact draft",
+      !/\nBill text version: not in FiscalLens's record yet\n/.test(w.buildReport(w.findBill("HB1012"), "record", "").body) && "report",
+      spaces($("#modal-content [data-law-row]").textContent) !== listLaw() && "law row"].filter(Boolean);
     const opensBefore = eventsOf(w, "bill_opened").length;
     view = await openCard("HB1012");
     await until(() => !!view.querySelector("[data-history-refresh]"));
     ok("a history from a newer update than the list isn't mixed in; it offers to load the latest list",
       /This history and the rest of the page come from different updates, so it isn't shown here\. Load the latest list/.test(spaces(view.querySelector(".history").textContent))
       && !view.querySelector(".timeline"));
+    ok("...and nothing from it reaches the page: not its version in the contact draft or a report, nor its veto date in the law row (C10)", leaks().length === 0, leaks().join(", "));
+    await closeBill();
+    view = await openCard("HB1012");
+    await until(() => !!view.querySelector("[data-history-refresh]"));
+    ok("...nor when the bill is opened again from the copy already loaded (C10)", leaks().length === 0, leaks().join(", "));
+    view.querySelector("details.report").open = true;
+    view.querySelector("input[name='report-kind'][value='record']").checked = true;
+    view.querySelector("#report-details").value = "The veto date is missing.";
     listData = committeeData({ HB1012: { change_hash: "newer" } });
     view.querySelector("[data-history-refresh]").click();
     await until(() => !!$("#modal-content .history .timeline"));
     await wait(40);
     ok("'Load the latest list' redraws the bill with it and returns to its history, without a new history entry or a second 'opened' event",
       $("#bill-modal").open && currentBill() === "HB1012" && d.activeElement === $("#history-heading") && w.history.state?.fiscallensBill === true
-      && eventsOf(w, "bill_opened").length === opensBefore + 1, `${d.activeElement?.id} ${eventsOf(w, "bill_opened").length - opensBefore}`);
+      && eventsOf(w, "bill_opened").length === opensBefore + 2, `${d.activeElement?.id} ${eventsOf(w, "bill_opened").length - opensBefore}`);
+    view = $("#modal-content");
+    ok("...keeps the report being written, and with matching details names their version and veto date everywhere (C10)",
+      view.querySelector("details.report").open && view.querySelector("input[name='report-kind']:checked")?.value === "record"
+      && view.querySelector("#report-details").value === "The veto date is missing."
+      && /\nLatest text: Amended, Dec 11, 2026\n/.test(view.querySelector(".contact-text").textContent)
+      && /\nBill text version: Amended of 2026-12-11, LegiScan document 12\n/.test(w.buildReport(w.findBill("HB1012"), "record", "").body)
+      && /No\. The governor vetoed it on Dec 12, 2026\./.test(view.querySelector("[data-law-row]").textContent),
+      `${view.querySelector("#report-details").value} | ${view.querySelector(".contact-text").textContent} | ${spaces(view.querySelector("[data-law-row]").textContent)}`);
     await closeBill();
     ok("closing it still returns to the list", !$("#bill-modal").open && !currentBill());
+
+    // Replies that arrive late: for a bill no longer open, and for a list since replaced (C10).
+    const firstReply = held(hb1012Details);
+    hb1012Reply = firstReply.reply;
+    await w.loadBills();
+    let asked = fetched.HB1012;
+    view = await openCard("HB1012");
+    await until(() => fetched.HB1012 === asked + 1);
+    ($("#next-bill").disabled ? $("#previous-bill") : $("#next-bill")).click();
+    await until(() => currentBill() !== "HB1012");
+    firstReply.release();
+    await wait(60);
+    ok("a reply for a bill no longer open lands nowhere on the bill now open (C10)",
+      currentBill() !== "HB1012" && !/Amended|Dec 11, 2026|Dec 12, 2026/.test($("#modal-content").textContent), currentBill());
+    await closeBill();
+    const newestText = { doc_id: 13, date: "2026-12-14", type: "Engrossed", url: hb1012Text.url };
+    const olderReply = held(hb1012Details);
+    const newerReply = held({ ...hb1012Details, change_hash: "newest", texts: [hb1012Text, newestText], latest_text: newestText });
+    hb1012Reply = olderReply.reply;
+    await w.loadBills();
+    asked = fetched.HB1012;
+    view = await openCard("HB1012");
+    await until(() => fetched.HB1012 === asked + 1);
+    hb1012Reply = newerReply.reply;
+    listData = committeeData({ HB1012: { change_hash: "newest" } });
+    const redrawn = w.refreshForHistory("HB1012");
+    await until(() => fetched.HB1012 === asked + 2);
+    newerReply.release();
+    await redrawn;
+    await until(() => !!$("#modal-content .history .timeline"));
+    olderReply.release();
+    await wait(60);
+    const contactNow = () => $("#modal-content .contact-text").textContent;
+    ok("a reply begun under an older list lands nowhere: the bill redrawn from the newer list keeps its own version (C10)",
+      /\nLatest text: Engrossed, Dec 14, 2026\n/.test(contactNow()) && /Latest official text: Engrossed, Dec 14, 2026/.test(spaces($("#modal-content .history").textContent))
+      && w.eval("detailCache.get('HB1012')?.data?.change_hash") === "newest", contactNow());
+    await closeBill();
+    view = await openCard("HB1012");
+    await until(() => !!view.querySelector(".history .timeline"));
+    ok("...and isn't kept for the next opening either (C10)", /\nLatest text: Engrossed, Dec 14, 2026\n/.test(contactNow()) && fetched.HB1012 === asked + 2, `${fetched.HB1012 - asked} ${contactNow()}`);
+    await closeBill();
+    hb1012Reply = null;
 
     /* Links to a committee or a sponsor, opened in a fresh browser */
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ savedAt: Date.now(), bills: fixture, meta: freshMeta }));
@@ -2982,7 +3051,7 @@ async function run() {
     ok("a report holds only the bill, the part of the page, its two public links, the check time and the text version: no search or saved bills",
       lines.join("|") === "Bill|Part of the page|FiscalLens page|Official page|Data checked|Bill text version"
       && new URL(pageLink).search === "?bill=HB1008", `${lines.join("|")} ${pageLink}`);
-    w.eval(`detailCache.set("HB1004", { status: "ok", data: { change_hash: bills.find((bill) => bill.bill_id === "HB1004").change_hash,
+    w.eval(`detailCache.set("HB1004", { status: "ok", data: { bill_id: "HB1004", change_hash: bills.find((bill) => bill.bill_id === "HB1004").change_hash,
       latest_text: { doc_id: 3051234, date: "2026-12-08", type: "Introduced" } } })`);
     const versioned = w.eval(`buildReport(bills.find((bill) => bill.bill_id === "HB1004"), "summary", "").body`);
     w.eval(`detailCache.delete("HB1004")`);

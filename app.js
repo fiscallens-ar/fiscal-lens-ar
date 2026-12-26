@@ -2340,7 +2340,7 @@ function recordSection(bill) {
       <div class="contact-context">
         <p class="state-alerts"><strong>Writing to them?</strong> Name the bill exactly, and add the section number if you mean one part of it.
           You choose who to write to and what to say, and you send it yourself. FiscalLens sends nothing and takes no side.</p>
-        <pre class="contact-text">${escapeHtml(contactText(bill, detailCache.get(bill.bill_id)?.data))}</pre>
+        <pre class="contact-text">${escapeHtml(contactText(bill, matchedDetails(bill)))}</pre>
         <button type="button" class="contact-copy">Copy the bill reference</button>
       </div>
       ${reportMarkup(bill)}
@@ -2518,6 +2518,10 @@ function latestActionRow(bill) {
  * newer details (or the reverse) and the latest entry agrees with the card.
  * ------------------------------------------------------------------ */
 const detailCache = new Map(); // bill_id -> { status: "ok" | "missing", data }; emptied when the list reloads
+/** The details only when they are this list's record of the bill: same bill, same change_hash, else null. Everything drawn from details goes through here (roadmap C10). */
+function matchedDetails(bill, result = detailCache.get(bill.bill_id)) {
+  return result?.status === "ok" && result.data.bill_id === bill.bill_id && (result.data.change_hash ?? null) === (bill.change_hash ?? null) ? result.data : null;
+}
 const HISTORY_RECENT_DAYS = 5; // dates shown at first; earlier ones wait behind a button
 
 function historySection(bill) {
@@ -2533,6 +2537,7 @@ function historySection(bill) {
 async function fetchDetails(billId) {
   const cached = detailCache.get(billId);
   if (cached) return cached;
+  const list = bills;
   let result;
   try {
     const response = await fetch(`./data/details/${encodeURIComponent(billId)}.json`, { cache: "no-cache" });
@@ -2549,7 +2554,7 @@ async function fetchDetails(billId) {
   } catch {
     result = { status: "error", detail: "the network request failed" };
   }
-  if (result.status !== "error") detailCache.set(billId, result);
+  if (result.status !== "error" && list === bills) detailCache.set(billId, result); // a reply begun under an older list isn't kept for this one
   return result;
 }
 
@@ -2557,27 +2562,28 @@ function historyBody(billId) {
   return modalContent.querySelector(`.history[data-history-for="${CSS.escape(billId)}"] .history-body`);
 }
 
-/** Loads and shows the open bill's history. An answer for a bill that is no longer open is dropped. */
+/** Loads and shows the open bill's history. An answer for a bill, or a copy of the list, that is no longer shown is dropped (roadmap C10). */
 async function loadHistory(bill) {
   const waiting = historyBody(bill.bill_id);
   if (!waiting) return;
   waiting.setAttribute("aria-busy", "true");
   const result = await fetchDetails(bill.bill_id);
   const body = historyBody(bill.bill_id);
-  if (!body || currentModalBillId !== bill.bill_id) return;
+  if (!body || currentModalBillId !== bill.bill_id || displayedBill !== bill) return;
   body.innerHTML = historyMarkup(bill, result);
   body.removeAttribute("aria-busy");
+  const details = matchedDetails(bill, result);
   const contact = modalContent.querySelector(".contact-text");
-  if (contact && result.status === "ok") contact.textContent = contactText(bill, result.data);
+  if (contact && details) contact.textContent = contactText(bill, details);
   // The full history can confirm an act number or a date the latest action alone doesn't give.
   const law = modalContent.querySelector("[data-law-row]");
-  if (law && result.status === "ok" && (result.data.change_hash ?? null) === (bill.change_hash ?? null)) {
-    law.outerHTML = lawRow(bill, entriesOf(result.data, "history", (entry) => isDay(entry.date) && isText(entry.action)),
-      entriesOf(result.data, "texts", (version) => isText(version.type)));
+  if (law && details) {
+    law.outerHTML = lawRow(bill, entriesOf(details, "history", (entry) => isDay(entry.date) && isText(entry.action)),
+      entriesOf(details, "texts", (version) => isText(version.type)));
   }
   // A saved bill: the first details seen set its text version; a newer one is known only once they arrive (roadmap I02).
   const saved = savedBills.get(bill.bill_id);
-  const textId = String(loadedLatestText(bill)?.doc_id ?? "");
+  const textId = String(loadedLatestText(bill, details)?.doc_id ?? "");
   if (saved && textId && !saved.textId) {
     savedBills.set(bill.bill_id, { ...saved, textId });
     persistSavedBills();
@@ -2745,7 +2751,17 @@ async function refreshForHistory(billId) {
   await loadBills();
   const fresh = findBill(billId);
   if (!fresh || !modal.open || currentModalBillId !== billId) return;
+  // Redrawing the bill keeps a report being written (roadmap C10).
+  const form = modalContent.querySelector(".report-form");
+  const draft = form && { open: form.closest("details").open, kind: reportKindChosen(), text: form.elements.details.value };
   openBill(fresh, { source: "refresh", track: false });
+  const again = modalContent.querySelector(".report-form");
+  if (draft && again) {
+    again.closest("details").open = draft.open;
+    const kind = again.querySelector(`input[name='report-kind'][value="${CSS.escape(draft.kind)}"]`);
+    if (kind) kind.checked = true;
+    again.elements.details.value = draft.text;
+  }
   jumpTo("history-heading");
 }
 
@@ -3096,9 +3112,8 @@ function fingerprint(text) {
 }
 
 /** The newest text version in this bill's loaded details (roadmap A02), when they match the list, or null. */
-function loadedLatestText(bill) {
-  const cached = detailCache.get(bill.bill_id);
-  const text = cached?.status === "ok" && (cached.data.change_hash ?? null) === (bill.change_hash ?? null) ? cached.data.latest_text : null;
+function loadedLatestText(bill, details = matchedDetails(bill)) {
+  const text = details?.latest_text;
   return text && Number.isInteger(text.doc_id) ? text : null;
 }
 
