@@ -351,14 +351,22 @@ def chamber_of(value):
 
 
 def whole_number(value):
-    """A non-negative whole number, or None."""
-    if isinstance(value, bool):
+    """A non-negative whole number, or None. A fraction is None, never rounded down (roadmap H09)."""
+    if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
         return None
     try:
         number = int(value)
     except (TypeError, ValueError):
         return None
     return number if number >= 0 else None
+
+
+def flag(value):
+    """LegiScan's documented 0/1 flag (passed, adopted) as False or True. Anything else, such as
+    null, true, 2, "yes" or 0.5, is unknown: None, never a guess either way (roadmap H09)."""
+    if type(value) is int or isinstance(value, str):
+        return {"0": False, "1": True}.get(str(value).strip())
+    return None
 
 
 def official_link(entry):
@@ -498,8 +506,8 @@ def document_entries(bill, field, label_keys):
         chamber = chamber_of(item.get("chamber"))
         if chamber:
             entry["chamber"] = chamber
-        if "adopted" in item:
-            entry["adopted"] = bool(whole_number(item.get("adopted")))
+        if flag(item.get("adopted")) is not None:  # unknown stays absent, never "not adopted"
+            entry["adopted"] = flag(item.get("adopted"))
         link = official_link(item)
         if link:
             entry["url"] = link
@@ -559,7 +567,9 @@ def vote_entries(bill):
     """Roll calls as LegiScan reports them: what the vote was on, the totals and its result.
 
     Each keeps its own description and result. Nothing here turns a passed
-    amendment vote into a claim that the bill passed (roadmap H04).
+    amendment vote into a claim that the bill passed (roadmap H04), and nothing
+    works a result out from the counts: counts that don't add up are kept as
+    reported for the validator to flag (roadmap H09).
     """
     entries = []
     for vote in listed(bill, "votes"):
@@ -574,8 +584,8 @@ def vote_entries(bill):
             count = whole_number(vote.get(source))
             if count is not None:
                 entry[key] = count
-        if vote.get("passed") is not None:
-            entry["passed"] = bool(whole_number(vote.get("passed")))
+        if flag(vote.get("passed")) is not None:
+            entry["passed"] = flag(vote.get("passed"))
         link = official_link(vote)
         if link:
             entry["url"] = link

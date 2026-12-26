@@ -137,6 +137,13 @@ def is_count(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
+def tally_over_total(vote):
+    """True when a roll call's counts add up to more than its total, so they can't all be right (roadmap H09)."""
+    if not isinstance(vote, dict) or not is_count(vote.get("total")):
+        return False
+    return sum(vote[key] for key in VOTE_COUNTS[:-1] if is_count(vote.get(key))) > vote["total"]
+
+
 def is_positive_id(value):
     return is_count(value) and value > 0
 
@@ -400,6 +407,8 @@ def validate_details(details, bills=None):
                 continue
             for index, entry in enumerate(entries):
                 errors.extend(f"{where}: {field}[{index}] {problem}" for problem in detail_entry_problems(field, entry))
+                if field == "votes" and tally_over_total(entry):  # LegiScan's numbers, so a warning: the site shows no tally for it
+                    warnings.append(f"{where}: votes[{index}] counts add up to more than its total of {entry['total']}")
         # The newest text version (roadmap A02): one of the listed texts, or null when they can't be put in order.
         latest = detail.get("latest_text")
         if latest is not None and (not isinstance(detail.get("texts"), list) or latest not in detail["texts"]):

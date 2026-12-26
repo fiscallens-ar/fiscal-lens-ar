@@ -270,6 +270,15 @@ class ValidateBillsTest(unittest.TestCase):
             errors, _ = self.detail_problems(**changes)
             self.assertTrue(any(fragment in message for message in errors), f"{fragment!r} not in {errors}")
 
+    def test_counts_over_their_total_warn_and_partial_counts_dont(self):
+        vote = {"date": "2027-02-02", "description": "Do Pass"}
+        errors, warnings = self.detail_problems(votes=[dict(vote, yea=9, nay=4, total=7)])
+        self.assertEqual(errors, [], "LegiScan's numbers warn; they don't stop the site from publishing")
+        self.assertTrue(any("votes[0] counts add up to more than its total of 7" in message for message in warnings), warnings)
+        for fine in (dict(vote, yea=9, total=100), dict(vote, yea=9, nay=4), dict(vote, yea=60, nay=40, total=100),
+                     dict(vote, yea=0, nay=0, not_voting=0, absent=0, total=0)):
+            self.assertEqual(self.detail_problems(votes=[fine]), ([], []), fine)
+
     def test_a_detail_file_for_another_version_or_a_missing_bill_only_warns(self):
         errors, warnings = self.detail_problems(change_hash="older")
         self.assertEqual(errors, [])

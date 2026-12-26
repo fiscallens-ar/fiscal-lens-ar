@@ -493,7 +493,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A meeting with no roll call cannot generate an all-absent list. Each unavailable state names what was checked and when.
   - **Needs** H04
 
-- [ ] **H09** · #109 · D3 · 6–12k · **Preserve unknown outcomes and check roll-call arithmetic**
+- [x] **H09** · #109 · D3 · 6–12k · **Preserve unknown outcomes and check roll-call arithmetic**
   - **P1 · M** · Fixture at scripts/fetch_bills.py:328,474,540–545, scripts/validate_bills.py:307 and app.js:2551. An unknown outcome becomes false, fractional counts truncate and 9 yes plus 4 no can accompany total 7. Respect documented 0/1 flags, reject fractional counts and distinguish unavailable adoption from rejection. Preserve the record link.
   - **Complete when** Exercise null, boolean, string, 2, fractional, zero and missing values. Impossible totals raise a validation diagnostic and no confident tally is rendered. Partial counts stay partial. Never deduce passage from arithmetic. Test both votes and amendments.
   - **Needs** H04

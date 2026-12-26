@@ -2714,20 +2714,23 @@ function timelineEvent(entry, isLatest, billId) {
 /** One roll call: what it was on, the totals LegiScan gives, and the result reported for that motion. */
 /** One roll call on its own motion (roadmap H04). Without its own official link, it points to the bill page's votes. */
 function voteMarkup(vote, bill) {
-  const counts = [["yea", "yes"], ["nay", "no"], ["not_voting", "not voting"], ["absent", "absent"]]
-    .filter(([key]) => Number.isInteger(vote[key]) && vote[key] >= 0)
-    .map(([key, label]) => `${vote[key]} ${label}`).join(", ");
+  const shown = [["yea", "yes"], ["nay", "no"], ["not_voting", "not voting"], ["absent", "absent"]]
+    .filter(([key]) => Number.isInteger(vote[key]) && vote[key] >= 0);
+  // Counts that add up to more than the total can't all be right, so none is shown as a tally (roadmap H09).
+  const overTotal = Number.isInteger(vote.total) && shown.reduce((sum, [key]) => sum + vote[key], 0) > vote.total;
+  const counts = overTotal ? "" : shown.map(([key, label]) => `${vote[key]} ${label}`).join(", ");
+  const unclear = overTotal ? ` Its counts in LegiScan's copy add up to more than the total of ${vote.total}, so they aren't shown.` : "";
   const result = vote.passed === true ? " Reported result: passed." : vote.passed === false ? " Reported result: failed." : "";
   const where = vote.chamber === "House" || vote.chamber === "Senate" ? ` · ${vote.chamber}` : "";
   const record = documentLink(vote.url, "Roll call")
     || ` <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Roll call on the official bill page${NEW_TAB_MARK}</a>`;
-  return `<li>${dayOf(vote)}${escapeHtml(where)} · <strong>${escapeHtml(vote.description)}</strong>${counts ? `: ${escapeHtml(counts)}.` : "."}${escapeHtml(result)}${record}</li>`;
+  return `<li>${dayOf(vote)}${escapeHtml(where)} · <strong>${escapeHtml(vote.description)}</strong>${counts ? `: ${escapeHtml(counts)}.` : "."}${escapeHtml(unclear)}${escapeHtml(result)}${record}</li>`;
 }
 
 function amendmentMarkup(item) {
   const label = isText(item.title) ? item.title : item.description;
   const where = item.chamber === "House" || item.chamber === "Senate" ? ` (${item.chamber})` : "";
-  const state = item.adopted === true ? " Adopted." : item.adopted === false ? " Not adopted." : "";
+  const state = item.adopted === true ? " Adopted." : item.adopted === false ? " Not adopted." : " Whether it was adopted isn't in LegiScan's copy.";
   const about = isText(item.title) && isText(item.description) ? ` <span class="record-explainer">${escapeHtml(item.description)}</span>` : "";
   return `<li>${escapeHtml(label)}${escapeHtml(where)}${datedLabel(item)}.${escapeHtml(state)}${about}${documentLink(item.url, "Read it")}</li>`;
 }

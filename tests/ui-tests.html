@@ -2491,10 +2491,13 @@ async function run() {
       "details/HB1020.json": () => w.Promise.resolve(jsonResponse(w, {
         version: 2, bill_id: "HB1020", change_hash: byId.HB1020.change_hash, history: [{ date: "2027-02-03", action: "Filed", chamber: "House" }],
         votes: [
-          { date: "2027-02-10", description: "Amendment No. 1", chamber: "House", yea: 60, nay: 30, passed: true, url: rollCall },
+          { date: "2027-02-10", description: "Amendment No. 1", chamber: "House", yea: 60, nay: 30, total: 100, passed: true, url: rollCall },
           { date: "2027-02-12", description: "Third reading and final passage", chamber: "House", yea: 40, nay: 55, passed: false },
           { date: "2027-02-13", description: "Motion to expunge the vote", chamber: "House" },
+          { date: "2027-02-14", description: "Motion to reconsider", chamber: "House", yea: 9, nay: 4, total: 7, passed: true, url: rollCall },
         ],
+        amendments: [{ date: "2027-02-09", title: "House Amendment No. 1", chamber: "House" },
+          { date: "2027-02-09", title: "House Amendment No. 2", chamber: "House", adopted: false }],
       })),
       "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
     });
@@ -2514,6 +2517,12 @@ async function run() {
     ok("a vote recorded without counts shows no numbers and no one as absent, and the list says these are totals (H08)",
       /^Feb 13, 2027 · House · Motion to expunge the vote\. Roll call on the official bill page/.test(tallies[2]?.text) && !/absent|\d+ (?:yes|no)/.test(tallies[2]?.text)
       && /These are totals; the roll call shows how each member voted\./.test(view.querySelector(".history").textContent), JSON.stringify(tallies));
+    ok("counts over their total show no tally, just the reported result and the roll call; partial counts stay as reported (H09)",
+      /^Feb 14, 2027 · House · Motion to reconsider\. Its counts in LegiScan's copy add up to more than the total of 7, so they aren't shown\. Reported result: passed\. Roll call/.test(tallies[3]?.text) && !/\d+ (?:yes|no)/.test(tallies[3]?.text)
+      && tallies[3]?.link === rollCall && /: 60 yes, 30 no\. Reported/.test(tallies[0]?.text), JSON.stringify(tallies));
+    ok("an amendment with no recorded outcome says so, apart from one that wasn't adopted (H09)",
+      /House Amendment No\. 1 \(House\), Feb 9, 2027\. Whether it was adopted isn't in LegiScan's copy\./.test(spaces(view.querySelector(".history").textContent))
+      && /House Amendment No\. 2 \(House\), Feb 9, 2027\. Not adopted\./.test(spaces(view.querySelector(".history").textContent)), spaces(view.querySelector(".history").textContent));
     ok("a step FiscalLens can't read with certainty gets no guess about who acts next, just the official page (G02)",
       /^FiscalLens can't tell from the record it has, so it doesn't guess\. The official bill page/.test(recordRow(view, "Who acts next")), recordRow(view, "Who acts next"));
     await closeBill();

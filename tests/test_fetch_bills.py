@@ -769,6 +769,20 @@ class OddDetailValuesTest(unittest.TestCase):
         votes = fetch_bills.vote_entries({"votes": [{"date": "2027-02-02", "desc": "Do Pass", "yea": "7", "nay": -1, "nv": None}]})
         self.assertEqual(votes, [{"date": "2027-02-02", "description": "Do Pass", "yea": 7}])
 
+    def test_outcomes_are_documented_flags_and_counts_are_never_rounded(self):
+        # LegiScan documents passed and adopted as 0 or 1. Anything else is unknown and left out, never a rejection (roadmap H09).
+        cases = [(1, True), (0, False), ("1", True), (" 0 ", False), (None, None), (True, None), (False, None), ("yes", None),
+                 (2, None), (0.5, None), (1.0, None), (..., None)]
+        for value, expected in cases:
+            vote = fetch_bills.vote_entries({"votes": [{"date": "2027-02-02", "desc": "Do Pass", **({} if value is ... else {"passed": value})}]})[0]
+            amendment = fetch_bills.document_entries({"amendments": [{"date": "2027-01-30", "title": "House Amendment No. 1",
+                                                                      **({} if value is ... else {"adopted": value})}]}, "amendments", ("title", "description"))[0]
+            self.assertEqual((vote.get("passed", "absent"), amendment.get("adopted", "absent")),
+                             (expected, expected) if expected is not None else ("absent", "absent"), value)
+        votes = fetch_bills.vote_entries({"votes": [{"date": "2027-02-02", "desc": "Do Pass", "yea": 9.7, "nay": 4.0, "nv": float("inf"), "absent": 0, "total": 7}]})
+        self.assertEqual(votes, [{"date": "2027-02-02", "description": "Do Pass", "nay": 4, "absent": 0, "total": 7}],
+                         "a fraction is left out, not rounded down; zero is kept; no result is worked out from the counts")
+
 
 class SummaryWalkthroughTest(unittest.TestCase):
     """about.html#how-summaries-are-made describes this importer (roadmap K02); keep the two in step."""
