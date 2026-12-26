@@ -113,6 +113,7 @@ const loadError = document.querySelector("#load-error");
 const loadErrorMessage = document.querySelector("#load-error-message");
 const loadErrorDetail = document.querySelector("#load-error-detail");
 const retryLoad = document.querySelector("#retry-load");
+const startupFallback = document.querySelector("#startup-fallback");
 const billNotice = document.querySelector("#bill-notice");
 const billNoticeText = document.querySelector("#bill-notice-text");
 const dataNotice = document.querySelector("#data-notice");
@@ -196,7 +197,7 @@ let loadController = null;
 function readSnapshot() {
   try {
     const saved = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || "null");
-    if (!saved || !Array.isArray(saved.bills) || typeof saved.savedAt !== "number") return null;
+    if (!saved || typeof saved.savedAt !== "number" || listProblem(saved.bills, saved.meta)) return null;
     const age = Date.now() - saved.savedAt;
     if (age < -60000 || age > SNAPSHOT_FALLBACK_MS) return null; // from the future, or stale beyond use
     return saved;
@@ -216,6 +217,19 @@ function saveSnapshot(data, meta) {
   } catch {
     // Storage full or blocked: the site works without the saved copy.
   }
+}
+
+/** Why a list and its meta can't stand in for a usable one, or "" when they can (roadmap L10). The network's
+ * pair and the saved pair are checked alike, and a bad pair is refused together: nothing is saved or shown from it. */
+function listProblem(data, meta) {
+  if (!Array.isArray(data)) return "data/bills.json is not a JSON list";
+  if (data.length === 0) return "the bill list is empty";
+  if (!data.every((bill) => bill && typeof bill === "object" && /^[A-Z]{2,4}\d{1,5}$/.test(String(bill.bill_id)) && typeof bill.title === "string")) {
+    return "some of its records can't be read";
+  }
+  if (new Set(data.map((bill) => bill.bill_id)).size !== data.length) return "it lists a bill twice";
+  if (meta && "bill_count" in meta && meta.bill_count !== data.length) return `it has ${data.length} bills, but its record says ${meta.bill_count}`;
+  return "";
 }
 
 /** Fetches data/bills.json. Every failure becomes a LoadError that says what to do next. */
@@ -304,6 +318,8 @@ async function loadBills({ preferCache = false } = {}) {
   try {
     const [data, meta] = await Promise.all([fetchBills(controller.signal), fetchMeta(controller.signal)]);
     if (sequence !== loadSequence) return; // a newer load owns the page now
+    const problem = listProblem(data, meta);
+    if (problem) throw new LoadError("The bill list that arrived can't be used. Try again. If it keeps happening, the problem is on our side, not yours.", problem);
     saveSnapshot(data, meta);
     applySnapshot(data, meta, { kind: "network" });
   } catch (error) {
@@ -332,6 +348,7 @@ async function loadBills({ preferCache = false } = {}) {
 /** Puts a loaded list on screen, from the network or a saved copy. */
 function applySnapshot(data, meta, source) {
   renderedListKey = ""; // a newly loaded list starts again from its first batch
+  startupFallback.hidden = true; // a list is on screen: the way around it is no longer needed
   // Pre-compute display fields once instead of on every render.
   // `calculator` comes only from VERIFIED_CALCULATORS (never from the data file's
   // calculator_id); see the Calculators section for why.
@@ -425,6 +442,7 @@ function showLoadError(error) {
   resultsCount.textContent = "";
   // Un-hide first, then fill in: a live region announces text that changes while it is shown.
   loadError.hidden = false;
+  startupFallback.hidden = false; // a first visit still reaches every bill: the plain list and the legislature's lookup
   loadErrorMessage.textContent = error instanceof LoadError
     ? error.userMessage
     : "Something went wrong while showing the bills. Try again.";

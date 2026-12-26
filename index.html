@@ -225,18 +225,6 @@
     </div>
 
     <section aria-label="Bills list">
-      <noscript>
-        <div class="noscript-note">
-          <p>FiscalLens needs JavaScript to search and filter this list. Without it, read the
-            <a href="./data/bills.html">plain list of every bill</a>, or open a bill on the legislature's own site:</p>
-          <form class="state-lookup" action="https://arkleg.state.ar.us/Bills/Detail" method="get">
-            <label for="state-lookup-id">Bill number, such as SB9</label>
-            <input id="state-lookup-id" name="id" required pattern="[A-Za-z]{2,4}[0-9]{1,4}" autocomplete="off" spellcheck="false">
-            <input type="hidden" name="ddBienniumSession" value="2027/2027R">
-            <button class="button-primary" type="submit">Open on arkleg.state.ar.us</button>
-          </form>
-        </div>
-      </noscript>
       <!-- The Saved view (shown once a bill is saved on this device), a link to this list, and a CSV download. -->
       <div class="list-toolbar">
         <div id="view-switch" class="view-switch" role="group" aria-label="Which bills to show" hidden>
@@ -286,6 +274,17 @@
           <p id="load-error-detail" class="load-error-detail"></p>
         </div>
         <button id="retry-load" class="button-primary" type="button">Try again</button>
+      </div>
+      <!-- Ordinary markup, not <noscript>, so it also serves a first visit whose list can't load (roadmap L10).
+           app.js hides it once a list is on screen; the class gives it the notice's look. -->
+      <div id="startup-fallback" class="noscript-note">
+        <p>If the list doesn't appear, read the <a href="./data/bills.html">plain list of every bill</a>, or open a bill on the legislature's own site:</p>
+        <form class="state-lookup" action="https://arkleg.state.ar.us/Bills/Detail" method="get">
+          <label for="state-lookup-id">Bill number, such as SB9</label>
+          <input id="state-lookup-id" name="id" required pattern="[A-Za-z]{2,4}[0-9]{1,4}" autocomplete="off" spellcheck="false">
+          <input type="hidden" name="ddBienniumSession" value="2027/2027R">
+          <button class="button-primary" type="submit">Open on arkleg.state.ar.us</button>
+        </form>
       </div>
     </section>
   </main>

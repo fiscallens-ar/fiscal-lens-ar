@@ -734,7 +734,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **P0 · L** · Fixture at tests/ui-tests.html:2325–2363,2497–2525. One valid SB13 rewrite broke four checks because they assume all reviews still match and no provenance exists. Move behavior tests to deterministic data with explicit matching and nonmatching reviews. Use dataset-independent invariants for the real snapshot. Keep the release gate strict.
   - **Complete when** Run tests/run_browser_tests.py on the checkout and isolated copies with new provenance, a stale review, no reviews, pending text and a suspended calculator. No wait depends on legacy data. A deliberately wrong review label still fails. Use no live services.
 
-- [ ] **L10** · #106 · D3 · 6–12k · **Validate the list before replacing a usable browser copy**
+- [x] **L10** · #106 · D3 · 6–12k · **Validate the list before replacing a usable browser copy**
   - **P1 · M** · Observed with app.js:191–251,300–337. HTTP 200 containing [] overwrote a cached list of 50 and rendered zero results. Validate network and cached candidates for shape, duplicate IDs, usable records and available metadata consistency before committing. Reject a bad pair together and retain the retry path.
   - **Complete when** Mock empty, malformed, duplicate, wrong-count and valid payloads, both warm and cold. Only a valid replacement changes storage. A fallback names its age, first visits see retry and state lookup, and a genuine zero-result search still works.
   - **Needs** A08

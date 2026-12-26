@@ -161,7 +161,9 @@ async function run() {
         : checked ? `${n(checked)} ha(s|ve) been checked by a person against the official bill page\\.$` : "None has been checked by a person yet\\.$"));
   };
   const byId = Object.fromEntries(data.map((bill) => [bill.bill_id, bill]));
-  const freshMeta = { ...meta, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
+  // No bill_count: tests pair this with lists of their own, and the page refuses a list its record miscounts (L10).
+  const { bill_count: _count, ...uncounted } = meta;
+  const freshMeta = { ...uncounted, last_checked: hoursAgo(2), last_changed: hoursAgo(2) };
   // The test page and the site share an origin, so this clears what earlier runs saved.
   localStorage.removeItem(SNAPSHOT_KEY);
   localStorage.removeItem(THEME_KEY);
@@ -770,6 +772,60 @@ async function run() {
     await until(() => !/saved on this device/.test($("#data-notice-text").textContent));
     ok("Try again, once back online, swaps in the live list",
       !/saved on this device/.test($("#data-notice-text").textContent) && $("#data-notice-retry").hidden && allListed());
+  }
+
+  /* --- A list that arrives but can't be used never replaces a usable copy (L10) --- */
+  {
+    const good = w.localStorage.getItem(SNAPSHOT_KEY);
+    const { title: _dropped, ...untitled } = data[1];
+    const payloads = {
+      "an empty list": [[], freshMeta], // no count to contradict it: only emptiness refuses it
+      "a file that isn't a list": [{ bills: data }, meta],
+      "a bill listed twice": [[...data, data[0]], { ...meta, bill_count: data.length + 1 }],
+      "a count its record contradicts": [data, { ...meta, bill_count: data.length + 1 }],
+      "a record that can't be read": [[data[0], untitled, ...data.slice(2)], meta],
+    };
+    const serve = (list, listMeta) => mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, list)), "meta.json": () => w.Promise.resolve(jsonResponse(w, listMeta)),
+    });
+    const warm = [];
+    for (const [name, [list, listMeta]] of Object.entries(payloads)) {
+      serve(list, listMeta);
+      await w.loadBills();
+      if (!(w.eval("dataSource?.kind") === "fallback" && allListed() && w.localStorage.getItem(SNAPSHOT_KEY) === good && $("#startup-fallback").hidden
+        && /^The latest list didn't load \(.+\), so this is a copy saved on this device on/.test(spaces($("#data-notice-text").textContent)))) warm.push(name);
+    }
+    ok("after a good visit, an empty, unreadable, doubled or miscounted list leaves the saved copy on screen and in storage, and says why (L10)",
+      warm.length === 0, warm.join(", "));
+    w.localStorage.removeItem(SNAPSHOT_KEY);
+    const cold = [];
+    for (const [name, [list, listMeta]] of Object.entries(payloads)) {
+      serve(list, listMeta);
+      await w.loadBills();
+      if (!(!$("#load-error").hidden && !$("#retry-load").hidden && w.localStorage.getItem(SNAPSHOT_KEY) === null && !d.querySelector(".bill-card")
+        && !$("#startup-fallback").hidden && !!$("#startup-fallback a[href='./data/bills.html']") && !!$("#startup-fallback form.state-lookup"))) cold.push(name);
+    }
+    ok("on a first visit the same lists save nothing and show Try again, the plain list and the legislature's own lookup (L10)",
+      cold.length === 0, `${cold.join(", ")} | ${spaces($("#load-error").textContent)}`);
+    serve(data, freshMeta);
+    await w.loadBills();
+    await until(() => allListed());
+    const kept = JSON.parse(w.localStorage.getItem(SNAPSHOT_KEY) || "{}");
+    ok("only a list that holds up replaces the saved copy, and the way around a missing list then goes (L10)",
+      kept.bills?.length === data.length && kept.meta?.last_checked === freshMeta.last_checked && $("#load-error").hidden && $("#startup-fallback").hidden);
+    // A saved copy is checked the same way before it stands in for the list (L10).
+    w.localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ savedAt: Date.now(), bills: [...data, data[0]], meta: freshMeta }));
+    mockFetch(w, { "bills.json": () => w.Promise.reject(new w.TypeError("Failed to fetch")), "meta.json": () => w.Promise.reject(new w.TypeError("Failed to fetch")) });
+    await w.loadBills();
+    ok("a saved copy that lists a bill twice isn't shown during an outage; Try again and the lookup are (L10)",
+      !$("#load-error").hidden && !$("#startup-fallback").hidden && !d.querySelector(".bill-card") && w.eval("dataSource?.kind") !== "fallback");
+    serve(data, freshMeta);
+    await w.loadBills();
+    await until(() => allListed());
+    w.setQuery("zzqqxx");
+    ok("a search that matches nothing still says so plainly (L10)",
+      !$("#empty-state").hidden && /^No bills found/.test(spaces($("#empty-state").textContent)) && /FiscalLens has \d+ bills so far/.test($("#empty-state").textContent));
+    w.setQuery("");
   }
 
   /* --- Overlapping loads: a slow old response never overwrites a newer one --- */
