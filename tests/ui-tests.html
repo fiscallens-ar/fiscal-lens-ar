@@ -1055,6 +1055,85 @@ async function run() {
     await wait(60);
   }
 
+  /* --- A bill number the Legislature lists but FiscalLens doesn't have yet (F12) ----------- */
+  {
+    const searchBox = $("#search");
+    const empty = $("#empty-state");
+    const note = $("#search-note");
+    const realFetch = w.fetch;
+    const shown = (element) => (element.hidden ? "" : spaces(element.innerText.replace(/\u00a0?↗\s*\(opens in a new tab\)/g, "")));
+    const checked = hoursAgo(3);
+    const kinds = ["HB", "SB", "HJR", "SJR", "HCR", "SCR", "HR", "SR", "HMR", "SMR"];
+    const base = { version: 1, session: "2027R", checked, kinds, status: "ok", attempted: checked, lag_hours: 48, counts: {}, extra: [],
+      delayed: [{ bill_id: "SB14", first_seen: checked }, { bill_id: "SB1", first_seen: checked }], missing: [{ bill_id: "SB16", first_seen: hoursAgo(80) }] };
+    const load = async (list, coverage) => {
+      mockFetch(w, {
+        "bills.json": () => w.Promise.resolve(jsonResponse(w, list)),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, { ...freshMeta, bill_count: list.length })),
+        "coverage.json": () => w.Promise.resolve(jsonResponse(w, coverage)),
+      });
+      w.eval("coverage = null");
+      w.loadBills();
+      await until(() => w.eval("bills.length") === list.length && w.eval("coverage") !== null);
+    };
+    const when = "[A-Z][a-z]{2} \\d{1,2}, \\d{1,2}:\\d{2} [AP]M C[SD]T";
+    const withoutSB14 = data.filter((bill) => bill.bill_id !== "SB14");
+    type(w, searchBox, "SB14");
+    await load(withoutSB14, base); // the comparison arrives after the list, with SB14 already searched for
+    ok("SB14, on the Legislature's list at the last comparison but not here yet, gets that comparison's time and its official page, not a made-up card",
+      cardsShown(d).length === 0 && new RegExp(`^SB 14 isn't in FiscalLens yet The Legislature's list had SB 14 when FiscalLens last compared, ${when}, but it isn't here yet\\. `
+        + "New filings can take up to 48 hours to reach FiscalLens\\. Look up SB 14 on arkleg\\.state\\.ar\\.us$").test(shown(empty))
+      && empty.querySelector("a")?.href === w.officialBillUrl("SB14") && !empty.querySelector("[data-report-missing]"), shown(empty));
+    type(w, searchBox, "SB 14");
+    ok("...typed with a space too", /^SB 14 isn't in FiscalLens yet The Legislature's list had SB 14 /.test(shown(empty)), shown(empty));
+    type(w, searchBox, "SB16");
+    ok("SB16, still not here after the 48 hours, says it is overdue",
+      /^SB 16 isn't in FiscalLens yet The Legislature's list had SB 16 when FiscalLens last compared, .*, and it's still missing here after 48 hours\. Look up SB 16 on arkleg\.state\.ar\.us$/.test(shown(empty)), shown(empty));
+    type(w, searchBox, "SB1");
+    ok("SB1, listed too, keeps the bills whose numbers start with it, and the note says SB 1 is on its way",
+      cardsShown(d).length > 0 && cardsShown(d).every((id) => id.startsWith("SB1")) && new RegExp(`^No bill numbered SB 1 is in FiscalLens\\. The Legislature's list had SB 1 when FiscalLens last compared, ${when}, `
+        + "but it isn't here yet\\. New filings can take up to 48 hours to reach FiscalLens\\. Showing bills whose numbers start with SB 1\\. Look up SB 1 on arkleg\\.state\\.ar\\.us$").test(shown(note)), shown(note));
+    type(w, searchBox, "SB161");
+    ok("a number that only starts like a listed one (SB161) can't borrow its message: the usual 'No bills found', with the report link",
+      /^No bills found/.test(shown(empty)) && !!empty.querySelector("[data-report-missing='SB161']") && !/Legislature's list/.test(shown(empty)), shown(empty));
+    await load(withoutSB14, { ...base, status: "unavailable" });
+    type(w, searchBox, "SB14");
+    ok("if the latest try couldn't read the Legislature's lists, it says this is the last comparison",
+      /but it isn't here yet\. New filings can take up to 48 hours to reach FiscalLens\. The latest try couldn't read those lists, so this is the last comparison\. Look up SB 14/.test(shown(empty)), shown(empty));
+    await load(withoutSB14, { ...base, checked: hoursAgo(100), attempted: hoursAgo(100) });
+    type(w, searchBox, "SB14");
+    ok("...and if no comparison has run since, that it may be out of date",
+      /New filings can take up to 48 hours to reach FiscalLens\. No comparison has run since, so it may be out of date\. Look up SB 14/.test(shown(empty)), shown(empty));
+    mockFetch(w, {
+      "bills.json": () => w.Promise.reject(new w.TypeError("offline")),
+      "meta.json": () => w.Promise.reject(new w.TypeError("offline")),
+      "coverage.json": () => w.Promise.resolve(jsonResponse(w, base)),
+    });
+    w.loadBills();
+    await until(() => w.eval("dataSource?.kind") === "fallback");
+    type(w, searchBox, "SB14");
+    ok("an older copy shown during an outage makes no claim from the comparison", /^No bills found/.test(shown(empty)), shown(empty));
+
+    const other = w.eval("categories").find((category) => category !== "All" && category !== byId.SB14.category);
+    const neither = w.eval("categories").find((category) => category !== "All" && category !== byId.SB14.category && category !== other);
+    await load([...data, { ...byId.SB14, bill_id: "SB140", title: "A copy of SB14 under a new number", category: other }], base);
+    type(w, searchBox, "SB14");
+    ok("once SB14 arrives, its card comes first and the comparison that named it isn't mentioned",
+      JSON.stringify(cardsShown(d)) === '["SB14","SB140"]' && !/Legislature's list/.test(shown(note) + shown(empty)), `${cardsShown(d)} | ${shown(note)}`);
+    [...d.querySelectorAll("#category-filters .pill")].find((pill) => pill.dataset.category === other).click();
+    ok("with a topic that hides SB14 but not SB140, the note says SB14 is here but filtered out, never that it is missing",
+      JSON.stringify(cardsShown(d)) === '["SB140"]' && /^SB 14 is in FiscalLens, but your filters hide it\. Showing bills whose numbers start with SB 14\./.test(shown(note)), shown(note));
+    [...d.querySelectorAll("#category-filters .pill")].find((pill) => pill.dataset.category === neither).click();
+    ok("...and with one that hides both, the page offers to loosen that filter",
+      cardsShown(d).length === 0 && /2 bills match “SB14”, but your filters hide them\./.test(shown(empty)) && !!empty.querySelector("[data-loosen='category']")
+      && !/Legislature's list/.test(shown(empty)), shown(empty));
+    empty.querySelector("[data-loosen='category']").click();
+    type(w, searchBox, "");
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => allListed());
+  }
+
   /* --- Coverage against the Legislature's own lists (A07) ---------------------------- */
   {
     const line = $("#data-coverage");

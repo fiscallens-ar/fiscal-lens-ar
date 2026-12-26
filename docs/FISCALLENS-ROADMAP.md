@@ -398,7 +398,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Browser tests find HB1014 by income tax, CPI and standard deduction, link the cited section and avoid matching a rate cut. A changed source removes its phrases. No full-text payload loads and one bill counts once.
   - **Needs** B05
 
-- [ ] **F12** · #125 · D2 · 3–6k · **Route a missing bill number to the known filing**
+- [x] **F12** · #125 · D2 · 3–6k · **Route a missing bill number to the known filing**
   - **P1 · S** · Observed at app.js:514,1518. Coverage names SB14 and SB15 as delayed while a search for SB14 returns zero. Reuse a validated coverage entry in empty and partial-number states. Give the exact state link and comparison date without manufacturing a result.
   - **Complete when** Test SB14, SB 14, SB1, delayed, overdue, unavailable and newly arrived fixtures. A local exact hit supersedes yesterday’s gap, a filtered-out hit keeps its filter recovery and similar numbers cannot impersonate a missing ID.
   - **Needs** A07, F08

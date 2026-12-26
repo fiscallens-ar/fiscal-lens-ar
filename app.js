@@ -56,6 +56,8 @@ let formMatches = new Map();
 let historyBackPending = false;
 /** data/meta.json: when the sync bot last checked LegiScan successfully. Null if unknown. */
 let dataMeta = null;
+/** data/coverage.json, the last comparison with the Legislature's own lists (A07), once it reads as valid. */
+let coverage = null;
 /** Where the current list came from: { kind: "network" | "cache" | "fallback", savedAt, reason }. */
 let dataSource = null;
 
@@ -428,8 +430,12 @@ function applySnapshot(data, meta, source) {
   dataMeta = isUsableMeta(meta) ? meta : null;
   dataSource = source;
   // An older copy kept for an outage doesn't get today's comparison; the published list does, fresh or reused.
-  if (source.kind === "fallback") dataCoverage.hidden = true;
-  else loadCoverage();
+  if (source.kind === "fallback") {
+    dataCoverage.hidden = true;
+    coverage = null;
+  } else {
+    loadCoverage();
+  }
   loadReviews();
 
   const focusWasOnRetry = document.activeElement === retryLoad;
@@ -571,6 +577,8 @@ async function loadCoverage() {
   }
   dataCoverage.innerHTML = coverageMarkup(data);
   dataCoverage.hidden = dataCoverage.innerHTML === "";
+  coverage = dataCoverage.hidden ? null : data; // coverageMarkup draws nothing for a comparison that doesn't read as valid
+  renderBills(); // a bill number already searched for may be one it names (F12)
 }
 
 /** A missing review file doesn't mean nobody has checked any summaries (K11). */
@@ -698,12 +706,39 @@ function summaryReview(bill) {
 /** How old a comparison can be and still back "every measure is here": it runs about once a day (roadmap A13). */
 const COVERAGE_CURRENT_HOURS = 48;
 
+/** The bill number of an entry in coverage.json's lists: "SB14" or { bill_id: "SB14", first_seen }. */
+function coverageId(entry) {
+  return String((typeof entry === "string" ? entry : entry?.bill_id) ?? "");
+}
+
+/** The comparison is recent and read the Legislature's lists in full. */
+function coverageCurrent(data) {
+  const age = Date.now() - Date.parse(data.checked);
+  return data.status === "ok" && age >= -CLOCK_SKEW_MS && age <= COVERAGE_CURRENT_HOURS * 3600000;
+}
+
+/**
+ * What the last comparison says about a bill number that isn't in FiscalLens (roadmap F12), with its date, or "".
+ * Only that exact number counts. Callers ask only about numbers not in the list, so a bill that has arrived since wins.
+ */
+function coverageGapText(number) {
+  if (!coverage) return "";
+  const late = coverage.missing.some((entry) => coverageId(entry) === number);
+  if (!late && !coverage.delayed.some((entry) => coverageId(entry) === number)) return "";
+  const id = billRef(formatBillId(number));
+  const hours = Number(coverage.lag_hours) || 48;
+  const when = escapeHtml(formatArkansasTime(new Date(Date.parse(coverage.checked))));
+  const status = coverage.status === "unavailable" ? " The latest try couldn't read those lists, so this is the last comparison."
+    : coverageCurrent(coverage) ? "" : " No comparison has run since, so it may be out of date.";
+  return `The Legislature's list had ${id} when FiscalLens last compared, ${when}, ${late
+    ? `and it's still missing here after ${hours} hours.`
+    : `but it isn't here yet. New filings can take up to ${hours} hours to reach FiscalLens.`}${status}`;
+}
+
 function coverageMarkup(data) {
   const checked = Date.parse(data?.checked);
   if (!data || typeof data !== "object" || Number.isNaN(checked) || !["delayed", "missing", "extra"].every((field) => Array.isArray(data[field]))) return "";
-  const ids = (field) => (Array.isArray(data[field]) ? data[field] : [])
-    .map((entry) => String((typeof entry === "string" ? entry : entry?.bill_id) ?? ""))
-    .filter((id) => /^[A-Z]{2,4}\d{1,5}$/.test(id));
+  const ids = (field) => data[field].map(coverageId).filter((id) => /^[A-Z]{2,4}\d{1,5}$/.test(id));
   const links = (list) => list.slice(0, 8)
     .map((id) => `<a href="${escapeAttribute(officialBillUrl(id))}" target="_blank" rel="noopener noreferrer">${escapeHtml(formatBillId(id))}${NEW_TAB_MARK}</a>`)
     .join(", ") + (list.length > 8 ? ` and ${list.length - 8} more` : "");
@@ -711,8 +746,7 @@ function coverageMarkup(data) {
   const hours = Number(data.lag_hours) || 48;
   const [delayed, missing, extra] = [ids("delayed"), ids("missing"), ids("extra")];
   // "Every measure is here" only from a comparison that read every kind in full, recently (roadmap A13).
-  const age = Date.now() - checked;
-  const current = data.status === "ok" && age >= -CLOCK_SKEW_MS && age <= COVERAGE_CURRENT_HOURS * 3600000;
+  const current = coverageCurrent(data);
   const complete = Array.isArray(data.kinds) && Object.keys(MEASURE_NAMES).every((kind) => data.kinds.includes(kind));
   const when = escapeHtml(formatArkansasTime(new Date(checked)));
   const parts = [`Checked against the Legislature's own lists ${when}:`];
@@ -1810,7 +1844,10 @@ function renderSearchNote(search) {
   if (search.billNumber && visibleBills.length > 0
     && !visibleBills.some((bill) => bill.bill_id.toUpperCase() === search.billNumber)) {
     const label = formatBillId(search.billNumber);
-    parts.push(`No bill numbered <strong>${billRef(label)}</strong> is in FiscalLens. Showing bills whose numbers start with ${billRef(label)}. `
+    const hidden = bills.some((bill) => bill.bill_id.toUpperCase() === search.billNumber);
+    parts.push(`${hidden ? `<strong>${billRef(label)}</strong> is in FiscalLens, but your filters hide it.`
+      : `No bill numbered <strong>${billRef(label)}</strong> is in FiscalLens.${coverageGapText(search.billNumber) ? ` ${coverageGapText(search.billNumber)}` : ""}`} `
+      + `Showing bills whose numbers start with ${billRef(label)}. `
       + `<a href="${escapeAttribute(officialBillUrl(search.billNumber))}" target="_blank" rel="noopener noreferrer">Look up ${billRef(label)} on arkleg.state.ar.us${NEW_TAB_MARK}</a>`);
   }
   const byForm = exactOnly ? [] : visibleBills.filter((bill) => formMatches.has(bill.bill_id));
@@ -1924,7 +1961,8 @@ function renderEmptyState(search, queryMatches) {
     const missing = number
       ? `<p class="empty-report">Think FiscalLens should have it? <a href="${escapeAttribute(missingBillReportUrl(number))}" target="_blank" rel="noopener noreferrer" data-report-missing="${escapeAttribute(number)}">Report ${billRef(formatBillId(number))} as missing on GitHub${NEW_TAB_MARK}</a></p>`
       : "";
-    html = `<h2>No bills found</h2>
+    const gap = number ? coverageGapText(number) : "";
+    html = gap ? `<h2>${billRef(formatBillId(number))} isn't in FiscalLens yet</h2><p>${gap}</p><div class="empty-actions">${official}</div>` : `<h2>No bills found</h2>
       <p>Nothing in FiscalLens matches ${quoted || "that search"}${savedOnly ? " among your saved bills" : ""}. FiscalLens has ${bills.length.toLocaleString("en-US")} ${bills.length === 1 ? "bill" : "bills"} so far, and the legislature's site has every one that has been filed.</p>
       <div class="empty-actions">${exactButton}${official}</div>${missing}`;
   }
