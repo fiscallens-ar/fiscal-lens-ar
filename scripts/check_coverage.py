@@ -5,6 +5,7 @@ Legislature's list of each kind of measure in the 2027 regular session (20 to a
 page) and writes data/coverage.json:
 
   checked    when the lists were last read in full (UTC), or null before the first time
+  kinds      the kinds of measure that comparison read, every page of each
   status     "ok", or "unavailable" when the latest try couldn't read them: the findings
              are then the last good ones, never a guess from a broken page
   attempted  when the latest try ran
@@ -13,6 +14,11 @@ page) and writes data/coverage.json:
              the ordinary lag before LegiScan has a new filing
   missing    listed by the state and still not here after LAG_HOURS
   extra      here but not on the state's list
+
+A page counts only when it is the one asked for (roadmap A13): the same address
+after any redirect, the 2027 regular session selected, its own page number, and
+the same page count and a full 20 measures on every page but the last. A list
+longer than MAX_PAGES, or pages that disagree, make the whole try unavailable.
 
 Usage: python scripts/check_coverage.py [--force]   (--force compares even if it did today)
 """
@@ -29,11 +35,12 @@ ROOT = Path(__file__).resolve().parent.parent
 KINDS = ("HB", "SB", "HJR", "SJR", "HCR", "SCR", "HR", "SR", "HMR", "SMR")
 LIST_URL = "https://arkleg.state.ar.us/Bills/ViewBills?start={start}&type={kind}&ddBienniumSession=2027%2F2027R"
 PAGE_SIZE = 20
-MAX_PAGES = 200  # 4,000 of one kind, far more than a session files
+MAX_PAGES = 200  # 4,000 of one kind, far more than a session files; a longer list is unavailable, not cut short
+SESSION_MARK = '<option value="2027/2027R" selected'  # the session picker on every list page, empty ones too
 LAG_HOURS = 48
 MIN_HOURS = 20  # once a day is enough, and spares the Legislature's site
 BILL_ID = re.compile(r"^([A-Z]{2,4})(\d{1,5})$")
-EMPTY = {"version": 1, "session": "2027R", "checked": None, "status": "unavailable", "attempted": None,
+EMPTY = {"version": 1, "session": "2027R", "checked": None, "kinds": [], "status": "unavailable", "attempted": None,
          "lag_hours": LAG_HOURS, "counts": {}, "delayed": [], "missing": [], "extra": []}
 
 
@@ -59,29 +66,40 @@ def order(bill_id):
 
 
 def parse_page(html, kind):
-    """(IDs on one list page, how many pages the list has)."""
+    """(IDs on one list page, its page number, how many pages the list has)."""
     if "Search results for:" not in html:
         raise ListError(f"{kind}: not a list page")
+    if SESSION_MARK not in html:
+        raise ListError(f"{kind}: the page isn't for the 2027 regular session")
     if "No bills found with the search options provided" in html:
-        return [], 1
+        return [], 1, 1
     ids = list(dict.fromkeys(re.findall(r'aria-label="([A-Z]+\d+) Status History"', html)))
-    pages = re.search(r"Page \d+ of (\d+)", html)
+    pages = re.search(r"Page (\d+) of (\d+)", html)
     if not ids or not pages or any(not re.fullmatch(rf"{kind}\d{{1,5}}", bill_id) for bill_id in ids):
         raise ListError(f"{kind}: the list didn't read as expected")
-    return ids, int(pages.group(1))
+    return ids, int(pages.group(1)), int(pages.group(2))
 
 
 def read_lists(get=fetch):
-    """Every kind's IDs on the Legislature's lists, or a ListError."""
+    """Every kind's IDs on the Legislature's lists, every page of each read and agreeing, or a ListError."""
     found = {}
     for kind in KINDS:
         ids, pages, page = [], 1, 0
-        while page < min(pages, MAX_PAGES):
-            response, problem = fetch_with_retries(get, LIST_URL.format(start=page * PAGE_SIZE, kind=kind))
+        while page < pages:
+            url = LIST_URL.format(start=page * PAGE_SIZE, kind=kind)
+            response, problem = fetch_with_retries(get, url)
             if problem or response[1] != 200:
                 raise ListError(f"{kind}, page {page + 1}: {problem or f'HTTP {response[1]}'}")
-            more, pages = parse_page(response[3].decode("utf-8", "replace"), kind)
+            if response[0] != url:
+                raise ListError(f"{kind}, page {page + 1}: sent on to {response[0]}")
+            more, number, total = parse_page(response[3].decode("utf-8", "replace"), kind)
+            if total > MAX_PAGES:
+                raise ListError(f"{kind}: {total} pages, more than the {MAX_PAGES} this reads")
+            if number != page + 1 or (page and total != pages) or len(more) > PAGE_SIZE \
+                    or (number < total and len(more) != PAGE_SIZE) or set(more) & set(ids):
+                raise ListError(f"{kind}, page {page + 1}: the pages don't agree (it says page {number} of {total}, with {len(more)} measures)")
             ids += more
+            pages = total
             page += 1
         found[kind] = set(ids)
     return found
@@ -133,7 +151,7 @@ def main(argv=None, root=ROOT, get=fetch, now=None):
         result = {**EMPTY, **previous, "status": "unavailable", "attempted": stamp(now)}
         print(f"Couldn't read the Legislature's lists ({error}); keeping the last comparison.")
     else:
-        result = {**EMPTY, "checked": stamp(now), "status": "ok", "attempted": stamp(now), **compare(here, state, previous, now)}
+        result = {**EMPTY, "checked": stamp(now), "kinds": list(state), "status": "ok", "attempted": stamp(now), **compare(here, state, previous, now)}
         print(f"Compared {len(here)} measures with the Legislature's lists: {len(result['delayed'])} delayed, "
               f"{len(result['missing'])} missing, {len(result['extra'])} extra.")
     write(path, result)

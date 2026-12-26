@@ -118,7 +118,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Permutation tests cover an undated 61st version, missing type, identical duplicates and conflicting equal-day IDs. No unproven winner reaches the prompt or current-version link. Update the existing tie test to describe the evidence required.
   - **Needs** A02
 
-- [ ] **A13** · #105 · D4 · 12–24k · **Verify each state list page before claiming coverage**
+- [x] **A13** · #105 · D4 · 12–24k · **Verify each state list page before claiming coverage**
   - **P1 · L** · Fixture at scripts/check_coverage.py:61–87 and app.js:514. A wrong-session page or repeated first page passes parsing. Check final URL, kind, session evidence, page number and consistent totals. Treat an exhausted cap or broken pagination as unavailable. Publish the checked kinds and keep the original successful timestamp.
   - **Complete when** Mock redirects, page 1 twice, an overstated total, a valid empty kind and a cap overrun. Only complete traversals advance checked. On first outage, stale comparison or malformed coverage.json no all-covered claim appears. Verify delayed and missing clocks survive.
   - **Needs** A07

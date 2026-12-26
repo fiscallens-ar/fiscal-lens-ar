@@ -588,8 +588,12 @@ function summaryReview(bill) {
   return kind ? { date: review.date, kind } : null;
 }
 
+/** How old a comparison can be and still back "every measure is here": it runs about once a day (roadmap A13). */
+const COVERAGE_CURRENT_HOURS = 48;
+
 function coverageMarkup(data) {
-  if (!data || typeof data !== "object" || Number.isNaN(Date.parse(data.checked))) return "";
+  const checked = Date.parse(data?.checked);
+  if (!data || typeof data !== "object" || Number.isNaN(checked) || !["delayed", "missing", "extra"].every((field) => Array.isArray(data[field]))) return "";
   const ids = (field) => (Array.isArray(data[field]) ? data[field] : [])
     .map((entry) => String((typeof entry === "string" ? entry : entry?.bill_id) ?? ""))
     .filter((id) => /^[A-Z]{2,4}\d{1,5}$/.test(id));
@@ -599,16 +603,23 @@ function coverageMarkup(data) {
   const count = (list) => `${list.length} ${list.length === 1 ? "measure" : "measures"}`;
   const hours = Number(data.lag_hours) || 48;
   const [delayed, missing, extra] = [ids("delayed"), ids("missing"), ids("extra")];
-  const parts = [`Checked against the Legislature's own lists ${escapeHtml(formatArkansasTime(new Date(data.checked)))}:`];
-  if (!delayed.length && !missing.length && !extra.length) parts.push("every measure listed there is here.");
+  // "Every measure is here" only from a comparison that read every kind in full, recently (roadmap A13).
+  const age = Date.now() - checked;
+  const current = data.status === "ok" && age >= -CLOCK_SKEW_MS && age <= COVERAGE_CURRENT_HOURS * 3600000;
+  const complete = Array.isArray(data.kinds) && Object.keys(MEASURE_NAMES).every((kind) => data.kinds.includes(kind));
+  const when = escapeHtml(formatArkansasTime(new Date(checked)));
+  const parts = [`Checked against the Legislature's own lists ${when}:`];
+  if (!delayed.length && !missing.length && !extra.length) parts.push(current && complete ? "every measure listed there is here." : "the lists matched at that time.");
   if (delayed.length) parts.push(`${count(delayed)} listed there ${delayed.length === 1 ? "isn't" : "aren't"} here yet: ${links(delayed)}. New filings can take up to ${hours} hours to reach FiscalLens.`);
   if (missing.length) parts.push(`${count(missing)} listed there ${missing.length === 1 ? "is" : "are"} still missing here after ${hours} hours: ${links(missing)}.`);
   if (extra.length) parts.push(`${count(extra)} here ${extra.length === 1 ? "isn't" : "aren't"} on those lists: ${links(extra)}.`);
   if (data.status === "unavailable") parts.push("The latest try couldn't read those lists, so this is the last comparison.");
+  else if (!current) parts.push("No comparison has run since, so it may be out of date.");
+  else if (!complete) parts.push("It doesn't say it read every kind of measure.");
   const gist = missing.length ? `${count(missing)} ${missing.length === 1 ? "is" : "are"} missing here`
     : delayed.length ? `${delayed.length} new ${delayed.length === 1 ? "filing isn't" : "filings aren't"} here yet`
       : extra.length ? `${count(extra)} here ${extra.length === 1 ? "isn't" : "aren't"} on the Legislature's lists`
-        : "Every measure on the Legislature's lists is here";
+        : current && complete ? "Every measure on the Legislature's lists is here" : `Last compared with the Legislature's lists ${when}`;
   return `<details class="coverage-details"><summary>${gist}</summary><p>${parts.join(" ")}</p></details>`;
 }
 

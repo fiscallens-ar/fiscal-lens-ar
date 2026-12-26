@@ -955,7 +955,8 @@ async function run() {
         .map((part) => spaces(part.textContent.replace(/\u00a0↗ \(opens in a new tab\)/g, ""))).join(" | ");
     };
     const checked = hoursAgo(3);
-    const base = { version: 1, session: "2027R", checked, status: "ok", attempted: checked, lag_hours: 48, counts: {}, delayed: [], missing: [], extra: [] };
+    const kinds = ["HB", "SB", "HJR", "SJR", "HCR", "SCR", "HR", "SR", "HMR", "SMR"];
+    const base = { version: 1, session: "2027R", checked, kinds, status: "ok", attempted: checked, lag_hours: 48, counts: {}, delayed: [], missing: [], extra: [] };
     const clean = await show(base);
     ok("when nothing differs, the line says every measure on the Legislature's lists is here, and when it checked",
       /^Every measure on the Legislature's lists is here \| Checked against the Legislature's own lists [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M C[SD]T: every measure listed there is here\.$/.test(clean), clean);
@@ -989,6 +990,22 @@ async function run() {
     ok("an older copy shown during an outage gets no comparison line", line.hidden);
     ok("no comparison yet, or a file that doesn't read as one, shows no line",
       (await show({}, 404)) === "" && (await show({ ...base, checked: "soon" })) === "" && line.hidden);
+    // Only a current comparison that read every kind backs "every measure is here" (A13).
+    const firstOutage = await show({ version: 1, session: "2027R", checked: null, kinds: [], status: "unavailable", attempted: checked, lag_hours: 48, counts: {}, delayed: [], missing: [], extra: [] });
+    const lastGood = await show({ ...base, status: "unavailable" });
+    const stale = await show({ ...base, checked: hoursAgo(72) });
+    const partial = await show({ ...base, kinds: ["HB", "SB"] });
+    const unlisted = await show({ ...base, kinds: undefined });
+    const ahead = await show({ ...base, checked: hoursAgo(-24) });
+    const malformed = [await show({ ...base, delayed: "none" }), await show({ checked, status: "ok" })];
+    ok("no 'every measure is here' on a first outage, a failed latest try, a stalled or future comparison, one that skipped kinds, or a malformed file (A13)",
+      firstOutage === "" && malformed.every((text) => text === "")
+      && /^Last compared with the Legislature's lists .+ \| .*: the lists matched at that time\. The latest try couldn't read those lists, so this is the last comparison\.$/.test(lastGood)
+      && /^Last compared .+: the lists matched at that time\. No comparison has run since, so it may be out of date\.$/.test(stale)
+      && /^Last compared .+: the lists matched at that time\. It doesn't say it read every kind of measure\.$/.test(partial)
+      && /It doesn't say it read every kind/.test(unlisted) && /No comparison has run since/.test(ahead)
+      && ![lastGood, stale, partial, unlisted, ahead].some((text) => /Every measure|every measure/.test(text)),
+      [firstOutage, lastGood, stale, partial, unlisted, ahead, ...malformed].join(" || "));
     await show({ ...base, delayed: ['<img src=x onerror="window.pwned=1">', { bill_id: "SB14" }] });
     ok("an entry that isn't a bill number is dropped, never drawn as markup", !line.querySelector("img") && line.querySelectorAll("a").length === 1);
     // Back to where the freshness checks left the page: the list, no meta.json, no comparison.
