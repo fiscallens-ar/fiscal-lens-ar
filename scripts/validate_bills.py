@@ -105,6 +105,10 @@ DETAIL_VERSIONS = (1, 2)  # version 1 files stay valid until the sync fetches th
 DETAIL_LISTS = ("history", "referrals", "texts", "amendments", "votes", "supplements")
 DETAIL_MAX_BYTES = 512 * 1024
 VOTE_COUNTS = ("yea", "nay", "not_voting", "absent", "total")
+SESSION_YEAR = 2027  # the regular session this site follows: fetch_bills.SESSION_YEAR (a test keeps them equal)
+# A check time this far ahead of the checking clock is believed; further ahead, the clock is broken (roadmap L12).
+# check_freshness.py uses the same tolerance, and app.js its own CLOCK_SKEW_MS of the same length.
+CLOCK_SKEW = datetime.timedelta(minutes=15)
 
 
 def is_iso_date(value):
@@ -310,8 +314,8 @@ def validate(bills, previous=None):
     return errors, warnings
 
 
-def validate_meta(meta, bills=None):
-    """Return (errors, warnings) for data/meta.json. Does no I/O."""
+def validate_meta(meta, bills=None, now=None):
+    """Return (errors, warnings) for data/meta.json. Does no I/O: `now`, when given, is the clock to check last_checked against."""
     errors, warnings = [], []
     if not isinstance(meta, dict):
         return ["meta.json must be a JSON object"], warnings
@@ -321,6 +325,9 @@ def validate_meta(meta, bills=None):
     if is_iso_datetime(meta.get("last_checked")) and is_iso_datetime(meta.get("last_changed")) \
             and meta["last_changed"] > meta["last_checked"]:
         errors.append("meta.json: last_changed is later than last_checked")
+    if now is not None and is_iso_datetime(meta.get("last_checked")) \
+            and datetime.datetime.fromisoformat(meta["last_checked"][:-1] + "+00:00") > now + CLOCK_SKEW:
+        errors.append(f"meta.json: last_checked {meta['last_checked']} is in the future, so its clock can't be trusted")
     cadence = meta.get("cadence_hours")
     if not isinstance(cadence, (int, float)) or isinstance(cadence, bool) or cadence <= 0:
         errors.append("meta.json: 'cadence_hours' must be a positive number")
@@ -331,9 +338,19 @@ def validate_meta(meta, bills=None):
     marked = sum(1 for bill in bills if isinstance(bill, dict) and bill.get("stale_since")) if isinstance(bills, list) else stale
     if stale is not None and stale != marked:
         errors.append(f"meta.json: stale_records {stale!r} does not match the {marked} bills marked stale_since")
-    never = meta.get("never_fetched")
-    if never is not None and (not isinstance(never, int) or isinstance(never, bool) or never < 0):
-        errors.append(f"meta.json: never_fetched {never!r} must be a whole number of bills")
+    pending = meta.get("pending_summaries")  # recomputable from the list too, so the two must agree (L12)
+    waiting = sum(1 for bill in bills if isinstance(bill, dict) and bill.get("summary_status") == "pending") if isinstance(bills, list) else pending
+    if pending is not None and pending != waiting:
+        errors.append(f"meta.json: pending_summaries {pending!r} does not match the {waiting} bills with a pending summary")
+    for field in ("never_fetched", "deferred_to_next_run", "details_missing"):
+        if meta.get(field) is not None and not is_count(meta[field]):
+            errors.append(f"meta.json: {field} {meta[field]!r} must be a whole number of bills")
+    session = meta.get("session")
+    if not (isinstance(session, dict) and is_positive_id(session.get("id")) and is_short_text(session.get("name"), 200)
+            and type(session.get("year")) is int and session["year"] == SESSION_YEAR):
+        errors.append(f"meta.json: session must be the {SESSION_YEAR} regular session, with a positive id, a name and year {SESSION_YEAR}")
+    elif any(key in session and not isinstance(session[key], bool) for key in ("prefile", "sine_die")):
+        errors.append("meta.json: session prefile and sine_die must be true or false")
     return errors, warnings
 
 
@@ -464,7 +481,7 @@ def main(argv=None):
     previous = load_json(args.previous) if args.previous else None
     errors, warnings = validate(bills, previous)
     if args.meta:
-        meta_errors, meta_warnings = validate_meta(load_json(args.meta), bills)
+        meta_errors, meta_warnings = validate_meta(load_json(args.meta), bills, now=datetime.datetime.now(datetime.timezone.utc))
         errors += meta_errors
         warnings += meta_warnings
     detail_count = 0

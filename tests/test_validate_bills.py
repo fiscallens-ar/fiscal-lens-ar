@@ -4,6 +4,7 @@ Run from the repository root:
     python -m unittest discover -s tests -v
 """
 import copy
+import datetime
 import json
 import sys
 import unittest
@@ -179,7 +180,7 @@ class ValidateBillsTest(unittest.TestCase):
 
     def test_meta_file_checks(self):
         meta = {"last_checked": "2027-01-05T18:00:00Z", "last_changed": "2027-01-05T12:00:00Z",
-                "cadence_hours": 6, "bill_count": 1}
+                "cadence_hours": 6, "bill_count": 1, "session": {"id": 2284, "name": "96th General Assembly (2027 Regular)", "year": 2027}}
         self.assertEqual(validate_bills.validate_meta(meta, [bill()]), ([], []))
         errors, _ = validate_bills.validate_meta(dict(meta, last_checked="Jan 5"), [bill()])
         self.assertTrue(any("last_checked" in message for message in errors))
@@ -187,6 +188,34 @@ class ValidateBillsTest(unittest.TestCase):
         self.assertTrue(any("later than" in message for message in errors))
         errors, _ = validate_bills.validate_meta(meta, [bill(), bill(bill_id="SB10")])
         self.assertTrue(any("bill_count" in message for message in errors))
+
+    def test_meta_counts_session_and_clock_must_hold_up(self):
+        meta = {"last_checked": "2027-01-05T18:00:00Z", "last_changed": "2027-01-05T12:00:00Z", "cadence_hours": 6, "bill_count": 2,
+                "pending_summaries": 1, "stale_records": 0, "never_fetched": 0, "deferred_to_next_run": 0, "details_missing": 0,
+                "session": {"id": 2284, "name": "96th General Assembly (2027 Regular)", "year": 2027, "prefile": True, "sine_die": False}}
+        bills = [bill(), bill(bill_id="SB10", summary_status="pending")]
+        now = datetime.datetime(2027, 1, 5, 18, 0, tzinfo=datetime.timezone.utc)
+        self.assertEqual(validate_bills.validate_meta(meta, bills, now=now)[0], [])
+        self.assertEqual(validate_bills.validate_meta(dict(meta, last_checked="2027-01-05T18:14:00Z"), bills, now=now)[0], [], "slight skew")
+        cases = {
+            "is in the future": dict(meta, last_checked="2040-01-05T18:00:00Z"),
+            "pending_summaries 0 does not match the 1": dict(meta, pending_summaries=0),
+            "stale_records 2 does not match the 0": dict(meta, stale_records=2),
+            "deferred_to_next_run -1 must be a whole number": dict(meta, deferred_to_next_run=-1),
+            "details_missing 1.5 must be a whole number": dict(meta, details_missing=1.5),
+            "session must be the 2027 regular session": dict(meta, session=dict(meta["session"], year=2025)),
+            "cadence_hours": dict(meta, cadence_hours=0),
+            "prefile and sine_die must be true or false": dict(meta, session=dict(meta["session"], sine_die="no")),
+        }
+        for fragment, broken in cases.items():
+            errors = validate_bills.validate_meta(broken, bills, now=now)[0]
+            self.assertTrue(any(fragment in message for message in errors), f"{fragment!r} not in {errors}")
+        for missing in ({k: v for k, v in meta.items() if k != "session"}, dict(meta, session={"id": 2284, "name": "x", "year": "2027"})):
+            self.assertTrue(any("session must be" in message for message in validate_bills.validate_meta(missing, bills)[0]))
+
+    def test_the_session_year_matches_the_importer(self):
+        source = (ROOT / "scripts" / "fetch_bills.py").read_text(encoding="utf-8").replace("\r\n", "\n")
+        self.assertIn(f"\nSESSION_YEAR = {validate_bills.SESSION_YEAR}\n", source)
 
     def test_command_line_exit_codes(self):
         good = ROOT / "data" / "bills.json"

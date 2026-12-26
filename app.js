@@ -439,14 +439,30 @@ retryLoad.addEventListener("click", () => {
 dataNoticeRetry.addEventListener("click", () => loadBills());
 
 /* Freshness: when the data was last confirmed ------------------------ */
+/** How far ahead of this device's clock a check time is still believed (roadmap L12): the same 15 minutes as
+ * validate_bills.CLOCK_SKEW. Further ahead, a clock is wrong, here or in the data, and when it was checked is unknown. */
+const CLOCK_SKEW_MS = 15 * 60 * 1000;
+const UNKNOWN_CHECK_TEXT = "When this data was last checked can't be confirmed: the time it gives is ahead of this device's clock";
+
+/** When the data was last checked, or null when that isn't recorded or can't be believed. */
 function checkedAt() {
-  return dataMeta ? new Date(dataMeta.last_checked) : null;
+  const checked = dataMeta ? new Date(dataMeta.last_checked) : null;
+  return checked && checked.getTime() - Date.now() <= CLOCK_SKEW_MS ? checked : null;
+}
+
+/** A check time too far ahead of this device's clock to believe: the unknown-time state, apart from "not recorded". */
+const checkTimeAhead = () => Boolean(dataMeta) && new Date(dataMeta.last_checked).getTime() - Date.now() > CLOCK_SKEW_MS;
+
+/** Hours between syncs; anything but 1 to 48 counts as the usual 6, so a bad value can't stretch "fresh". */
+function cadenceHours() {
+  const hours = Number(dataMeta?.cadence_hours);
+  return hours > 0 && hours <= 48 ? hours : 6;
 }
 
 function isDataStale() {
   const checked = checkedAt();
   if (!checked) return false;
-  const cadence = Number(dataMeta.cadence_hours) || 6;
+  const cadence = cadenceHours();
   return Date.now() - checked.getTime() > cadence * 2 * 60 * 60 * 1000;
 }
 
@@ -475,11 +491,13 @@ function staleSince(bill) {
 function renderFreshness() {
   const checked = checkedAt();
   if (!checked) {
-    dataFreshness.textContent = "";
-    dataFreshness.hidden = true;
+    const ahead = checkTimeAhead();
+    dataFreshness.textContent = ahead ? `${UNKNOWN_CHECK_TEXT}. Check a bill's official page before relying on its status.` : "";
+    dataFreshness.hidden = !ahead;
+    dataFreshness.classList.toggle("is-stale", ahead);
     return;
   }
-  const cadence = Number(dataMeta.cadence_hours) || 6;
+  const cadence = cadenceHours();
   dataFreshness.hidden = false;
   dataFreshness.classList.toggle("is-stale", isDataStale());
   // The same counts as meta.json and the validator: records older than this check, and new bills not fetched yet (A10).
@@ -605,7 +623,7 @@ function renderDataNotice() {
   const checked = checkedAt();
   if (checked && isDataStale()) {
     messages.push(
-      `This list may be out of date: bill data was last checked ${hoursSince(checked)} hours ago, and it normally updates every ${Number(dataMeta.cadence_hours) || 6} hours. Before relying on a bill's status, check its official page on arkleg.state.ar.us.`
+      `This list may be out of date: bill data was last checked ${hoursSince(checked)} hours ago, and it normally updates every ${cadenceHours()} hours. Before relying on a bill's status, check its official page on arkleg.state.ar.us.`
     );
   }
   dataNotice.hidden = messages.length === 0;
@@ -2250,7 +2268,7 @@ function savedChangeNotice(bill) {
 
 function billFreshnessText(bill) {
   const checked = checkedAt();
-  if (!checked) return "When this data was last checked isn't recorded yet.";
+  if (!checked) return checkTimeAhead() ? UNKNOWN_CHECK_TEXT : "When this data was last checked isn't recorded yet";
   const since = staleSince(bill);
   const parts = [`Data checked ${formatArkansasTime(checked)}${since ? `, but this bill's record is from before ${formatArkansasTime(since)}` : ""}`];
   if (isDataStale()) parts.push("may be out of date");

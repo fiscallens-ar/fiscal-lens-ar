@@ -6,7 +6,9 @@
 It reads data/meta.json from the live site, as readers get it, so a sync that
 stopped and a site that stopped publishing both show. `last_checked` moves only
 when a sync succeeds, no-change runs included, so a failed run can't reset this
-clock. The alert goes up after two missed cycles plus an hour for GitHub's
+clock. A last_checked in the future (beyond validate_bills.CLOCK_SKEW), an
+unusable cadence or another session is broken metadata: it alerts, and it
+never closes an alert (roadmap L12). The alert goes up after two missed cycles plus an hour for GitHub's
 schedule delays, and only once: while its issue is open, later checks add
 nothing. `--test` opens the issue even when the data is fine, to try the
 notification; the next scheduled check closes it.
@@ -20,6 +22,7 @@ from datetime import datetime, timezone
 
 from check_coverage import parse_time
 from check_links import fetch, fetch_with_retries
+from validate_bills import CLOCK_SKEW, SESSION_YEAR
 
 META_URL = "https://fiscallens-ar.github.io/fiscal-lens-ar/data/meta.json"
 API = "https://api.github.com"
@@ -30,12 +33,19 @@ TEST_NOTE = ("This is a test alert, started by hand from the Actions tab. The da
 
 
 def stale_reason(meta, now):
-    """Why the live data counts as stale, or None while it's fresh."""
+    """Why the live data counts as stale or broken, or None while it's fresh."""
     checked = parse_time(meta.get("last_checked")) if isinstance(meta, dict) else None
     if checked is None:
         return "The live data/meta.json has no readable last_checked time."
+    if checked > now + CLOCK_SKEW:
+        return (f"The live data/meta.json says it was last checked at {checked.astimezone(timezone.utc):%Y-%m-%d %H:%M} UTC, "
+                "which is in the future, so its clock can't be trusted.")
     cadence = meta.get("cadence_hours")
-    cadence = cadence if isinstance(cadence, (int, float)) and 0 < cadence <= 48 else 6
+    if not (isinstance(cadence, (int, float)) and not isinstance(cadence, bool) and 0 < cadence <= 48):
+        return f"The live data/meta.json gives cadence_hours as {cadence!r}, not a number of hours up to 48."
+    year = meta["session"].get("year") if isinstance(meta.get("session"), dict) else None
+    if type(year) is not int or year != SESSION_YEAR:
+        return f"The live data/meta.json is for the {year!r} session, not the {SESSION_YEAR} one this site follows."
     age = (now - checked).total_seconds() / 3600
     if age <= 2 * cadence + GRACE_HOURS:
         return None

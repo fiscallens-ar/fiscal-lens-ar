@@ -744,7 +744,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Block each script, return 404 for bills.json and throttle a successful response. First-time readers can always reach a source. Failed loads never announce zero matches. Success or Retry removes redundant fallback content and restores all keyboard controls.
   - **Needs** J08
 
-- [ ] **L12** · #130 · D3 · 6–12k · **Detect impossible clocks and misleading metadata**
+- [x] **L12** · #130 · D3 · 6–12k · **Detect impossible clocks and misleading metadata**
   - **P1 · M** · Fixture at scripts/check_freshness.py:32–42. A 2040 last_checked passes as fresh. scripts/validate_bills.py:268–285 checks total but omits session and record counters. Validate session and recomputable totals. Give the watcher and app.js a documented skew tolerance and a distinct unknown-time state.
   - **Complete when** With a fixed clock test slight and large future skew, wrong year, invalid cadence, pending and stale count mismatches, valid no-change and recovery. Broken data cannot look fresh or close an alert. Mock the issue API.
   - **Needs** A08, L02

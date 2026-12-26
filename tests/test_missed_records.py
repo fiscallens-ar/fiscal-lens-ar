@@ -62,7 +62,8 @@ class MissedRecordsTest(fixtures.SyncTestCase):
     def test_counts_that_disagree_with_the_records_are_refused(self):
         bills = [{"bill_id": "HB1", "stale_since": "2027-01-05T06:00:00Z", "stale_reason": "absent"}]
         meta = {"last_checked": "2027-01-05T06:00:00Z", "last_changed": "2027-01-05T06:00:00Z", "cadence_hours": 6,
-                "bill_count": 1, "stale_records": 0, "never_fetched": -1}
+                "bill_count": 1, "stale_records": 0, "never_fetched": -1,
+                "session": {"id": 2284, "name": "96th General Assembly (2027 Regular)", "year": 2027}}
         errors, _ = validate_bills.validate_meta(meta, bills)
         self.assertEqual(errors, ["meta.json: stale_records 0 does not match the 1 bills marked stale_since",
                                   "meta.json: never_fetched -1 must be a whole number of bills"])

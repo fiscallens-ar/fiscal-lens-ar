@@ -892,6 +892,30 @@ async function run() {
     w.loadBills();
     await until(() => $("#data-notice").hidden);
     ok("data checked 2 hours ago shows no warning", $("#data-notice").hidden && !$("#data-freshness").classList.contains("is-stale"));
+    // A check time ahead of this device's clock: a little is ordinary skew; more is an unknown time, never "fresh" (L12).
+    const withMeta = async (extra, ready) => {
+      mockFetch(w, { "bills.json": () => w.Promise.resolve(jsonResponse(w, data)), "meta.json": () => w.Promise.resolve(jsonResponse(w, { ...meta, ...extra })) });
+      await w.loadBills();
+      await until(ready);
+    };
+    await withMeta({ last_checked: hoursAgo(-0.2) }, () => /^Data checked/.test($("#data-freshness").textContent));
+    ok("a check time 12 minutes ahead of this device's clock is ordinary skew: no warning (L12)",
+      /^Data checked .+ · usually every 6 hours$/.test(spaces($("#data-freshness").textContent)) && !$("#data-freshness").classList.contains("is-stale") && $("#data-notice").hidden);
+    for (const ahead of [hoursAgo(-48), "2040-01-05T18:00:00Z"]) {
+      await withMeta({ last_checked: ahead }, () => /can't be confirmed/.test($("#data-freshness").textContent));
+      d.querySelector(".bill-card").click();
+      await until(() => $("#bill-modal").open);
+      ok(`a check time far ahead (${ahead}) is an unknown time, warned, never fresh, on the list and on a bill (L12)`,
+        /^When this data was last checked can't be confirmed: the time it gives is ahead of this device's clock\. Check a bill's official page/.test($("#data-freshness").textContent)
+        && !$("#data-freshness").hidden && $("#data-freshness").classList.contains("is-stale") && !/Data checked|hours ago/.test($("#data-freshness").textContent + $("#data-notice-text").textContent + $("#modal-content .freshness").textContent)
+        && /^When this data was last checked can't be confirmed/.test($("#modal-content .freshness").textContent), $("#modal-content .freshness")?.textContent);
+      $("#modal-close").click();
+      await wait(60);
+    }
+    await withMeta({ last_checked: hoursAgo(20), cadence_hours: 1000 }, () => /last checked 20 hours ago/.test($("#data-notice-text").textContent));
+    ok("a cadence outside 1 to 48 hours counts as the usual 6, so it can't make old data look fresh (L12)",
+      /normally updates every 6 hours/.test($("#data-notice-text").textContent) && /usually every 6 hours/.test($("#data-freshness").textContent), $("#data-notice-text").textContent);
+    await withMeta(freshMeta, () => $("#data-notice").hidden);
     ok("anything marked hidden is really not displayed (no CSS rule overrides the hidden attribute)",
       ["#data-notice", "#data-notice-retry", "#load-error", "#bill-notice", "#search-note", "#empty-state"]
         .every((selector) => !$(selector).hidden || w.getComputedStyle($(selector)).display === "none"));
@@ -909,7 +933,7 @@ async function run() {
     await until(() => $("#bill-modal").open);
     ok("without meta.json the list still loads, and no check time is claimed",
       $("#data-freshness").hidden && allListed()
-      && /isn't recorded yet/.test($("#modal-content .freshness").textContent));
+      && /isn't recorded yet$/.test($("#modal-content .freshness").textContent), $("#modal-content .freshness").textContent);
     $("#modal-close").click();
     await wait(60);
   }

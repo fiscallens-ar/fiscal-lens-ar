@@ -13,8 +13,9 @@ import check_freshness as freshness  # noqa: E402
 NOW = datetime(2027, 1, 20, 18, 0, tzinfo=timezone.utc)
 
 
-def meta(hours_ago, cadence=6):
-    return {"last_checked": (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"), "cadence_hours": cadence}
+def meta(hours_ago, cadence=6, year=2027):
+    return {"last_checked": (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"), "cadence_hours": cadence,
+            "session": {"id": 2284, "name": "96th General Assembly (2027 Regular)", "year": year}}
 
 
 class FakeGitHub:
@@ -50,6 +51,19 @@ class StaleReasonTest(unittest.TestCase):
             self.assertIn("no readable last_checked", freshness.stale_reason(bad, NOW), bad)
 
 
+    def test_a_clock_ahead_of_this_one_is_believed_only_slightly(self):
+        self.assertIsNone(freshness.stale_reason(meta(-0.2), NOW), "12 minutes ahead is ordinary clock skew")
+        for hours in (-0.3, -48, -(13 * 365 * 24)):  # 18 minutes, two days, and 2040
+            self.assertIn("in the future", freshness.stale_reason(meta(hours), NOW), hours)
+
+    def test_unusable_metadata_never_looks_fresh(self):
+        for cadence in (0, -6, 1000, "6", True, None):
+            self.assertIn("cadence_hours", freshness.stale_reason(meta(1, cadence=cadence), NOW), cadence)
+        for year in (2025, 2040, "2027", None):
+            self.assertIn("session", freshness.stale_reason(meta(1, year=year), NOW), year)
+        self.assertIn("session", freshness.stale_reason({k: v for k, v in meta(1).items() if k != "session"}, NOW))
+
+
 class AlertTest(unittest.TestCase):
     def test_a_sync_gap_opens_one_issue_however_long_it_lasts(self):
         github = FakeGitHub()
@@ -71,6 +85,13 @@ class AlertTest(unittest.TestCase):
         github = FakeGitHub([{"number": 7, "title": freshness.TITLE}])
         self.assertEqual(freshness.check(NOW + timedelta(hours=6), meta(20), None, github, "o/r"), "still open")
         self.assertEqual(github.writes(), [])
+
+    def test_broken_metadata_cannot_close_the_alert(self):
+        github = FakeGitHub([{"number": 7, "title": freshness.TITLE}])
+        for broken in (meta(-48), meta(1, cadence=0), meta(1, year=2025)):
+            self.assertEqual(freshness.check(NOW, broken, None, github, "o/r"), "still open", broken)
+        self.assertEqual(github.writes(), [])
+        self.assertEqual(freshness.check(NOW, meta(1), None, github, "o/r"), "closed", "a real recovery still closes it")
 
     def test_an_unreadable_live_file_is_an_alert_too(self):
         github = FakeGitHub()
