@@ -4013,8 +4013,8 @@ function calculatorOffReason(bill, sessionId) {
   return "";
 }
 
-/** Employer share of payroll tax on wages: 6.2% Social Security + 1.45% Medicare. */
-const EMPLOYER_PAYROLL_TAX_RATE = 0.0765;
+/** Employer share of payroll tax on wages, in hundredths of a percent: 6.2% Social Security + 1.45% Medicare. */
+const EMPLOYER_PAYROLL_TAX_BASIS_POINTS = 765;
 const WEEKS_PER_YEAR = 52;
 
 /**
@@ -4023,19 +4023,23 @@ const WEEKS_PER_YEAR = 52;
  *   annual  = weekly x 52
  *   monthly = annual / 12                          (an average month, not 4 weeks)
  *   employerPayrollTax = annual x 7.65%            (the employer's added cost on the raise)
- * Inputs are clamped (wage 0-1000, hours 0-80) so a typo can't produce absurd numbers.
+ * Worked exactly in cents and hundredths of an hour, each period from the unrounded weekly amount, then rounded
+ * once to the nearest cent, half a cent up (roadmap E10): $11.05 for 20.50 hours is $80.975, so $80.98 a week and
+ * $4,210.70 a year. Inputs are clamped (wage 0-1000, hours 0-80) so a typo can't produce absurd numbers.
  * Pure function: no DOM, so tests can call it directly.
  */
 function minimumWageImpact(wage, hours, newMinimum) {
-  const safeWage = clamp(wage, 0, 1000);
-  const safeHours = clamp(hours, 0, 80);
-  const weekly = Math.max(0, newMinimum - safeWage) * safeHours;
-  const annual = weekly * WEEKS_PER_YEAR;
+  // Cents times hundredths of an hour: a whole number, under 5e11 even times 52 x 765.
+  const units = Math.max(0, Math.round(newMinimum * 100) - Math.round(clamp(wage, 0, 1000) * 100)) * Math.round(clamp(hours, 0, 80) * 100);
+  const yearly = units * WEEKS_PER_YEAR;
+  // numerator / denominator cents to the nearest cent in dollars. Math.round takes halves up, and a quotient of
+  // whole numbers this size lands exactly on a half or well clear of one, so floating point can't tip it.
+  const dollars = (numerator, denominator) => Math.round(numerator / denominator) / 100;
   return {
-    weekly,
-    monthly: annual / 12,
-    annual,
-    employerPayrollTax: annual * EMPLOYER_PAYROLL_TAX_RATE,
+    weekly: dollars(units, 100),
+    monthly: dollars(yearly, 1200),
+    annual: dollars(yearly, 100),
+    employerPayrollTax: dollars(yearly * EMPLOYER_PAYROLL_TAX_BASIS_POINTS, 1000000),
   };
 }
 
@@ -4081,14 +4085,12 @@ function readAmount(raw, field) {
   if (DECIMAL_COMMA.test(text)) return { error: "Use a period for the decimal point, like 12.50." };
   if (text === "" || text === "." || (field === "wage" && /^\$?(?:\d{1,3}(?:,\d{3})*,|\.?)$/.test(text))) return { unfinished: true };
   if (!rules.grammar.test(text)) return { error: rules.error };
-  const value = Number(text.replace(/[$,]/g, ""));
-  return value <= rules.max ? { value } : { error: rules.tooLarge };
-}
-
-/** Rounds to cents (or hundredths of an hour). The formula and the tidied field both use this. */
-function roundTo(value, places = 2) {
-  const factor = 10 ** places;
-  return Math.round(value * factor) / factor;
+  const plain = text.replace(/[$,]/g, "");
+  const value = Number(plain);
+  if (!(value <= rules.max)) return { error: rules.tooLarge };
+  // In hundredths, rounded half up on the digits themselves (E10): 10.075 is 1008, where 10.075 * 100 rounds to 1007.
+  const [whole, fraction = ""] = plain.split(".");
+  return { value, hundredths: Number(whole || 0) * 100 + Number(fraction.slice(0, 2).padEnd(2, "0")) + (fraction[2] >= "5" ? 1 : 0) };
 }
 
 function clamp(value, min, max) {
@@ -4171,7 +4173,7 @@ function renderMinWageCalculator(bill, mountElement) {
       <div class="calc-tools">
         <button type="button" class="calc-reset">Reset to ${money(Number(defaults.wage))} an hour, ${escapeHtml(defaults.hours)} hours</button>
       </div>
-      <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours, starting ${escapeHtml(calc.effectiveDate)}, if ${billRef(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment.</p>
+      <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours, starting ${escapeHtml(calc.effectiveDate)}, if ${billRef(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment. Each figure is worked from the exact weekly change and rounded once, to the nearest cent, with half a cent rounded up.</p>
       <p class="disclaimer calc-review">Checked on ${formatDate(calc.review.date)}: the person who runs FiscalLens confirmed ${escapeHtml(calc.review.section)}'s ${escapeHtml(calc.review.byPerson)} against ${escapeHtml(calc.review.version)}, and checked its arithmetic. Automated tests re-check the arithmetic on every change.</p>
     </section>`;
 
@@ -4199,12 +4201,12 @@ function renderMinWageCalculator(bill, mountElement) {
   const update = () => {
     const wageInvalid = checkField(wageText, "wage");
     const hoursInvalid = checkField(hoursText, "hours");
-    const typedWage = readAmount(wageText.value, "wage").value ?? null;
-    const typedHours = readAmount(hoursText.value, "hours").value ?? null;
+    const typedWage = readAmount(wageText.value, "wage");
+    const typedHours = readAmount(hoursText.value, "hours");
     // The estimate uses cents and hundredths of an hour, the same values the fields
     // show once tidied, so what's on screen always matches what was calculated.
-    const wage = typedWage === null ? null : roundTo(typedWage);
-    const hours = typedHours === null ? null : roundTo(typedHours);
+    const wage = typedWage.value === undefined ? null : typedWage.hundredths / 100;
+    const hours = typedHours.value === undefined ? null : typedHours.hundredths / 100;
 
     if (wage === null || hours === null) {
       ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].forEach((id) => out(id, EMPTY_RESULT));
@@ -4224,8 +4226,8 @@ function renderMinWageCalculator(bill, mountElement) {
     // Explain results that could otherwise look like a broken calculator or a
     // promise the bill doesn't make.
     const messages = [];
-    if (wage !== typedWage) messages.push(`Rounded to ${money(wage)} an hour for this estimate.`);
-    if (hours !== typedHours) messages.push(`Rounded to ${hours} hours for this estimate.`);
+    if (wage !== typedWage.value) messages.push(`Rounded to ${money(wage)} an hour for this estimate.`);
+    if (hours !== typedHours.value) messages.push(`Rounded to ${hours} hours for this estimate.`);
     if (wage >= FLOOR) {
       // A $0 result is correct for anyone already at or above the new minimum.
       messages.push(`At ${money(wage)}/hr you already earn at least ${money(FLOOR)}, so this bill would not change your base pay.`);
@@ -4256,16 +4258,16 @@ function renderMinWageCalculator(bill, mountElement) {
     // Tidy formatting only once the user is done, and only for valid values, then
     // recalculate from exactly what the field now shows.
     textInput.addEventListener("blur", () => {
-      const { value } = readAmount(textInput.value, key);
-      if (value === undefined) return; // leave empty, unfinished and refused text alone
-      textInput.value = formatOnBlur(roundTo(value));
+      const { hundredths } = readAmount(textInput.value, key);
+      if (hundredths === undefined) return; // leave empty, unfinished and refused text alone
+      textInput.value = formatOnBlur(hundredths / 100);
       state[key] = textInput.value;
       update();
     });
   };
 
-  bindPair(wageText, wageRange, "wage", (value) => roundTo(value).toFixed(2));
-  bindPair(hoursText, hoursRange, "hours", (value) => String(roundTo(value)));
+  bindPair(wageText, wageRange, "wage", (value) => value.toFixed(2));
+  bindPair(hoursText, hoursRange, "hours", (value) => String(value));
 
   mountElement.querySelector(".calc-reset").addEventListener("click", () => {
     Object.assign(state, defaults);

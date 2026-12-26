@@ -281,6 +281,38 @@ async function run() {
   ok("math: above $15 -> no change, never negative", w.minimumWageImpact(16.5, 40, 15).weekly === 0);
   ok("math: hours are capped at 80", near(w.minimumWageImpact(14, 100, 15).weekly, 80));
   ok("math: zero hours -> no change", w.minimumWageImpact(14, 0, 15).weekly === 0);
+  {
+    /* E10: each period from the unrounded weekly change, rounded once to the nearest cent, half up. */
+    const a = w.minimumWageImpact(11.05, 20.5, 15);
+    const b = w.minimumWageImpact(11.01, 3.5, 15);
+    const c = w.minimumWageImpact(11.24, 31.25, 15);
+    ok("math: $11.05 x 20.50 h is $80.975, so $80.98 a week and $4,210.70 a year (E10)", a.weekly === 80.98 && a.annual === 4210.7, JSON.stringify(a));
+    ok("math: $11.01 x 3.50 h gives $60.52 a month ($726.18 / 12 = $60.515)", b.monthly === 60.52, JSON.stringify(b));
+    ok("math: $11.24 x 31.25 h gives $467.42 employer payroll tax (7.65% of $6,110 = $467.415)", c.employerPayrollTax === 467.42, JSON.stringify(c));
+    // An independent decimal reference: whole numbers in BigInt, rounded by comparing the remainder with half the divisor.
+    const reference = (wageCents, quarterHours) => {
+      const units = BigInt(Math.max(0, 1500 - wageCents)) * BigInt(quarterHours * 25);
+      const cents = (n, d) => Number(n / d + (2n * (n % d) >= d ? 1n : 0n));
+      return [cents(units, 100n), cents(units * 52n, 1200n), cents(units * 52n, 100n), cents(units * 52n * 765n, 1000000n)];
+    };
+    let checked = 0;
+    const mismatches = [];
+    for (let wageCents = 1100; wageCents <= 1500; wageCents += 1) {
+      for (let quarterHours = 0; quarterHours <= 320; quarterHours += 1) {
+        const got = w.minimumWageImpact(wageCents / 100, quarterHours / 4, 15);
+        const want = reference(wageCents, quarterHours);
+        checked += 1;
+        if ([got.weekly, got.monthly, got.annual, got.employerPayrollTax].some((value, i) => Math.round(value * 100) !== want[i] || Math.abs(value * 100 - want[i]) > 1e-6)) {
+          if (mismatches.length < 3) mismatches.push(`${wageCents / 100} x ${quarterHours / 4}: ${JSON.stringify(got)} vs ${want}`);
+        }
+      }
+    }
+    ok(`math: every cent from $11.00 to $15.00 by every quarter hour from 0 to 80 matches a BigInt reference to the cent (${checked.toLocaleString("en-US")} cases)`,
+      mismatches.length === 0 && checked === 401 * 321, mismatches.join(" | "));
+    const read = (text) => w.readAmount(text, "wage").hundredths;
+    ok("a typed wage is rounded half up on its digits: 10.075 is $10.08 and 1.005 is $1.01 (floating point gives $10.07 and $1.00), 12.3449 is $12.34",
+      read("10.075") === 1008 && read("1.005") === 101 && read("12.345") === 1235 && read("12.3449") === 1234 && read("0.005") === 1 && read("12") === 1200 && read(".5") === 50 && read("999.995") === 100000 && read("1,000") === 100000);
+  }
 
   const read = (text, field = "wage") => w.readAmount(text, field);
   ok("parse: '$1,000.00' -> 1000 and ' 12.50 ' -> 12.5", read("$1,000.00").value === 1000 && read(" 12.50 ").value === 12.5);
@@ -1710,6 +1742,15 @@ async function run() {
     const out = (id) => view.querySelector(`#${id}`).textContent;
     const error = view.querySelector("#current-wage-error");
     const note = view.querySelector("#wage-note");
+    type(w, view.querySelector("#hours-worked"), "20.50");
+    type(w, wage, "11.05");
+    ok("on the page, $11.05 for 20.50 hours shows $80.98 a week, $350.89 a month, $4,210.70 a year and $322.12 employer tax (E10)",
+      out("weekly-change") === "$80.98" && out("monthly-change") === "$350.89" && out("annual-change") === "$4,210.70" && out("payroll-impact") === "$322.12",
+      ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].map(out).join(" "));
+    ok("...and the page says how it rounds", /rounded once, to the nearest cent, with half a cent rounded up/.test(view.querySelector(".calculator .disclaimer").textContent));
+    type(w, wage, "10.075");
+    ok("a typed $10.075 is rounded up to $10.08, and the page says so",
+      /Rounded to \$10\.08 an hour for this estimate\./.test(note.textContent) && out("weekly-change") === "$100.86", `${out("weekly-change")} / ${note.textContent}`);
     type(w, view.querySelector("#hours-worked"), "40");
     type(w, wage, "12,50");
     ok("'12,50' is marked, asks for a period, and shows no figure",

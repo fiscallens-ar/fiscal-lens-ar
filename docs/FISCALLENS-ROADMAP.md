@@ -332,7 +332,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Browser tests paste those strings, malformed grouping, $12.50, 12,50, 12., zero, blank and excessive precision. Invalid entries never produce plausible amounts or nonfinite output through blur, reset and switching. A genuine zero remains visible.
   - **Needs** E03
 
-- [ ] **E10** · #112 · D3 · 6–12k · **Round gross changes once per displayed period**
+- [x] **E10** · #112 · D3 · 6–12k · **Round gross changes once per displayed period**
   - **P1 · M** · Observed at app.js:3632–3641,3822–26,3889. At $11.05 and 20.50 hours the exact weekly increase is $80.975 but renders $80.97. Compute in cents and hundredths of hours with rational scaling. Document nearest cent with half cents up for the illustration. Keep the unrounded base for each period.
   - **Complete when** Check $80.98 weekly and $4,210.70 annual, $11.01 at 3.50 hours gives $60.52 monthly and $11.24 at 31.25 gives $467.42 employer at 7.65%. Compare a cent by quarter-hour grid with an independent decimal reference. Preserve the reviewed example.
   - **Needs** E03
