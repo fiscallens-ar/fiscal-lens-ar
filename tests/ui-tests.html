@@ -1754,6 +1754,112 @@ async function run() {
     await until(() => allListed());
   }
 
+  /* --- A changed list starts where the reader can see it (F10) ----------------------------- */
+  {
+    const bar = () => $(".control-bar").getBoundingClientRect().bottom;
+    const firstAnswer = () => (w.eval("visibleBills.length") > 0 ? d.querySelector(".bill-card") : $("#empty-state"));
+    const answerInView = () => {
+      const top = firstAnswer().getBoundingClientRect().top;
+      return top >= bar() - 1 && top <= w.innerHeight - 48;
+    };
+    const where = () => `${firstAnswer().dataset.billId || "empty state"} at ${Math.round(firstAnswer().getBoundingClientRect().top)}, `
+      + `bar ends at ${Math.round(bar())}, scrolled ${Math.round(w.scrollY)}`;
+    const down = (share = 0.6) => w.scrollTo(0, Math.round((d.documentElement.scrollHeight - w.innerHeight) * share));
+    const chip = (name) => [...d.querySelectorAll("#category-filters .pill")].find((pill) => pill.dataset.category === name);
+    const inDrawer = async (act) => {
+      $("#filter-toggle").click();
+      await wait(60);
+      act();
+      $("#filter-done").click();
+      await wait(60);
+    };
+    const searchBox = $("#search");
+
+    // A 375×667 phone: topics and menus wait in the Filters drawer, and its Show button brings up the list.
+    frame.style.width = "375px";
+    frame.style.height = "667px";
+    await wait(80);
+    down();
+    const from = w.scrollY;
+    let underDrawer = null;
+    await inDrawer(() => { change($("#sort-filter"), "bill"); underDrawer = w.scrollY; });
+    ok("on a 375×667 phone, a new sort chosen in the Filters drawer from 60% down the list leaves the page still under the drawer, and Show brings the first bill up under the search bar",
+      from > 600 && underDrawer === from && cardsShown(d)[0] === "HB1004" && answerInView() && d.activeElement === $("#filter-toggle"), `${underDrawer} vs ${from}; ${where()}`);
+    down();
+    await inDrawer(() => chip("Business").click());
+    ok("...so does choosing Business, a shorter list", cardsShown(d).length === 7 && answerInView(), where());
+    w.scrollTo(0, d.documentElement.scrollHeight);
+    await inDrawer(() => $("#filter-reset").click());
+    ok("...so does Reset from the bottom of that shorter list, with every bill back", allListed() && answerInView(), where());
+    down();
+    await inDrawer(() => { change($("#chamber-filter"), "senate"); change($("#type-filter"), "resolutions"); });
+    ok("...and filters that leave no bills bring up the explanation of why", cardsShown(d).length === 0 && !$("#empty-state").hidden && answerInView(), where());
+    await inDrawer(() => { $("#filter-reset").click(); change($("#sort-filter"), "newest"); });
+    searchBox.focus();
+    type(w, searchBox, "a");
+    down(0.5);
+    type(w, searchBox, "an");
+    ok("typing keeps the reader's place, with the start of the list still out of sight above, and the cursor in the box",
+      w.eval("visibleBills.length") > 30 && firstAnswer().getBoundingClientRect().bottom < bar() && d.activeElement === searchBox, where());
+    searchBox.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ok("...and Enter brings the first match up under the search bar, with the cursor still in the box", answerInView() && d.activeElement === searchBox, where());
+    type(w, searchBox, "");
+    searchBox.blur();
+
+    // A desktop: the topics and menus are always on screen, so each change brings up the list at once.
+    frame.style.width = "1280px";
+    frame.style.height = "800px";
+    await wait(80);
+    w.scrollTo(0, 0);
+    chip("Healthcare").click();
+    ok("on a desktop, a topic chosen at the top of the page, with its first bill already in sight, doesn't move the page",
+      answerInView() && w.scrollY === 0, where());
+    chip("All").click();
+    down();
+    const focused = d.activeElement;
+    chip("Business").click();
+    ok("on a desktop, a topic chosen from 60% down the list brings its first bill under the sticky bar at once, and focus stays put",
+      cardsShown(d).length === 7 && answerInView() && d.activeElement === focused, where());
+    down(1);
+    chip("All").click();
+    ok("...as does going back to every topic from the bottom of that shorter list", allListed() && answerInView(), where());
+    down();
+    change($("#sort-filter"), "bill");
+    ok("...a new sort order", cardsShown(d)[0] === "HB1004" && answerInView(), where());
+    down();
+    change($("#chamber-filter"), "senate");
+    ok("...a shorter list (the Senate's bills)", cardsShown(d).length > 0 && cardsShown(d).length < data.length && answerInView(), where());
+    down();
+    change($("#type-filter"), "resolutions");
+    ok("...and filters that leave no bills", cardsShown(d).length === 0 && answerInView(), where());
+    $("#empty-state [data-loosen='all']").click();
+    change($("#sort-filter"), "newest");
+    ok("'Clear all filters' brings every bill back in view", allListed() && answerInView(), where());
+
+    // Saving a bill and Back keep the reader's place.
+    down(0.5);
+    const kept = w.scrollY;
+    const shown = [...d.querySelectorAll(".bill-card")].find((card) => card.getBoundingClientRect().top > bar() && card.getBoundingClientRect().bottom < w.innerHeight);
+    const view = await openCard(shown.dataset.billId);
+    view.querySelector("[data-save-bill]").click();
+    await closeBill();
+    ok("saving a bill from the middle of the list leaves the list where it was", Math.abs(w.scrollY - kept) < 1, `${w.scrollY} vs ${kept}`);
+    await openCard(shown.dataset.billId);
+    w.history.back();
+    await until(() => !$("#bill-modal").open);
+    await wait(60);
+    ok("...and so does Back from that bill", Math.abs(w.scrollY - kept) < 1, `${w.scrollY} vs ${kept}`);
+    const again = await openCard(shown.dataset.billId);
+    again.querySelector("[data-save-bill]").click();
+    await closeBill();
+    ok("the jump follows the page's scroll setting: smooth, or at once when the reader's device asks for less motion",
+      /html \{[^}]*scroll-behavior: smooth;/.test(css) && /prefers-reduced-motion: reduce[\s\S]*?scroll-behavior: auto !important;/.test(css));
+    frame.style.width = "";
+    frame.style.height = "";
+    await wait(80);
+    w.scrollTo(0, 0);
+  }
+
   /* --- Long bills: jump to a part and back to the title (J02); arrow keys ---------- */
   {
     let view = await openCard("HB1008");
@@ -3390,9 +3496,11 @@ async function run() {
       cardsShown(d).length === 48 && $("#results-count").textContent === "2,000 bills found" && !more.hidden
       && $("#list-more-status").textContent === "Showing 48 of 2,000 bills." && $("#show-more").textContent === "Show 48 more" && $("#show-all").textContent === "Show all 2,000",
       `${cardsShown(d).length} ${$("#results-count").textContent} ${$("#list-more-status").textContent}`);
+    w.scrollTo(0, d.documentElement.scrollHeight);
     $("#show-more").click();
-    ok("'Show 48 more' adds the next cards and moves keyboard focus to the first new one",
-      cardsShown(d).length === 96 && d.activeElement?.dataset.billId === "HB3048" && $("#list-more-status").textContent === "Showing 96 of 2,000 bills.",
+    ok("'Show 48 more' adds the next cards and moves keyboard focus to the first new one, without jumping back to the start of the list (F10)",
+      cardsShown(d).length === 96 && d.activeElement?.dataset.billId === "HB3048" && $("#list-more-status").textContent === "Showing 96 of 2,000 bills."
+      && d.querySelector(".bill-card").getBoundingClientRect().bottom < 0,
       `${cardsShown(d).length} ${d.activeElement?.dataset.billId}`);
     type(w, $("#search"), "subject 1999");
     ok("a search covers every bill, drawn or not, and needs no more button", JSON.stringify(cardsShown(d)) === '["HB4999"]' && more.hidden, cardsShown(d).join(","));

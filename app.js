@@ -138,6 +138,7 @@ const dataNoticeText = document.querySelector("#data-notice-text");
 const dataNoticeRetry = document.querySelector("#data-notice-retry");
 
 const controlBar = document.querySelector(".control-bar");
+const listSection = grid.closest("section");
 const filterToggle = document.querySelector("#filter-toggle");
 const filterCount = document.querySelector("#filter-count");
 const filterPanel = document.querySelector("#filter-panel");
@@ -1412,7 +1413,23 @@ function selectCategory(category) {
   const changed = category !== activeCategory;
   activeCategory = category;
   syncCategoryPills();
-  if (changed) renderBills();
+  if (changed) {
+    renderBills();
+    revealResults();
+  }
+}
+
+/**
+ * After a committed change to the list (a topic, a menu, Show in the Filters drawer, Reset, Enter in the search box),
+ * brings the start of the results under the sticky bar if the first answer is out of view (roadmap F10). Typing,
+ * saving a bill, Show more and Back keep the reader's place, and focus stays where it is either way.
+ */
+function revealResults() {
+  if (!listReady || isFilterDrawerOpen()) return; // the drawer's Show button reveals them as it closes
+  const start = listSection.getBoundingClientRect().top;
+  const first = (visibleBills.length > 0 ? grid.querySelector(".bill-card") : emptyState)?.getBoundingClientRect().top ?? start;
+  if (start >= controlBar.getBoundingClientRect().bottom - 1 && first <= window.innerHeight - 48) return;
+  window.scrollTo(0, window.scrollY + start - controlBar.offsetHeight - 8); // smooth unless motion is reduced (styles.css)
 }
 
 /**
@@ -1509,9 +1526,15 @@ function setFilterDrawer(open, { returnFocus = true } = {}) {
 }
 
 filterToggle.addEventListener("click", () => setFilterDrawer(!isFilterDrawerOpen()));
-filterDone.addEventListener("click", () => setFilterDrawer(false));
+filterDone.addEventListener("click", () => {
+  setFilterDrawer(false);
+  revealResults();
+});
 filterScrim.addEventListener("click", () => setFilterDrawer(false, { returnFocus: false }));
-filterReset.addEventListener("click", resetFilters);
+filterReset.addEventListener("click", () => {
+  resetFilters();
+  revealResults();
+});
 // Leaving the mobile layout (rotation, window resize) must never strand an open drawer.
 mobileQuery.addEventListener("change", (event) => {
   if (!event.matches) setFilterDrawer(false, { returnFocus: false });
@@ -3862,6 +3885,7 @@ searchInput.addEventListener("input", () => {
 });
 // First Escape clears the text; the next one collapses the field. Focus stays put.
 searchInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") revealResults();
   if (event.key !== "Escape") return;
   if (searchInput.value) {
     event.stopPropagation();
@@ -3872,7 +3896,10 @@ searchInput.addEventListener("keydown", (event) => {
   }
 });
 [statusFilter, sortFilter, calculatorFilter, chamberFilter, typeFilter, committeeFilter, summaryFilter].forEach((select) => {
-  select.addEventListener("change", () => renderBills());
+  select.addEventListener("change", () => {
+    renderBills();
+    revealResults();
+  });
 });
 // Keep focus in the field while pressing Clear, so it doesn't collapse mid-click.
 clearSearch.addEventListener("mousedown", (event) => event.preventDefault());

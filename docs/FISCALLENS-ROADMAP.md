@@ -388,7 +388,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Run both modes with rent, car insurance, NOL, wages, ARHOME, punctuation, H.B. 1008 and an exact phrase. No interior-word false hits. Recheck tests/perf_list.py at 2,000 records and verify sorting and share URLs.
   - **Needs** F02
 
-- [ ] **F10** · #115 · D3 · 6–12k · **Show the beginning of newly filtered results**
+- [x] **F10** · #115 · D3 · 6–12k · **Show the beginning of newly filtered results**
   - **P1 · M** · Observed at app.js:1241,1411,3413. From 60% down the list, selecting Business & Law leaves SB3 and the footer visible. On committed filtering, sort, mobile Show and search Enter bring the first result or empty explanation below sticky controls. Preserve focus during typing.
   - **Complete when** Repeat at 375×667 and desktop with reset, a shorter list and a miss. The first answer is in view. Saving a bill, incremental typing, opening more results and Back still preserve position. Check reduced motion.
   - **Needs** I04
