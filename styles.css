@@ -1810,6 +1810,16 @@ main {
   background: color-mix(in srgb, var(--tone-pending-ink) 14%, transparent);
 }
 
+/* app.js never started (index.html's startup check, roadmap L11): hide what can't work, as the <noscript> rule does. */
+.app-missing .skeleton-card,
+.app-missing #results-count,
+.app-missing #session-banner,
+.app-missing .list-toolbar,
+.app-missing .control-bar,
+.app-missing .topbar-actions {
+  display: none !important;
+}
+
 .noscript-note {
   margin: 20px 0 0;
   border: 1px solid var(--tone-pending-line);

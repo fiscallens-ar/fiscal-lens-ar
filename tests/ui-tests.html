@@ -2018,6 +2018,109 @@ async function run() {
     await until(() => allListed());
   }
 
+  /* --- Partial startup: each script blocked, a slow list, a missing one (L11) --- */
+  {
+    const errorsBefore = pageErrors.length;
+    const visible = (selector) => [...d.querySelectorAll(selector)].some((element) => element.getClientRects().length > 0);
+    const press = (target, key) => target.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true }));
+    w = await loadSite("../without/app.js/index.html");
+    d = w.document;
+    ok("with app.js blocked, the placeholders and the controls that need it go, the list isn't left busy, and the plain list and the lookup stay (L11)",
+      d.documentElement.classList.contains("app-missing") && !visible(".skeleton-card") && !visible(".control-bar") && !visible(".list-toolbar")
+      && !visible(".topbar-actions") && !visible("#results-count") && !$("#bill-grid").hasAttribute("aria-busy")
+      && visible("#startup-fallback a[href='./data/bills.html']") && visible("#startup-fallback form.state-lookup"));
+
+    w = await loadSite("../without/interactions.js/index.html");
+    d = w.document;
+    await until(() => allListed());
+    $("#filter-toggle").click();
+    await wait(40);
+    let chips = [...d.querySelectorAll("#category-filters .pill")];
+    chips[0].focus();
+    press(chips[0], "ArrowRight");
+    ok("with interactions.js blocked, the topic chips still answer arrow keys: focus and the topic move together (L11)",
+      !w.Interactions && !d.documentElement.classList.contains("app-missing") && d.activeElement === chips[1]
+      && chips[1].getAttribute("aria-checked") === "true" && w.eval("activeCategory") === chips[1].dataset.category);
+
+    // HB1008 saved on an earlier visit, before a status change, with its summary's fingerprint.
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ session: "2027R", bills: { HB1008: {
+      savedAt: Date.now() - 86400000, status: "Engrossed", lastActionDate: "", lastAction: "", summary: "abc123", textId: "" } } }));
+    w = await loadSite("../without/reviews.js/index.html");
+    d = w.document;
+    await until(() => allListed() && w.eval("reviewState") !== "loading");
+    let view = await openCard("HB1008");
+    const note = spaces(view.querySelector("#summary-heading ~ .provenance")?.textContent);
+    view.querySelector("[data-mark-seen]")?.click();
+    const seen = JSON.parse(w.localStorage.getItem(SAVED_KEY) || "{}").bills?.HB1008;
+    await closeBill();
+    view = await openCard("SB9");
+    view.querySelector("[data-save-bill]").click();
+    const entry = JSON.parse(w.localStorage.getItem(SAVED_KEY) || "{}").bills?.SB9;
+    await closeBill();
+    ok("with reviews.js blocked, bills open and save, marking one as seen keeps its summary fingerprint, and summaries say review records are unavailable (L11)",
+      !w.FiscalLensReviews && w.eval("reviewState") === "unavailable" && /Review records are unavailable\./.test(note)
+      && seen?.status === byId.HB1008.status && seen?.summary === "abc123" && entry?.summary === "" && !!cardOf("SB9")?.querySelector(".saved-chip"),
+      `${note} | ${JSON.stringify(seen)} | ${JSON.stringify(entry)}`);
+    localStorage.removeItem(SAVED_KEY);
+
+    w = await loadSite("../without/analytics.js/index.html");
+    d = w.document;
+    await until(() => allListed());
+    await openCard("HB1008");
+    await closeBill();
+    ok("with analytics.js blocked, the list loads and bills open, and no blocked script caused a page error (L11)",
+      !w.FiscalLensAnalytics && allListed() && pageErrors.length === errorsBefore, pageErrors.slice(errorsBefore).join("; "));
+
+    // A slow first visit: the test server holds the list back 1.5 seconds.
+    localStorage.removeItem(SNAPSHOT_KEY);
+    w = await loadSite("../slow/index.html");
+    d = w.document;
+    const loadingFirst = $("#results-count").textContent === "Loading bills…" && !!d.querySelector(".skeleton-card");
+    type(w, $("#search"), "tax");
+    ok("on a slow first visit, typing announces nothing while the list loads: the placeholders, the plain list and the lookup stay, and the list buttons wait (L11)",
+      loadingFirst && $("#results-count").textContent === "Loading bills…" && $("#empty-state").hidden && !!d.querySelector(".skeleton-card")
+      && !d.querySelector(".bill-card") && visible("#startup-fallback form.state-lookup") && $("#copy-list-link").disabled && $("#download-csv").disabled,
+      spaces($("#results-count").textContent));
+    await until(() => !!d.querySelector(".bill-card"));
+    const found = w.eval("visibleBills.length");
+    ok("...and once it arrives, the search typed meanwhile applies and the way around goes (L11)",
+      $("#search").value === "tax" && found > 0 && found < w.eval("bills.length") && $("#results-count").textContent === `${found} ${found === 1 ? "bill" : "bills"} found`
+      && $("#startup-fallback").hidden && !$("#copy-list-link").disabled, `${found} | ${$("#results-count").textContent}`);
+
+    // bills.json missing on a first visit, then Try again.
+    w.localStorage.removeItem(SNAPSHOT_KEY);
+    type(w, $("#search"), "");
+    mockFetch(w, { "bills.json": () => w.Promise.resolve(jsonResponse(w, { message: "Not Found" }, 404)), "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)) });
+    await w.loadBills();
+    type(w, $("#search"), "tax");
+    d.querySelectorAll("#category-filters .pill")[1].click();
+    ok("with bills.json missing, typing and choosing a topic announce no matches: Try again, the plain list and the lookup stay, and the list buttons wait (L11)",
+      !$("#load-error").hidden && visible("#startup-fallback form.state-lookup") && $("#results-count").textContent === "" && $("#empty-state").hidden
+      && !d.querySelector(".bill-card") && $("#copy-list-link").disabled && $("#download-csv").disabled,
+      spaces(`${$("#results-count").textContent} ${$("#empty-state").hidden ? "" : $("#empty-state").textContent}`));
+    mockFetch(w, { "bills.json": () => w.Promise.resolve(jsonResponse(w, data)), "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)) });
+    $("#retry-load").click();
+    await until(() => $("#load-error").hidden && !!d.querySelector(".bill-card"));
+    $("#filter-toggle").click();
+    await wait(40);
+    chips = [...d.querySelectorAll("#category-filters .pill")];
+    const at = chips.findIndex((chip) => chip.getAttribute("aria-checked") === "true");
+    chips[at].focus();
+    press(chips[at], "ArrowRight");
+    const arrowed = d.activeElement === chips[at + 1] && w.eval("activeCategory") === chips[at + 1].dataset.category;
+    $("#filter-scrim").click();
+    await wait(40);
+    press(d, "/");
+    ok("after Try again works, the search and topic chosen meanwhile apply, the way around goes, and the list buttons, topic arrows and / shortcut work (L11)",
+      at === 1 && arrowed && d.activeElement === $("#search") && $("#search").value === "tax" && $("#startup-fallback").hidden
+      && !$("#copy-list-link").disabled && / found$/.test($("#results-count").textContent), `${at} ${arrowed} ${d.activeElement?.id}`);
+
+    localStorage.removeItem(SNAPSHOT_KEY);
+    w = await loadSite("../index.html");
+    d = w.document;
+    await until(() => allListed());
+  }
+
   /* --- Back closes the bill and returns to the list; Forward reopens it (I04) -------- */
   {
     const dialog = $("#bill-modal");

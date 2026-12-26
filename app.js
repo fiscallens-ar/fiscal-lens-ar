@@ -14,6 +14,8 @@ let visibleBills = [];
 let activeCategory = "All";
 /** The "Saved" view: only bills saved on this device. A view, not a filter, and never in a link. */
 let savedOnly = false;
+/** Whether a list is on screen. Until one is, the search, filters and list buttons wait, so nothing announces zero matches (L11). */
+let listReady = false;
 /** How many bills a copied list link opens: the search and filters, without the Saved view. */
 let linkBillCount = 0;
 /** The list (listStateKey) that the copy message and link box describe; any change clears them. */
@@ -354,6 +356,7 @@ async function loadBills({ preferCache = false } = {}) {
 /** Puts a loaded list on screen, from the network or a saved copy. */
 function applySnapshot(data, meta, source) {
   renderedListKey = ""; // a newly loaded list starts again from its first batch
+  setListReady(true);
   startupFallback.hidden = true; // a list is on screen: the way around it is no longer needed
   // Pre-compute display fields once instead of on every render.
   // `calculator` comes only from VERIFIED_CALCULATORS (never from the data file's
@@ -428,7 +431,14 @@ function applySnapshot(data, meta, source) {
   resolveDeepLink();
 }
 
+/** See listReady. The CSV button also follows the count once a list is shown (renderBills). */
+function setListReady(ready) {
+  listReady = ready;
+  copyListLinkButton.disabled = downloadCsvButton.disabled = !ready;
+}
+
 function showLoading() {
+  setListReady(false);
   emptyState.hidden = true;
   loadError.hidden = true;
   searchNote.hidden = true;
@@ -441,6 +451,7 @@ function showLoading() {
 }
 
 function showLoadError(error) {
+  setListReady(false);
   grid.innerHTML = "";
   emptyState.hidden = true;
   searchNote.hidden = true;
@@ -556,8 +567,9 @@ async function loadReviews() {
   refreshReviewLabels();
   let reviews = null;
   try {
-    const response = await fetch("./data/reviews.json", { cache: "no-cache" });
-    if (response.ok) reviews = (await response.json())?.summaries;
+    // Without reviews.js (blocked or missing) no check can be read, so the records count as unavailable (L11).
+    const response = window.FiscalLensReviews ? await fetch("./data/reviews.json", { cache: "no-cache" }) : null;
+    if (response?.ok) reviews = (await response.json())?.summaries;
   } catch {
     // The rest of the bill list works without the review file.
   }
@@ -1316,14 +1328,33 @@ function selectCategory(category) {
   if (changed) renderBills();
 }
 
-if (motion) {
-  motion.rovingRadios(categoryFilters, { onSelect: (pill) => selectCategory(pill.dataset.category) });
-} else {
-  categoryFilters.addEventListener("click", (event) => {
-    const pill = event.target.closest(".pill");
-    if (pill) selectCategory(pill.dataset.category);
+/**
+ * Radio-group keyboard behaviour (WAI-ARIA APG): Tab enters on the checked
+ * option, arrows move and select, Home/End jump. One delegated listener per
+ * group, so options can be rebuilt without re-binding anything. Here, not in interactions.js,
+ * so the keys work even when that file doesn't load (roadmap L11).
+ */
+function rovingRadios(group, { onSelect }) {
+  group.addEventListener("click", (event) => {
+    const option = event.target.closest("[role='radio']");
+    if (option && group.contains(option)) onSelect(option, { via: "pointer" });
+  });
+  group.addEventListener("keydown", (event) => {
+    const options = [...group.querySelectorAll("[role='radio']")];
+    const index = options.indexOf(document.activeElement);
+    if (index === -1 || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    let next = null;
+    if (step) next = options[(index + step + options.length) % options.length];
+    else if (event.key === "Home") next = options[0];
+    else if (event.key === "End") next = options[options.length - 1];
+    if (!next) return;
+    event.preventDefault(); // arrows would otherwise scroll the page or the row
+    next.focus(); // focus first, so a scrolling row brings it into view
+    onSelect(next, { via: "keyboard" });
   });
 }
+rovingRadios(categoryFilters, { onSelect: (pill) => selectCategory(pill.dataset.category) });
 
 /** Number of narrowing filters in effect (sort order and the Saved view are not filters). */
 function countActiveFilters() {
@@ -1561,6 +1592,7 @@ showMoreButton.addEventListener("click", () => showMoreCards(cardsRendered + CAR
 showAllButton.addEventListener("click", () => showMoreCards(visibleBills.length));
 
 function renderBills({ handoff = false } = {}) {
+  if (!listReady) return; // still loading, or the load failed: the placeholders or Try again stay
   const search = interpretQuery(searchInput.value);
   const literal = new Set(bills.filter((bill) => matchesQuery(bill, search)));
   // Bills that use another name for what was typed ("ARHOME" is written out in full
@@ -3170,7 +3202,7 @@ function persistSavedBills() {
 
 /** A short fingerprint of a text, so a rewritten summary is noticed without keeping a copy of it. */
 function fingerprint(text) {
-  return FiscalLensReviews.fingerprint(text);
+  return window.FiscalLensReviews?.fingerprint(text) ?? ""; // none without reviews.js, and "" never counts as a rewrite
 }
 
 /** The newest text version in this bill's loaded details (roadmap A02), when they match the list, or null. */
@@ -3227,7 +3259,7 @@ function markSeen(bill) {
   const saved = savedBills.get(bill.bill_id);
   if (!saved) return;
   const now = savedSnapshotOf(bill);
-  savedBills.set(bill.bill_id, { ...saved, ...now, textId: now.textId || saved.textId });
+  savedBills.set(bill.bill_id, { ...saved, ...now, textId: now.textId || saved.textId, summary: now.summary || saved.summary });
   persistSavedBills();
 }
 
@@ -4191,4 +4223,5 @@ function missingBillReportUrl(billId) {
     showBillSkeleton(requested);
   }
   loadBills({ preferCache: true });
+  document.documentElement.dataset.app = "started"; // index.html's startup check (roadmap L11)
 })();

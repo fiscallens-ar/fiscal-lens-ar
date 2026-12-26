@@ -739,7 +739,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Mock empty, malformed, duplicate, wrong-count and valid payloads, both warm and cold. Only a valid replacement changes storage. A fallback names its age, first visits see retry and state lookup, and a genuine zero-result search still works.
   - **Needs** A08
 
-- [ ] **L11** · #119 · D3 · 6–12k · **Keep a working lookup during partial startup**
+- [x] **L11** · #119 · D3 · 6–12k · **Keep a working lookup during partial startup**
   - **P1 · M** · Observed at index.html noscript, app.js:400–434,1168. Blocking app.js leaves skeletons forever. Failed data plus typing gives zero matches. Missing interactions.js breaks topic arrow keys. Show plain index and state lookup in ordinary markup until ready, gate inactive controls and supply keyboard behavior independently of animation.
   - **Complete when** Block each script, return 404 for bills.json and throttle a successful response. First-time readers can always reach a source. Failed loads never announce zero matches. Success or Retry removes redundant fallback content and restores all keyboard controls.
   - **Needs** J08

@@ -223,32 +223,6 @@
     }
   }
 
-  /**
-   * Radio-group keyboard behaviour (WAI-ARIA APG): Tab enters on the checked
-   * option, arrows move and select, Home/End jump. One delegated listener per
-   * group, so options can be rebuilt without re-binding anything.
-   */
-  function rovingRadios(group, { onSelect }) {
-    group.addEventListener("click", (event) => {
-      const option = event.target.closest("[role='radio']");
-      if (option && group.contains(option)) onSelect(option, { via: "pointer" });
-    });
-    group.addEventListener("keydown", (event) => {
-      const options = [...group.querySelectorAll("[role='radio']")];
-      const index = options.indexOf(document.activeElement);
-      if (index === -1 || event.altKey || event.ctrlKey || event.metaKey) return;
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-      let next = null;
-      if (step) next = options[(index + step + options.length) % options.length];
-      else if (event.key === "Home") next = options[0];
-      else if (event.key === "End") next = options[options.length - 1];
-      if (!next) return;
-      event.preventDefault(); // arrows would otherwise scroll the page or the row
-      next.focus(); // focus first, so a scrolling row brings it into view
-      onSelect(next, { via: "keyboard" });
-    });
-  }
-
   /* ------------------------------------------------------------------------
    * Search expand
    *
@@ -345,7 +319,6 @@
     setOrigin,
     placeAnchored,
     Glider,
-    rovingRadios,
     SearchExpander,
     reducedMotion,
   });

@@ -38,7 +38,7 @@ This file explains how each one works, which edge cases it handles, how to reuse
 - On a change, it uses FLIP. It sets the glider straight to the new chip's size and position. Then it plays a transform animation, using the Web Animations API, from where the glider was.
 - If you tap again mid-slide, it reads the glider's current on-screen transform and starts from there. It never jumps back.
 
-**Keyboard:** the chips are a WAI-ARIA radio group (`Interactions.rovingRadios`).
+**Keyboard:** the chips are a WAI-ARIA radio group (`rovingRadios` in app.js, so the keys work even when interactions.js doesn't load).
 - Tab lands on the checked chip.
 - The arrow keys move and select, and wrap around at the ends.
 - Home and End jump to the first and last chip.
@@ -120,7 +120,7 @@ This file explains how each one works, which edge cases it handles, how to reuse
 **Another radio group with a glider:**
 ```js
 const glider = new Interactions.Glider(groupElement); // options are [role="radio"]
-Interactions.rovingRadios(groupElement, {
+rovingRadios(groupElement, { // in app.js
   onSelect(option) {
     // update aria-checked and tabindex on every option, apply the choice, then:
     glider.move();

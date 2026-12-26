@@ -232,8 +232,8 @@
           <button id="view-saved" type="button" aria-pressed="false">Saved <span id="saved-count" class="saved-count">0</span></button>
         </div>
         <div class="list-actions">
-          <button id="copy-list-link" class="list-action" type="button">Copy link to this list</button>
-          <button id="download-csv" class="list-action" type="button">Download CSV</button>
+          <button id="copy-list-link" class="list-action" type="button" disabled>Copy link to this list</button>
+          <button id="download-csv" class="list-action" type="button" disabled>Download CSV</button>
         </div>
       </div>
       <p id="list-status" class="list-status" role="status"></p>
@@ -323,6 +323,15 @@
     </p>
   </footer>
 
+  <script>
+    // app.js marks the page started when its setup is done. If it never does (blocked, missing or broken), drop the
+    // placeholders and controls that need it, as the <noscript> rule does, and keep the ways to a bill (roadmap L11).
+    document.addEventListener("DOMContentLoaded", () => {
+      if (document.documentElement.dataset.app === "started") return;
+      document.documentElement.classList.add("app-missing");
+      document.getElementById("bill-grid")?.removeAttribute("aria-busy");
+    });
+  </script>
   <script src="./analytics.js" defer></script>
   <script src="./interactions.js" defer></script>
   <script src="./reviews.js" defer></script>

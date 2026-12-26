@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -71,6 +72,17 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def do_GET(self):
+        # /without/<script>/...: the site with that one script missing, as a blocker or a failed download leaves it (L11).
+        blocked = re.match(r"/without/([\w.-]+\.js)(/[^?]*)", self.path)
+        if blocked:
+            if blocked.group(2).rsplit("/", 1)[-1] == blocked.group(1):
+                return self.send_error(404)
+            self.path = self.path[len(f"/without/{blocked.group(1)}"):]
+        # /slow/...: the same site with its list held back 1.5 seconds, as on a slow connection (L11).
+        if self.path.startswith("/slow/"):
+            self.path = self.path[len("/slow"):]
+            if self.path.split("?", 1)[0] == "/data/bills.json":
+                time.sleep(1.5)
         if self.path.split("?", 1)[0] != "/data/meta.json":
             return super().do_GET()
         meta = json.loads(Path(self.translate_path(self.path)).read_text(encoding="utf-8"))
