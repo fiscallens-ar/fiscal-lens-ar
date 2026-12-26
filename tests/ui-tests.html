@@ -2858,6 +2858,90 @@ async function run() {
       !/The person who runs FiscalLens checked/.test(content.textContent) && /not reviewed by a person|may miss or misstate details/.test(content.textContent));
     $("#modal-close").click();
     await wait(60);
+    /* K11: the labels resolve on the first opening, whatever the review file does, and nothing else on the page moves. */
+    const hold = (body) => { let release; const reply = new w.Promise((resolve) => { release = () => resolve(jsonResponse(w, body)); }); return { reply: () => reply, release }; };
+    const answers = [];
+    mockFetch(w, {
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data)),
+      "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      "reviews.json": () => (answers.shift() || (() => w.Promise.resolve(jsonResponse(w, checks))))(),
+      "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
+    });
+    const notes = () => [spaces($("#modal-content #summary-heading ~ .provenance")?.textContent ?? ""), spaces($("#modal-content [data-argument-review]")?.textContent ?? "")];
+    const checkedOn = w.formatDate("2026-12-21");
+    const late = hold(checks);
+    answers.push(late.reply);
+    await w.loadBills();
+    content = await openCard("HB1008");
+    const loadingNotes = notes();
+    const wage = content.querySelector("#current-wage");
+    wage.value = "12.50";
+    wage.dispatchEvent(new w.Event("input", { bubbles: true }));
+    content.querySelector("details.report").open = true;
+    const draft = content.querySelector("#report-details");
+    draft.value = "Draft kept.";
+    draft.focus();
+    $(".modal-shell").scrollTop = 240;
+    const scrolled = $(".modal-shell").scrollTop;
+    late.release();
+    await until(() => w.eval("reviewState") === "ready");
+    await wait(30);
+    ok("with the review file delayed, a bill opens saying its records are loading, then gets its label in place, with the wage, a draft, focus and scroll untouched (K11)",
+      loadingNotes[0].includes("Loading review records…") && !notes().some((note) => /Loading review records/.test(note))
+      && wage.isConnected && wage.value === "12.50" && draft.isConnected && draft.value === "Draft kept." && d.activeElement === draft
+      && scrolled > 0 && Math.abs($(".modal-shell").scrollTop - scrolled) <= 1,
+      `${loadingNotes.join(" / ")} → ${notes().join(" / ")} | ${wage.value} ${d.activeElement?.id} ${$(".modal-shell").scrollTop}/${scrolled}`);
+    $("#modal-close").click();
+    await wait(60);
+    const switching = hold(checks);
+    answers.push(switching.reply);
+    await w.loadBills();
+    const order = JSON.parse(w.eval("JSON.stringify(visibleBills.map((bill) => bill.bill_id))"));
+    const at = order.indexOf(reviewed[0]);
+    content = await openCard(order[at > 0 ? at - 1 : at + 1]);
+    $(at > 0 ? "#next-bill" : "#previous-bill").click();
+    await until(() => currentBill() === reviewed[0]);
+    const whileLoading = notes();
+    switching.release();
+    await until(() => w.eval("reviewState") === "ready");
+    await wait(30);
+    const resolved = notes();
+    $("#modal-close").click();
+    await wait(60);
+    content = await openCard(reviewed[0]);
+    ok("a bill switched to while the file loads gets its checked label once it arrives, the same one it shows when opened again (K11)",
+      whileLoading.every((note) => /Loading review records…/.test(note))
+      && resolved[0].includes(`checked it against the official bill page on ${checkedOn}`) && resolved[1].includes(`checked them on ${checkedOn}`)
+      && JSON.stringify(notes()) === JSON.stringify(resolved), `${whileLoading.join(" / ")} → ${resolved.join(" / ")} → ${notes().join(" / ")}`);
+    $("#modal-close").click();
+    await wait(60);
+    const labels = {};
+    for (const [name, reply] of Object.entries({
+      "503": () => w.Promise.resolve(jsonResponse(w, { error: "busy" }, 503)),
+      "summaries=null": () => w.Promise.resolve(jsonResponse(w, { version: 2, summaries: null })),
+      "empty": () => w.Promise.resolve(jsonResponse(w, { version: 2, summaries: {} })),
+      "valid": () => w.Promise.resolve(jsonResponse(w, checks)),
+    })) {
+      answers.push(reply);
+      await w.loadBills();
+      await until(() => w.eval("reviewState") !== "loading");
+      content = await openCard(reviewed[0]);
+      labels[name] = notes();
+      $("#modal-close").click();
+      await wait(60);
+    }
+    ok("a 503 or summaries: null reads as unavailable, an empty file as no checks yet, and a valid one as checked (K11)",
+      ["503", "summaries=null"].every((name) => labels[name][0].includes("Review records are unavailable.") && labels[name][1] === "Review records are unavailable.")
+      && !/Review records|checked it against|checked them/.test(labels.empty.join(" ")) && labels.valid[0].includes(`checked it against the official bill page on ${checkedOn}`),
+      JSON.stringify(labels));
+    const slow = hold(checks);
+    answers.push(slow.reply, () => w.Promise.resolve(jsonResponse(w, { version: 2, summaries: {} })));
+    await w.loadBills();
+    await w.loadBills();
+    await until(() => w.eval("reviewState") === "ready");
+    slow.release();
+    await wait(60);
+    ok("an older answer from the review file that arrives last changes nothing (K11)", w.eval("summaryReviews.size") === 0 && w.eval("reviewState") === "ready");
     w.fetch = nativeFetch;
     w.loadBills();
     await until(() => allListed() && !w.eval(`bills.some((bill) => bill.what_it_does?.endsWith(" Rewritten."))`));
@@ -3012,6 +3096,19 @@ async function run() {
     ok("...and the checked count opens exactly the checked bills, never more than the list holds",
       $("#summary-filter").value === "reviewed" && w.eval("visibleBills.length") === checked && checked <= data.length,
       `${$("#summary-filter").value} ${w.eval("visibleBills.length")} of ${checked}`);
+    // A direct link to a checked bill agrees with the same bill opened again, and with the count above (K11).
+    w = await loadSite(`../index.html?bill=${currentReviews[0]}`);
+    d = w.document;
+    await until(() => $("#bill-modal").open && w.eval("reviewState") === "ready");
+    await wait(30);
+    const labelNow = () => [spaces($("#modal-content #summary-heading ~ .provenance")?.textContent ?? ""), spaces($("#modal-content [data-argument-review]")?.textContent ?? "")];
+    const direct = labelNow();
+    $("#modal-close").click();
+    await wait(60);
+    await openCard(currentReviews[0]);
+    ok("a direct link to a checked bill shows its checked label, the same as when it's opened again, and About counts it (K11)",
+      /checked it against the official bill page on/.test(direct[0]) && JSON.stringify(labelNow()) === JSON.stringify(direct) && currentReviews.length === checked,
+      `${direct.join(" / ")} → ${labelNow().join(" / ")}`);
   }
 
   /* ===== A fresh visit: where panels grow from, and the five events ===== */

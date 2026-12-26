@@ -667,7 +667,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Seed a changed bill with an old unique claim, a hold, a stale record and a new pending bill. Inspect list, search, dialog, no-script page, CSV and print. No old claim appears as current, the source remains usable and a successful refresh removes only the applicable warning.
   - **Needs** A04, K09
 
-- [ ] **K11** · #107 · D3 · 6–12k · **Resolve review labels on the first opening**
+- [x] **K11** · #107 · D3 · 6–12k · **Resolve review labels on the first opening**
   - **P1 · M** · Observed on /?bill=SB9 at three widths. app.js:489–501 loads all 50 reviews after opening but leaves both labels absent. about.html:320–345 treats failure as zero. Represent loading, unavailable and empty separately. Refresh only matching note nodes and counts. Ignore older requests.
   - **Complete when** Browser tests delay reviews, switch bills, inject 503, summaries=null, empty and valid responses. A direct link agrees with a reopened bill and About. No stale label, console error, reset wage, lost draft, scroll jump or focus change.
   - **Needs** K06
