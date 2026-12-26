@@ -383,7 +383,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - Identify whether active filters hide matching bills and offer a way to loosen just those filters. Offer the state search when local coverage is insufficient.
   - **Complete when** A query blocked by a topic displays the hidden match count. Restoring results keeps the query intact. A true miss offers an official lookup.
 
-- [ ] **F09** · #114 · D3 · 6–12k · **Match words without unrelated substrings**
+- [x] **F09** · #114 · D3 · 6–12k · **Match words without unrelated substrings**
   - **P1 · M** · Observed at app.js:1281. Rent finds SB9 through current and car insurance finds Medicare. Match complete normalized tokens and quoted phrases in literal mode and in committed word searches. Define labeled inflection or prefix matches for ordinary typing, including wage and wages. Preserve number normalization and aliases.
   - **Complete when** Run both modes with rent, car insurance, NOL, wages, ARHOME, punctuation, H.B. 1008 and an exact phrase. No interior-word false hits. Recheck tests/perf_list.py at 2,000 records and verify sorting and share URLs.
   - **Needs** F02

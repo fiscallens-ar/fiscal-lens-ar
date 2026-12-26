@@ -50,6 +50,8 @@ let savedBills = new Map();
 let savedStorage = "ok";
 /** Bills found only through another name for the search (SEARCH_ALIASES): bill_id -> the alias used. */
 let aliasMatches = new Map();
+/** Bills found only through another form of a word typed (F09): bill_id -> [{ typed, word, prefix }], one per word. */
+let formMatches = new Map();
 /** Set while a history.back() from closing a bill is on its way (see the History section). */
 let historyBackPending = false;
 /** data/meta.json: when the sync bot last checked LegiScan successfully. Null if unknown. */
@@ -1049,6 +1051,23 @@ function queryTerms(raw) {
 }
 
 /**
+ * Other forms a search word can take (roadmap F09): its plural or its singular, by the ordinary English rules
+ * (wage and wages, tax and taxes, policy and policies). For a quoted phrase, its last word.
+ */
+function wordForms(term) {
+  const words = term.split(" ");
+  const last = words.pop();
+  if (last.length < 3 || /\d/.test(last)) return [];
+  let form;
+  if (/[^aeiou]ies$/.test(last)) form = `${last.slice(0, -3)}y`;
+  else if (/(?:s|x|z|ch|sh)es$/.test(last)) form = last.slice(0, -2);
+  else if (/[^s]s$/.test(last)) form = last.slice(0, -1);
+  else if (/[^aeiou]y$/.test(last)) form = `${last.slice(0, -1)}ies`;
+  else form = /(?:s|x|z|ch|sh)$/.test(last) ? `${last}es` : `${last}s`;
+  return [[...words, form].join(" ")];
+}
+
+/**
  * Reviewed search aliases (roadmap F02): names for exactly the same thing, such as
  * a program and its abbreviation, or an everyday name and the statute's words.
  * Never a topic guess: "Medicaid" isn't widened to programs the reader didn't name.
@@ -1522,6 +1541,10 @@ function interpretQuery(raw) {
     billNumber,
     actNumber,
     terms,
+    forms: terms.map(wordForms),
+    // The last word may still be being typed, so it can be the start of a longer word, unless a quote or other
+    // punctuation ends the search. Spaces after it don't count: a link drops them, and must show the same list.
+    typing: /[\p{L}\p{N}]$/u.test(trimmed),
     variants,
     // Other names are searched too, unless the reader asked for exact words only.
     aliases: exactOnly ? [] : variants,
@@ -1529,9 +1552,27 @@ function interpretQuery(raw) {
   };
 }
 
-/** Every term appears somewhere in the bill, in any order. */
+/** Every term appears in the bill as whole words, in any order: never inside a word, so "rent" doesn't find "current" (F09). */
 function hasAllTerms(bill, terms) {
-  return terms.length > 0 && terms.every((term) => bill.haystack.includes(term));
+  return terms.length > 0 && terms.every((term) => bill.haystack.includes(` ${term} `));
+}
+
+/**
+ * The words a bill matches the search by when they aren't exactly the ones typed (F09): another form of a word, or,
+ * for the last word while it may still be being typed, a longer word it starts ("minim" for "minimum"). Null unless
+ * every term matches one way or the other. Exact words only leaves these out; the page names them.
+ */
+function otherForms(bill, search) {
+  const used = [];
+  for (const [index, term] of search.terms.entries()) {
+    if (bill.haystack.includes(` ${term} `)) continue;
+    const form = search.forms[index].find((candidate) => bill.haystack.includes(` ${candidate} `));
+    const start = !form && search.typing && index === search.terms.length - 1 ? bill.haystack.indexOf(` ${term}`) : -1;
+    if (form) used.push({ typed: term, word: form, prefix: false });
+    else if (start !== -1) used.push({ typed: term, word: bill.haystack.slice(start + 1, bill.haystack.indexOf(" ", start + 1)), prefix: true });
+    else return null;
+  }
+  return used.length > 0 ? used : null;
 }
 
 function matchesQuery(bill, search) {
@@ -1663,15 +1704,23 @@ function renderBills({ handoff = false } = {}) {
   if (!listReady) return; // still loading, or the load failed: the placeholders or Try again stay
   const search = interpretQuery(searchInput.value);
   const literal = new Set(bills.filter((bill) => matchesQuery(bill, search)));
+  // Bills that use another form of a word typed (F09). Worked out with exact words only too, so the page can offer them.
+  formMatches = new Map();
+  if (search.terms.length > 0) {
+    bills.forEach((bill) => {
+      const forms = literal.has(bill) ? null : otherForms(bill, search);
+      if (forms) formMatches.set(bill.bill_id, forms);
+    });
+  }
   // Bills that use another name for what was typed ("ARHOME" is written out in full
   // in bill titles). Each one says which name matched, on its card and above the list.
   aliasMatches = new Map();
   search.aliases.forEach((variant) => bills.forEach((bill) => {
-    if (!literal.has(bill) && !aliasMatches.has(bill.bill_id) && hasAllTerms(bill, variant.terms)) {
+    if (!literal.has(bill) && !formMatches.has(bill.bill_id) && !aliasMatches.has(bill.bill_id) && hasAllTerms(bill, variant.terms)) {
       aliasMatches.set(bill.bill_id, variant);
     }
   }));
-  const queryMatches = bills.filter((bill) => literal.has(bill) || aliasMatches.has(bill.bill_id));
+  const queryMatches = bills.filter((bill) => literal.has(bill) || (!exactOnly && formMatches.has(bill.bill_id)) || aliasMatches.has(bill.bill_id));
   const linkMatches = queryMatches.filter(passesFilters);
   linkBillCount = linkMatches.length;
   visibleBills = savedOnly ? linkMatches.filter((bill) => savedBills.has(bill.bill_id)) : linkMatches;
@@ -1741,6 +1790,24 @@ function renderSearchNote(search) {
     parts.push(`No bill numbered <strong>${billRef(label)}</strong> is in FiscalLens. Showing bills whose numbers start with ${billRef(label)}. `
       + `<a href="${escapeAttribute(officialBillUrl(search.billNumber))}" target="_blank" rel="noopener noreferrer">Look up ${billRef(label)} on arkleg.state.ar.us${NEW_TAB_MARK}</a>`);
   }
+  const byForm = exactOnly ? [] : visibleBills.filter((bill) => formMatches.has(bill.bill_id));
+  if (byForm.length > 0) {
+    // One phrase per word typed and kind of match: “wages”, another form of “wage”; or “rental” or “renters”, which start with “rent”.
+    const groups = new Map();
+    byForm.flatMap((bill) => formMatches.get(bill.bill_id)).forEach(({ typed, word, prefix }) => {
+      const key = `${prefix}|${typed}`;
+      if (!groups.has(key)) groups.set(key, { typed, prefix, words: new Set() });
+      groups.get(key).words.add(word);
+    });
+    const quote = (word) => `“${escapeHtml(word)}”`;
+    const names = [...groups.values()].map(({ typed, prefix, words }) => {
+      const list = [...words].map(quote);
+      if (!prefix) return `${list[0]}, another form of ${quote(typed)}`;
+      if (list.length > 3) return `${list.slice(0, 3).join(", ")} and other words that start with ${quote(typed)}`;
+      return `${list.length > 1 ? `${list.slice(0, -1).join(", ")} or ` : ""}${list.at(-1)}, which ${list.length > 1 ? "start" : "starts"} with ${quote(typed)}`;
+    }).join("; or ");
+    parts.push(`Also showing ${byForm.length} ${byForm.length === 1 ? "bill that says" : "bills that say"} ${names}.`);
+  }
   const byAlias = visibleBills.filter((bill) => aliasMatches.has(bill.bill_id));
   if (byAlias.length > 0) {
     const used = [...new Map(byAlias.map((bill) => {
@@ -1748,10 +1815,14 @@ function renderSearchNote(search) {
       return [`${variant.typed}|${variant.other}`, variant];
     })).values()];
     const names = used.map((variant) => `“${escapeHtml(variant.other)}”, another name for “${escapeHtml(variant.typed)}”`).join("; or ");
-    parts.push(`Also showing ${byAlias.length} ${byAlias.length === 1 ? "bill that says" : "bills that say"} ${names}. `
-      + '<button type="button" class="link-button" data-exact="on">Show exact words only</button>');
+    parts.push(`Also showing ${byAlias.length} ${byAlias.length === 1 ? "bill that says" : "bills that say"} ${names}.`);
+  }
+  if (byForm.length > 0 || byAlias.length > 0) {
+    parts.push('<button type="button" class="link-button" data-exact="on">Show exact words only</button>');
   } else if (search.aliasesOff) {
     parts.push(`Showing exact words only. <button type="button" class="link-button" data-exact="off">Also find other names for “${escapeHtml(search.variants[0].typed)}”</button>`);
+  } else if (exactOnly && formMatches.size > 0) {
+    parts.push('Showing exact words only. <button type="button" class="link-button" data-exact="off">Also find other forms of these words</button>');
   }
   searchNote.hidden = parts.length === 0;
   searchNote.innerHTML = parts.join(" ");
@@ -1808,7 +1879,7 @@ function renderEmptyState(search, queryMatches) {
   if (sponsorFilter !== null) buttons.push(["sponsor", leadOnly ? "Include bills they cosponsor" : "Show every sponsor's bills"]);
   const exactButton = search.aliasesOff
     ? `<button type="button" class="empty-action" data-exact="off">Also find other names for “${escapeHtml(search.variants[0].typed)}”</button>`
-    : "";
+    : exactOnly && formMatches.size > 0 ? '<button type="button" class="empty-action" data-exact="off">Also find other forms of these words</button>' : "";
 
   let html;
   if (queryMatches.length > 0 && buttons.length > 0) {

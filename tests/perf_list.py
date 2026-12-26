@@ -83,7 +83,8 @@ def synthetic_bills(root, count):
     return bills
 
 
-def make_handler(root, bills_body):
+def make_handler(root, served):
+    """`served` maps a path ("/data/bills.json") to the bytes to send in place of the file."""
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(root), **kwargs)
@@ -92,12 +93,13 @@ def make_handler(root, bills_body):
             pass
 
         def do_GET(self):
-            if self.path.split("?", 1)[0] == "/data/bills.json":
+            body = served.get(self.path.split("?", 1)[0])
+            if body is not None:
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(bills_body)))
+                self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(bills_body)
+                self.wfile.write(body)
                 return
             super().do_GET()
 
@@ -300,8 +302,11 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="print every change's time")
     args = parser.parse_args()
 
-    bills_body = json.dumps(synthetic_bills(ROOT, args.count)).encode()
-    server = QuietServer(("127.0.0.1", 0), make_handler(args.root.resolve(), bills_body))
+    # meta.json's bill_count must match the list, or the page refuses it (roadmap L10).
+    meta = json.loads((ROOT / "data" / "meta.json").read_text(encoding="utf-8"))
+    served = {"/data/bills.json": json.dumps(synthetic_bills(ROOT, args.count)).encode(),
+              "/data/meta.json": json.dumps({**meta, "bill_count": args.count}).encode()}
+    server = QuietServer(("127.0.0.1", 0), make_handler(args.root.resolve(), served))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
 

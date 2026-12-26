@@ -1670,6 +1670,90 @@ async function run() {
     type(w, searchBox, "");
   }
 
+  /* --- Whole words, never part of one; other forms and the word being typed, labelled (F09) --- */
+  {
+    const searchBox = $("#search");
+    const note = $("#search-note");
+    const noteText = () => ($("#search-note").hidden ? "" : spaces($("#search-note").textContent)); // $ follows the page across the reload below
+    const found = () => JSON.stringify([...cardsShown(d)].sort());
+    const words = (id) => w.eval(`bills.find((bill) => bill.bill_id === ${JSON.stringify(id)}).haystack`);
+    const minimum = ["HB1006", "HB1007", "HB1008", "HB1009", "HB1010", "HB1027", "SB12"];
+    const wage = ["HB1008", "HB1009", "HB1010"];
+    // [search, bills found, bills found with exact words only]
+    const cases = [
+      ["rent", [], []],
+      ["car insurance", ["HB1027", "HB1036"], ["HB1036"]],
+      ["NOL", ["HB1033"], []],
+      ["wages", wage, []],
+      ["ARHOME", ["SB9"], []],
+      ["homeowners' association", ["HB1004"], ["HB1004"]],
+      ["H.B. 1008", ["HB1008"], ["HB1008"]],
+      ["“minimum wage”", wage, wage],
+      ["“wage minimum”", [], []],
+      ["minim", minimum, []],
+      ["minim,", [], []],
+      ["minim wage", [], []], // only the last word can be unfinished
+    ];
+    ok("the frozen list still holds the traps: “rent” only inside “apprentices” (HB1010), and “car” only inside “Medicare” in an insurance bill (SB12)",
+      / apprentices /.test(words("HB1010")) && !/ rent /.test(words("HB1010"))
+      && / medicare /.test(words("SB12")) && / insurance /.test(words("SB12")) && !/ car /.test(words("SB12")));
+    const run = (exact) => cases.flatMap(([query, usual, exactOnly]) => {
+      type(w, searchBox, query);
+      return found() === JSON.stringify(exact ? exactOnly : usual) ? [] : [`${query}: ${found()}`];
+    });
+    let wrong = run(false);
+    ok("rent, car insurance, NOL, wages, ARHOME, punctuation, H.B. 1008 and quoted phrases find the bills with those whole words, another form of them or another name, never a word inside another word",
+      wrong.length === 0, wrong.join("; "));
+    type(w, searchBox, "wages");
+    ok("“wages” finds the bills that say “wage”, and says so above the list",
+      noteText() === "Also showing 3 bills that say “wage”, another form of “wages”. Show exact words only", noteText());
+    type(w, searchBox, "minim");
+    ok("the word still being typed also finds longer words it starts, labelled: “minim” finds “minimum”",
+      noteText() === "Also showing 7 bills that say “minimum”, which starts with “minim”. Show exact words only", noteText());
+    type(w, searchBox, "car");
+    const car = noteText().match(/^Also showing 4 bills that say “(\w+)”, “(\w+)” or “(\w+)”, which start with “car”\. Show exact words only$/);
+    ok("...naming each such word: “car” finds HB1036 by the word itself and four bills by “carry”, “carrying” and the sponsor Carol",
+      JSON.stringify(car?.slice(1).sort()) === '["carol","carry","carrying"]' && cardsShown(d).includes("HB1036") && !cardsShown(d).includes("SB12"), noteText());
+    type(w, searchBox, "pro");
+    ok("...and past three such words, says there are others",
+      /^Also showing 34 bills that say “\w+”, “\w+”, “\w+” and other words that start with “pro”\. Show exact words only$/.test(noteText()), noteText());
+    type(w, searchBox, "car ");
+    ok("spaces after the last word change nothing, since a link to the list drops them", cardsShown(d).length === 5, cardsShown(d).join(","));
+
+    type(w, searchBox, "wages");
+    note.querySelector('[data-exact="on"]').click();
+    ok("'Show exact words only' drops the other forms, keeps that in the address, and offers them again, above the list and in the empty state",
+      cardsShown(d).length === 0 && new URL(w.location).searchParams.get("exact") === "1"
+      && noteText() === "Showing exact words only. Also find other forms of these words" && d.activeElement?.dataset.exact === "off"
+      && $("#empty-state [data-exact='off']")?.textContent === "Also find other forms of these words", noteText());
+    wrong = run(true);
+    ok("with exact words only, the same searches find just the bills with those exact words or phrases", wrong.length === 0, wrong.join("; "));
+    type(w, searchBox, "tax");
+    ok("...so “tax” leaves out HJR1001, which says “taxes”, until other forms are back",
+      cardsShown(d).length === 10 && !cardsShown(d).includes("HJR1001") && / taxes /.test(words("HJR1001")) && !/ tax /.test(words("HJR1001")));
+    note.querySelector('[data-exact="off"]').click();
+    ok("turning other forms back on brings it back, and the address loses exact=1",
+      cardsShown(d).length === 11 && cardsShown(d).includes("HJR1001") && !new URL(w.location).searchParams.has("exact"));
+
+    // Sorting and links: the looser matches sort with the rest, and a link reproduces the list.
+    change($("#sort-filter"), "bill");
+    type(w, searchBox, "minim");
+    const order = w.eval("visibleBills.map((bill) => bill.bill_id)");
+    ok("in bill-number order, bills found through “minimum” sort among the rest", JSON.stringify(order)
+      === JSON.stringify([...minimum].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))), order.join(","));
+    const link = w.listShareUrl();
+    const said = noteText();
+    w = await loadSite(link);
+    d = w.document;
+    await until(() => w.eval("bills.length") > 0 && cardsShown(d).length > 0);
+    ok("a link to that list opens the same bills in the same order, with the same label",
+      new URL(link).search === "?sort=bill&q=minim" && JSON.stringify(w.eval("visibleBills.map((bill) => bill.bill_id)")) === JSON.stringify(order)
+      && noteText() === said, `${link} ${noteText()}`);
+    w = await loadSite("../index.html");
+    d = w.document;
+    await until(() => allListed());
+  }
+
   /* --- Long bills: jump to a part and back to the title (J02); arrow keys ---------- */
   {
     let view = await openCard("HB1008");
