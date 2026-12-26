@@ -15,6 +15,9 @@ MAX_PAGES = 200
 MAX_CHARS = 300_000
 EDIT_LEGEND = re.compile(r"stricken language.*?underlined language", re.I | re.S)
 UNREADABLE = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\ufffd]|\(cid:\d+\)")
+# Raise when the reader learns to read documents it used to refuse: a summary
+# written from the title because its text was refused is then tried again.
+READER_REVISION = 2
 
 
 class IncompleteText(ValueError):
@@ -118,11 +121,10 @@ def _page_text(layout, number):
     """Read the single-column state drafts, including edits within a line."""
     from pdfminer.layout import LTChar, LTLine, LTRect
 
-    chars, rules = [], []
+    chars, spaces, rules = [], [], []
     for obj in layout:
         if isinstance(obj, LTChar) and obj.upright:
-            if not obj.get_text().isspace():
-                chars.append(obj)
+            (spaces if obj.get_text().isspace() else chars).append(obj)
         elif isinstance(obj, (LTLine, LTRect)) and obj.width > 0 and obj.height <= 1.5:
             rules.append(obj)
         else:
@@ -153,17 +155,13 @@ def _page_text(layout, number):
             marks = set()
             for i, y, rule in nearby:
                 if rule.x0 <= center <= rule.x1:
-                    height = (y - char.y0) / char.height
-                    if -0.15 <= height <= 0.21:
-                        marks.add("added")
-                    elif 0.32 <= height <= 0.68:
-                        marks.add("deleted")
-                    else:
+                    kind = _mark(y, char)
+                    if not kind:
                         raise IncompleteText(f"page {number} has an ambiguous edit mark")
+                    marks.add(kind)
                     used.add(i)
-            if len(marks) > 1:
-                raise IncompleteText(f"page {number} has overlapping edit marks")
-            mark = next(iter(marks), "")
+            # Struck wording is removed whatever else marks it: SB 2 strikes "(b)" inside an added line.
+            mark = "deleted" if "deleted" in marks else next(iter(marks), "")
             if active and active != mark:
                 pieces.append(f"[/{active}]")
             if previous and char.x0 - previous.x1 > 0.2 * char.size:
@@ -175,8 +173,18 @@ def _page_text(layout, number):
         if active:
             pieces.append(f"[/{active}]")
         result.append("".join(pieces))
+    # A rule under a lone space marks no wording: HB 1030 underlines the gap between two added words.
+    used.update(i for i, rule in enumerate(rules) if any(
+        rule.x0 <= (space.x0 + space.x1) / 2 <= rule.x1 and space.height > 0 and _mark((rule.y0 + rule.y1) / 2, space)
+        for space in spaces))
     if len(used) != len(rules):
         raise IncompleteText(f"page {number} has unmatched edit marks")
     text = "\n".join(result)
     _check_page(text, number)
     return text
+
+
+def _mark(y, char):
+    """What a rule at height y does to a glyph: "added" near its baseline, "deleted" through its middle, else ""."""
+    height = (y - char.y0) / char.height
+    return "added" if -0.15 <= height <= 0.21 else "deleted" if 0.32 <= height <= 0.68 else ""

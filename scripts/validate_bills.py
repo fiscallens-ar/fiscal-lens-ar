@@ -85,6 +85,9 @@ def provenance_problems(bill):
         problems.append(f"summary_basis {basis!r} must be one of {sorted(SUMMARY_BASES)}")
     if text_id is not None and (isinstance(text_id, bool) or not isinstance(text_id, int) or text_id <= 0 or basis != "bill_text"):
         problems.append("summary_text_id must be a positive whole number, on a summary written from the bill's text")
+    reader = bill.get("summary_reader")
+    if reader is not None and (isinstance(reader, bool) or not isinstance(reader, int) or reader <= 0 or basis != "title_description"):
+        problems.append("summary_reader must be a positive whole number, on a summary written from the title and description")
     model = bill.get("summary_model")
     if model is not None and not (isinstance(model, str) and re.fullmatch(r"[a-z0-9][a-z0-9.\-]{0,63}", model)):
         problems.append(f"summary_model {model!r} is not a model name")

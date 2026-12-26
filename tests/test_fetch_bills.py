@@ -146,7 +146,8 @@ class ProvenanceTest(SyncTestCase):
         self.run_sync(FakeLegiScan([SESSION], {"0": master_entry("HB1", "h1")}))
         record = self.bills()["HB1"]
         self.assertEqual({key: record.get(key) for key in fetch_bills.PROVENANCE_KEYS}, {
-            "summary_basis": "title_description", "summary_text_id": None, "summary_model": "gemini-3.5-flash-lite",
+            "summary_basis": "title_description", "summary_text_id": None, "summary_reader": None,  # no text was tried
+            "summary_model": "gemini-3.5-flash-lite",
             "summary_prompt": fetch_bills.PROMPT_REVISION, "summary_generated": "2027-01-05"})
 
     def test_a_reused_summary_keeps_the_day_it_was_written(self):

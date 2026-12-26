@@ -9,6 +9,7 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_fetch_bills as fixtures  # same offline LegiScan, model and isolated files
@@ -27,6 +28,23 @@ def envelope(data, mime="text/plain", doc_id=31, bill_id=1001):
     return document, {"doc_id": doc_id, "date": "2027-01-12", "type": "Introduced", "text_hash": md5}
 
 
+def tiny_pdf(runs, rules):
+    """A one-page PDF: Helvetica 10 pt (x, y, text) runs and (x, y, width, height) filled rules, like the state's edit marks."""
+    escape = lambda text: text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    content = "".join(f"BT /F1 10 Tf {x} {y} Td ({escape(text)}) Tj ET\n" for x, y, text in runs)
+    content += "".join(f"{x} {y} {width} {height} re f\n" for x, y, width, height in rules)
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", f"<< /Length {len(content)} >>\nstream\n{content}endstream"]
+    pdf, offsets = "%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += f"{number} 0 obj\n{body}\nendobj\n"
+    xref = len(pdf)
+    pdf += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n" + "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
+    return (pdf + f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").encode("latin-1")
+
+
 @unittest.skipUnless(importlib.util.find_spec("pdfminer"), "pdfminer.six is in requirements.txt")
 class PdfTest(unittest.TestCase):
     def test_the_fixture_is_the_document_legiscan_fingerprinted(self):
@@ -42,6 +60,26 @@ class PdfTest(unittest.TestCase):
     def test_a_cut_off_pdf_is_refused(self):
         with self.assertRaisesRegex(bill_text.IncompleteText, "incomplete PDF"):
             bill_text.read_document(*envelope(HB1014[:-2000], "application/pdf"), 1001)
+
+    # Glyph boxes on the 700 pt baseline run from 697.93 to 707.93 (Helvetica's descent), so a rule at
+    # 698.9 is an underline and one at 703.1 strikes through. "two" is 15.56 pt wide, its space 2.78 pt.
+    def test_an_underline_under_a_lone_space_marks_no_wording(self):
+        """HB 1030 underlines the gap between two added words; that once refused the whole text."""
+        pdf = tiny_pdf([(72, 720, "SECTION 1. Plain words."), (72, 700, "two words")],
+                       [(72, 698.9, 15.56, 0.72), (87.9, 698.9, 2.2, 0.72), (90.34, 698.9, 26.67, 0.72)])
+        self.assertTrue(bill_text.read_document(*envelope(pdf, "application/pdf"), 1001).endswith("[added]two words[/added]"))
+
+    def test_struck_wording_inside_an_added_line_is_deleted(self):
+        """SB 2 strikes "(b)" inside a line it adds: the struck words are not in the bill, whatever else marks them."""
+        pdf = tiny_pdf([(72, 720, "SECTION 1. Plain words."), (72, 700, "(b)(a) rest")],
+                       [(72, 698.9, 24.44, 0.72), (72, 703.1, 12.22, 0.48)])
+        self.assertTrue(bill_text.read_document(*envelope(pdf, "application/pdf"), 1001).endswith(
+            "[deleted](b)[/deleted][added](a)[/added] rest"))
+
+    def test_a_rule_that_marks_nothing_still_refuses_the_text(self):
+        pdf = tiny_pdf([(72, 720, "SECTION 1. Plain words."), (72, 700, "two words")], [(300, 698.9, 20, 0.72)])
+        with self.assertRaisesRegex(bill_text.IncompleteText, "unmatched edit marks"):
+            bill_text.read_document(*envelope(pdf, "application/pdf"), 1001)
 
 
 class EnvelopeTest(unittest.TestCase):
@@ -153,6 +191,41 @@ class SyncWithTextTest(fixtures.SyncTestCase):
         self.run_sync(fake, summarize=summarize, include_text=True, max_detail_calls=0, now="2027-01-06T18:00:00Z")
         self.assertEqual((seen, fake.text_fetches()), ([], [31]), "never rewritten from the title alone instead")
         self.assertEqual(self.bills()["HB1"], older)
+
+    def refused_then(self):
+        """HB1 summarized from its title because its text was refused, then the fake LegiScan for later runs."""
+        document, version = envelope(f"{TEXT}\f(cid:12)".encode())
+        master = {"0": fixtures.master_entry("HB1", "h1")}
+        summarize, seen = self.reading()
+        self.run_sync(TextLegiScan([fixtures.SESSION], master, extra={"HB1": {"texts": [version]}}, documents={31: document}),
+                      summarize=summarize, include_text=True)
+        record = self.bills()["HB1"]
+        self.assertEqual((seen, record["summary_basis"], record["summary_reader"]), ([""], "title_description", bill_text.READER_REVISION))
+        return TextLegiScan([fixtures.SESSION], master, documents={31: document}), summarize, seen
+
+    def test_a_refused_text_is_tried_again_when_the_reader_improves(self):
+        fake, summarize, seen = self.refused_then()
+        self.run_sync(fake, summarize=summarize, include_text=True, now="2027-01-05T18:00:00Z")
+        self.assertEqual((fake.text_fetches(), seen), ([], [""]), "the same reader isn't asked twice")
+
+        older = {key: value for key, value in self.bills()["HB1"].items() if key != "summary_reader"}
+        self.data.write_text(fetch_bills.serialize([older]), encoding="utf-8")  # as written before the field: reader 1
+        with mock.patch.object(bill_text, "read_document", return_value=TEXT):
+            result = self.run_sync(fake, summarize=summarize, include_text=True, now="2027-01-06T12:00:00Z")
+        record = self.bills()["HB1"]
+        self.assertEqual((fake.text_fetches(), seen[1:], result["refreshed"]), ([31], [TEXT], 1))
+        self.assertEqual((record["summary_basis"], record["summary_text_id"]), ("bill_text", 31))
+        self.assertNotIn("summary_reader", record)
+
+    def test_a_text_the_newer_reader_still_refuses_costs_no_model_call(self):
+        fake, summarize, seen = self.refused_then()
+        before = self.bills()["HB1"]
+        with mock.patch.object(bill_text, "READER_REVISION", bill_text.READER_REVISION + 1):
+            self.run_sync(fake, summarize=summarize, include_text=True, now="2027-01-06T12:00:00Z")
+            self.assertEqual((fake.text_fetches(), seen), ([31], [""]), "tried once, and the same question isn't asked again")
+            self.assertEqual(self.bills()["HB1"], {**before, "summary_reader": bill_text.READER_REVISION})
+            self.run_sync(fake, summarize=summarize, include_text=True, now="2027-01-06T18:00:00Z")
+        self.assertEqual((fake.text_fetches(), seen), ([31], [""]), "not tried again until the reader changes again")
 
 
 if __name__ == "__main__":

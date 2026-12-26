@@ -57,7 +57,10 @@ bill's whole latest text (roadmap A03). scripts/bill_text.py checks that the
 document is the version named and reads every page, keeping added and removed
 wording apart, or refuses. A refused text is never sent in part: that summary
 is written from the title and description and labeled so. Each text costs one
-LegiScan request, counted in MAX_DETAIL_CALLS.
+LegiScan request, counted in MAX_DETAIL_CALLS. The record notes which reader
+refused it (`summary_reader`). When bill_text.READER_REVISION rises, the text
+is tried again; while it still can't be read, the summary is kept and no model
+call is made.
 
     LEGISCAN_API_KEY=... python scripts/fetch_bills.py --dry-run
 
@@ -136,7 +139,7 @@ UNCONFIRMED_STATUS = "Unconfirmed"
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 SUMMARY_KEYS = ("what_it_does", "supporters_argue", "critics_argue")
 # How a summary was made (roadmap A05): its input, the text version read, the model, the prompt and the day.
-PROVENANCE_KEYS = ("summary_basis", "summary_text_id", "summary_model", "summary_prompt", "summary_generated")
+PROVENANCE_KEYS = ("summary_basis", "summary_text_id", "summary_reader", "summary_model", "summary_prompt", "summary_generated")
 DEFAULT_MAX_DETAIL_CALLS = 150
 DEFAULT_MAX_SUMMARY_CALLS = 150
 
@@ -699,6 +702,8 @@ def summary_provenance(excerpt, text_id, now):
             "summary_prompt": PROMPT_REVISION, "summary_generated": str(now)[:10]}
     if excerpt and text_id:
         made["summary_text_id"] = text_id
+    elif text_id:
+        made["summary_reader"] = bill_text.READER_REVISION  # this reader refused that text; a newer one tries again
     return made
 
 
@@ -723,13 +728,21 @@ def reusable_summary(previous, input_hash):
 
 
 def outdated_summary(record, include_text=False):
-    """True for a published summary not written with this prompt and model, including older ones that don't say.
+    """Why a published summary should be written again, or "" when it is current.
 
-    A full-text summary is rewritten only while bill text is being read.
+    That is one not written with this prompt and model, including older ones
+    that don't say, or, while bill text is being read, one written from the
+    title because an earlier reader refused the text. A full-text summary is
+    rewritten only while bill text is being read.
     """
     if record.get("summary_status") == "pending" or (record.get("summary_basis") == "bill_text" and not include_text):
-        return False
-    return (record.get("summary_prompt"), record.get("summary_model")) != (PROMPT_REVISION, SUMMARY_MODEL)
+        return ""
+    if (record.get("summary_prompt"), record.get("summary_model")) != (PROMPT_REVISION, SUMMARY_MODEL):
+        return "written with an earlier prompt or model"
+    if include_text and record.get("summary_basis") == "title_description" \
+            and record.get("summary_reader", 1) != bill_text.READER_REVISION:  # records from before the field: reader 1
+        return "its text may be readable now"
+    return ""
 
 
 def _call_gemini_with_retry(prompt, llm_key, bill_id, max_attempts=4):
@@ -1039,8 +1052,8 @@ def plan_summaries(entries, existing_by_id, *, max_detail_calls, max_summary_cal
             title = previous.get("title") or bill_id
             if previous.get("summary_status") == "pending" and not previous.get("summary_hold"):
                 due.append((bill_id, "its summary is pending", title, description))
-            elif outdated_summary(previous, include_text):
-                later.append((bill_id, "written with an earlier prompt or model", title, description))
+            elif reason := outdated_summary(previous, include_text):
+                later.append((bill_id, reason, title, description))
             continue
         fetches += 1
         title = html.unescape(str(metadata.get("title") or bill_id))
@@ -1049,8 +1062,7 @@ def plan_summaries(entries, existing_by_id, *, max_detail_calls, max_summary_cal
         due.append((bill_id, "new bill" if not previous
                     else "its summary is pending" if previous.get("summary_status") == "pending"
                     else "no fingerprint of its earlier summary" if not previous.get("summary_input_hash")
-                    else "written with an earlier prompt or model" if outdated_summary(previous, include_text)
-                    else "new title or description", title, description))
+                    else outdated_summary(previous, include_text) or "new title or description", title, description))
     queue = due + later  # refreshes get only what changed bills leave of the budget
     batch, waiting = queue[:max_summary_calls], queue[max_summary_calls:]
     tokens = sum(-(-len(_build_summary_prompt(bill_id, title, description, "")) // 4) for bill_id, _, title, description in batch)
@@ -1249,10 +1261,14 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
                 print(f"Warning: kept the earlier summary of {current['bill_id']} until its text can be fetched ({exc})",
                       file=sys.stderr)
                 continue
+        if not excerpt and (current.get("summary_prompt"), current.get("summary_model")) == (PROMPT_REVISION, SUMMARY_MODEL):
+            # Queued only for a newer reader, and the text still can't be read: the model would get the same question.
+            updated[position] = {**current, "summary_reader": bill_text.READER_REVISION}
+            continue
         summary_calls += 1
         summary = make_llm_summary(title, description, current["bill_id"], llm_key, excerpt)
         if summary:
-            text_id = latest.get("doc_id") if excerpt else None
+            text_id = (latest or {}).get("doc_id")
             record = apply_summary(dict(current), {**summary, **summary_provenance(excerpt, text_id, now)}, current)
             record["summary_input_hash"] = summary_input_hash(current["bill_id"], title, description, excerpt)
             updated[position] = record

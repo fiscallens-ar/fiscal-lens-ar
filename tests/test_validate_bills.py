@@ -104,6 +104,9 @@ class ValidateBillsTest(unittest.TestCase):
                              ("summary_prompt", "XYZ"), ("summary_generated", "Jan 5")):
             self.assert_error([bill(**{**good, field: value})], field)
         self.assert_error([bill(summary_basis="title_description", summary_text_id=4321)], "summary_text_id")
+        self.assertEqual(validate_bills.validate([bill(summary_basis="title_description", summary_reader=2)])[0], [])
+        for value, basis in ((0, "title_description"), (True, "title_description"), (2, "bill_text")):
+            self.assert_error([bill(summary_basis=basis, summary_reader=value)], "summary_reader")
 
     def test_a_chamber_without_an_action_is_rejected(self):
         self.assert_error([bill(last_action_chamber="Senate")], "last_action is missing")
