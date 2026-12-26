@@ -163,9 +163,29 @@
 
     <h2>Report a problem</h2>
     <p>
-      Every bill view has a "Report a problem with this page" section. You see the whole report before anything is sent.
-      Posting it opens a public issue on GitHub, which needs a free GitHub account, and anyone can read it, so leave out
-      your name, address, wage and other personal details. FiscalLens has no other way to receive reports yet.
+      Every bill view has a "Report a problem with this page" section. What you type there is a draft: it stays in the open
+      page, isn't saved, and is gone when you close the bill. "Preview report" shows the whole report before anything is
+      sent: the bill, the part of the page, its FiscalLens and official links, when the data was checked, the bill text
+      version and your words. It never includes your wage, hours, searches or saved bills. Nothing leaves your browser until
+      you pick one of three ways to send it:
+    </p>
+    <ul>
+      <li>
+        <strong>Post on GitHub</strong> opens GitHub's new-issue form in a new tab with the report filled in. The report
+        travels in that link, so GitHub receives it as soon as the tab opens, even if you never post it. Once posted, the
+        issue is public: anyone can read it, along with your GitHub username. Posting needs a free GitHub account.
+      </li>
+      <li>
+        <strong>Email it instead</strong> opens your own email app with the report filled in, addressed to the person who
+        runs FiscalLens. Nothing goes out until you press send there. Sending it shows them your email address, and usually
+        the name on your email account. How the message is handled on the way and after it arrives depends on the email
+        services involved, which FiscalLens doesn't control.
+      </li>
+      <li><strong>Copy report</strong> puts the report on your clipboard and sends nothing.</li>
+    </ul>
+    <p>
+      Whichever you choose, leave out your name, address, wage and other personal details. When a search finds no bill, the
+      link to report it as missing opens the same kind of GitHub draft, holding the bill number you searched for.
     </p>
 
     <h2 id="privacy">Privacy</h2>
@@ -204,12 +224,21 @@
     <ul>
       <li>
         What you type into search. It stays in the open page. It goes into a link only if you press "Copy link to this list",
-        and then only to your clipboard. Filters and sort order do show in the address bar, so a reload keeps your list.
+        and then only to your clipboard. Anyone you send that link to can read the search, and opening it sends the search
+        with the rest of the page's address, as described below. Filters and sort order do show in the address bar, so a
+        reload keeps your list.
       </li>
       <li>The wage and hours you enter in the calculator. They stay in the open page and are gone when you close it.</li>
       <li>Your saved bills. Links you copy never include them.</li>
-      <li>A problem report, unless you choose to post or copy it yourself.</li>
+      <li>A problem report, unless you choose to post, email or copy it yourself.</li>
     </ul>
+
+    <h3>Spreadsheet downloads</h3>
+    <p>
+      "Download CSV" saves the bills shown as a file on your device and uploads nothing. The file holds public bill data
+      only, never search text, wages or reports, but its rows follow what you were looking at: in the Saved view it lists
+      your saved bills. Anyone you give the file to can see which bills those are.
+    </p>
 
     <h3>What leaves your browser</h3>
     <ul>
@@ -226,33 +255,39 @@
       </li>
       <li>
         <strong>Cloudflare Web Analytics</strong> counts visits to the bill list. It loads a small script from
-        <code>static.cloudflareinsights.com</code> that reports the visit to Cloudflare. Cloudflare says it does not use
+        <code>static.cloudflareinsights.com</code> that reports the visit to Cloudflare, including the page's address. The
+        address can hold the list's filters, the bill you have open and, for a copied list link, the search. Cloudflare
+        says it does not use
         client-side state, such as cookies or local storage, to collect these metrics
         (<a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer">Cloudflare Web Analytics&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>).
         FiscalLens sees only totals, such as the number of visits.
       </li>
       <li>
         <strong>Links to other sites</strong> (arkleg.state.ar.us, LegiScan and GitHub) are contacted only when you click one.
+        A report's GitHub link carries the report itself, as described under "Report a problem".
       </li>
     </ul>
 
     <h3>Usage events</h3>
     <p>
       The site's code defines five events: a bill opened, the calculator used, a link copied, an official source opened and
-      a problem report sent. Each carries only labels such as the bill number and topic, never searches, wages or report text.
-      No service is set up to receive them, so none are sent today. The code also sends nothing while your browser has
-      Do Not Track or Global Privacy Control turned on.
+      a problem report posted, emailed or copied. Each carries only labels such as the bill number and topic, never searches,
+      wages or report text. No service is set up to receive them, so none are sent today. The code also sends nothing while
+      your browser has Do Not Track or Global Privacy Control turned on. Those settings cover only these events, not the
+      Cloudflare visit count above, which FiscalLens loads either way.
     </p>
 
     <h3>Email</h3>
     <p>
-      FiscalLens doesn't collect email addresses. The Sunday Brief newsletter hasn't launched. The legislature's own bill
+      FiscalLens has no sign-up and doesn't ask for email addresses, and the Sunday Brief newsletter hasn't launched. The
+      only way your address reaches FiscalLens is a problem report you choose to email: the person who runs FiscalLens then
+      sees the address it came from. The legislature's own bill
       tracking emails come from a separate site with its own account, and FiscalLens never sees that address.
       The <a href="./data/feed.xml" type="application/atom+xml">updates feed</a> needs no account or email: a feed reader
       downloads it from GitHub Pages like any other file.
     </p>
 
-    <p class="about-small">This notice describes the site as of December 21, 2026.</p>
+    <p class="about-small">This notice describes the site as of December 25, 2026.</p>
   </main>
 
   <footer class="site-footer">

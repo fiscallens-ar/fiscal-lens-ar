@@ -203,6 +203,16 @@ async function run() {
   ok("the privacy notice names every storage key and outside host the page uses",
     ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
       .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
+  {
+    const notice = spaces(aboutHtml.replace(/<[^>]+>/g, " "));
+    ok("the notice says a typed report is an unsaved draft, a GitHub post is public, an emailed one shows the sender's address and the newsletter hasn't launched (K12)",
+      /What you type there is a draft: it stays in the open page, isn't saved/.test(notice) && /Once posted, the issue is public/.test(notice)
+      && /Sending it shows them your email address/.test(notice) && /the only way your address reaches FiscalLens is a problem report you choose to email/i.test(notice)
+      && /Sunday Brief newsletter hasn't launched/.test(notice) && !/no other way to receive reports/.test(notice));
+    ok("...what a copied list link and a download reveal, and that the opt-out covers the usage events but not Cloudflare's visit count (K12)",
+      /Anyone you send that link to can read the search/.test(notice) && /in the Saved view it lists your saved bills/.test(notice)
+      && /including the page's address/.test(notice) && /Those settings cover only these events, not the Cloudflare visit count/.test(notice));
+  }
 
   /* --- The published files, whatever the bot last wrote (L09) ----------------------------
      The other checks start from the frozen copy served at data/. These hold for any valid data,
@@ -3328,6 +3338,76 @@ async function run() {
     const keys = Object.keys(w.localStorage);
     ok("the only things saved on the device are the theme choice, the copy of the bill list and saved bills",
       keys.every((key) => [SNAPSHOT_KEY, THEME_KEY, SAVED_KEY].includes(key)), keys.join(", "));
+  }
+
+  /* --- K12: what a report, a copied link and a download disclose, with opt-out off and on --- */
+  {
+    const token = "SYNTH7Q4Z", wage = "73.19", search = "qzxv7";
+    const leaks = (text) => [token, wage, search].filter((value) => String(text).includes(value));
+    const nav = w.navigator;
+    const sent = [], local = [], requested = [];
+    let clip = "";
+    const keepLocal = (event) => local.push(event.detail);
+    const blockLinks = (event) => { if (event.target.closest?.("a[href]")) event.preventDefault(); };
+    const pageFetch = w.fetch;
+    const pageBeacon = nav.sendBeacon.bind(nav);
+    w.addEventListener("fiscallens:track", keepLocal);
+    w.addEventListener("click", blockLinks);
+    w.fetch = (input, init) => { requested.push(`${input?.url ?? input} ${init?.body ?? ""}`); return pageFetch(input, init); };
+    Object.defineProperty(nav, "sendBeacon", { configurable: true, value: (url, data) => { requested.push(`${url} ${data ?? ""}`); return pageBeacon(url, data); } });
+    Object.defineProperty(nav, "clipboard", { configurable: true, value: { writeText: (text) => { clip = text; return w.Promise.resolve(); } } });
+    w.umami = { track: (name, payload) => { sent.push([name, payload]); } };
+    w.performance.clearResourceTimings(); // a full timing buffer would hide new requests
+    for (const optOut of [false, true]) {
+      const mode = optOut ? "with Global Privacy Control and Do Not Track on" : "with both off";
+      Object.defineProperty(nav, "globalPrivacyControl", { configurable: true, value: optOut });
+      Object.defineProperty(nav, "doNotTrack", { configurable: true, value: optOut ? "1" : null });
+      Object.defineProperty(w, "doNotTrack", { configurable: true, value: optOut ? "1" : null });
+      sent.length = 0;
+      local.length = 0;
+      const view = await openCard("HB1008");
+      const draftBlank = view.querySelector("#report-details").value === "";
+      type(w, view.querySelector("#current-wage"), wage);
+      view.querySelector(".report summary").click();
+      view.querySelector("#report-details").value = `${token}: the weekly figure looks off`;
+      view.querySelector(".report-form").requestSubmit();
+      const text = view.querySelector(".report-text").textContent;
+      const post = view.querySelector(".report-post").href;
+      const mail = view.querySelector(".report-email").href;
+      const warned = spaces(view.querySelector(".report-warning").textContent).includes("shows them your email address")
+        && spaces(view.querySelector(".report-note").textContent).includes("GitHub receives this report as soon as its page opens");
+      view.querySelector(".report-post").click();
+      view.querySelector(".report-email").click();
+      view.querySelector(".report-copy").click();
+      await until(() => clip === text);
+      const reportClip = clip;
+      await closeBill();
+      type(w, $("#search"), search);
+      $("#copy-list-link").click();
+      await until(() => clip.includes(search));
+      const listClip = clip;
+      const csv = w.eval("billsCsv(bills)");
+      type(w, $("#search"), "");
+      await wait(100);
+      const requests = [...w.performance.getEntriesByType("resource").map((entry) => entry.name), ...requested].join("\n");
+      ok(`K12 ${mode}: a reopened bill starts a blank report; the preview, the GitHub draft and the email carry the words typed but never the wage, and the form says what each way reveals`,
+        draftBlank && warned && [text, post, mail].every((value) => leaks(value).join() === token), `${draftBlank} ${warned} ${leaks(text)} ${leaks(post)} ${leaks(mail)}`);
+      ok(`K12 ${mode}: copying puts exactly that preview on the clipboard, and a copied list link carries the search but no report or wage`,
+        reportClip === text && listClip.includes(`q=${search}`) && leaks(listClip).join() === search, listClip);
+      ok(`K12 ${mode}: the spreadsheet download holds none of the report, wage or search`, csv.includes("HB 1008") && leaks(csv).length === 0, leaks(csv).join());
+      ok(`K12 ${mode}: no request and nothing saved on the device carries the report, wage or search`,
+        leaks(requests).length === 0 && leaks(Object.values(w.localStorage).join("\n")).length === 0, leaks(requests).join());
+      ok(optOut ? `K12 ${mode}: nothing reaches the analytics provider; the events stay in the page, without the report, wage or search`
+        : `K12 ${mode}: events reach the analytics provider without the report, wage or search`,
+      (optOut ? sent.length === 0 : sent.length >= 4) && local.length >= 4 && leaks(JSON.stringify([sent, local])).length === 0,
+      `${sent.length} sent, ${local.length} local: ${leaks(JSON.stringify([sent, local]))}`);
+    }
+    w.removeEventListener("fiscallens:track", keepLocal);
+    w.removeEventListener("click", blockLinks);
+    ["globalPrivacyControl", "doNotTrack", "sendBeacon", "clipboard"].forEach((key) => delete nav[key]);
+    delete w.doNotTrack;
+    w.fetch = pageFetch;
+    delete w.umami;
   }
 
   ok("no JavaScript errors on the page", pageErrors.length === 0, pageErrors.join("; "));

@@ -3562,7 +3562,7 @@ function reportMarkup(bill) {
         </fieldset>
         <label class="report-label" for="report-details">What should it say instead? <span>(optional)</span></label>
         <textarea id="report-details" name="details" rows="3" maxlength="600"></textarea>
-        <p class="report-warning">A report posted on GitHub is public: anyone can read it. An emailed report goes only to the person who runs FiscalLens. Either way, don't include your name, address, wage or other personal details.</p>
+        <p class="report-warning">A report posted on GitHub is public: anyone can read it. An emailed report is addressed to the person who runs FiscalLens and shows them your email address. Either way, don't include your name, address, wage or other personal details.</p>
         <button type="submit" class="report-preview-button">Preview report</button>
         <div class="report-preview" hidden>
           <p class="report-preview-label" tabindex="-1">This is exactly what will be sent:</p>
@@ -3572,7 +3572,7 @@ function reportMarkup(bill) {
             <a class="report-email" href="mailto:${REPORT_EMAIL}">Email it instead</a>
             <button type="button" class="report-copy">Copy report</button>
           </div>
-          <p class="report-note">Posting on GitHub needs a free account. Email doesn't: it opens your email app with this report filled in, addressed to ${REPORT_EMAIL}.</p>
+          <p class="report-note">Posting on GitHub needs a free account, and GitHub receives this report as soon as its page opens. Email needs no account: it opens your email app with this report filled in, addressed to ${REPORT_EMAIL}, and nothing goes out until you press send.</p>
         </div>
       </form>
     </details>`;

@@ -672,7 +672,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Browser tests delay reviews, switch bills, inject 503, summaries=null, empty and valid responses. A direct link agrees with a reopened bill and About. No stale label, console error, reset wage, lost draft, scroll jump or focus change.
   - **Needs** K06
 
-- [ ] **K12** · #127 · D2 · 3–6k · **Correct the privacy and reporting walkthrough**
+- [x] **K12** · #127 · D2 · 3–6k · **Correct the privacy and reporting walkthrough**
   - **P1 · S** · Observed at about.html:159–245 versus app.js:3328–3380 and analytics.js. About denies an email channel. Explain what opening a GitHub draft, sending mail, copying a query link and exporting Saved disclose. Separate optional custom events from the independent page beacon. Avoid promises about recipient systems.
   - **Complete when** Preview without sending. Inspect mailto, issue URL, clipboard, CSV, requests and storage using synthetic data with opt-out on and off. Text names the sender-address consequence and distinguishes public posts, local drafts and the unlaunched newsletter. No report or wage in event data.
   - **Needs** K03, K05
