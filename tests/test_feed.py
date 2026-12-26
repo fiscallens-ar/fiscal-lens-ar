@@ -87,6 +87,51 @@ class FeedTest(unittest.TestCase):
         self.assertTrue({e["id"] for e in before} <= {e["id"] for e in after})
         self.assertEqual(after[0]["title"], "SB 9 · Senate: Referred to Education")
 
+    def test_text_events_come_from_each_versions_type_and_identity(self):
+        """Roadmap I10: no invented filing, no dropped amendment, the same IDs in any order and none twice."""
+        def ids(details):
+            root, entries = parse(build_feed.build(BILLS, details))
+            self.assertEqual(len({e["id"] for e in entries}), len(entries), "no ID twice")
+            return [(e["kind"], e["title"], e["id"]) for e in entries if e["kind"] == "text"]
+        details = copy.deepcopy(DETAILS)
+        details["SB9"]["texts"] = [{"date": "2026-12-04", "type": "Amended", "doc_id": 21}]  # its only version listed
+        lone = ids(details)
+        self.assertIn("SB 9: new text version (Amended)", [title for _, title, _ in lone], "a lone amendment is kept")
+        details["HB1008"]["texts"] = [{"date": "2026-12-01", "type": "Amended", "doc_id": 11},  # reordered, same day
+                                      {"date": "2026-12-01", "type": "Introduced", "doc_id": 12},
+                                      {"date": "2026-12-01", "type": "Amended", "doc_id": 11}]  # listed twice
+        reordered = ids(details)
+        details["HB1008"]["texts"] = details["HB1008"]["texts"][::-1]
+        self.assertEqual(ids(details), reordered, "the same entries and IDs in any order")
+        self.assertEqual([title for _, title, _ in reordered], ["SB 9: new text version (Amended)", "HB 1008: new text version (Amended)"])
+        self.assertEqual(reordered[1][2], [e for e in lone if e[1].startswith("HB")][0][2], "doc 11 keeps its ID")
+        details["SB9"] = {"bill_id": "SB9", "history": [], "texts": [{"date": "2026-11-30", "type": "Draft", "doc_id": 30}]}
+        _, entries = parse(build_feed.build(BILLS, details))
+        self.assertFalse([e for e in entries if e["link"].endswith("=SB9")], "a filed text alone invents no event")
+
+    def test_two_real_actions_on_one_day_keep_their_ids_when_reordered(self):
+        details = copy.deepcopy(DETAILS)
+        details["SB9"]["history"] += [{"date": "2026-12-05", "action": "Read the first time", "chamber": "Senate"},
+                                      {"date": "2026-12-05", "action": "Referred to Education", "chamber": "Senate"}]
+        _, entries = parse(build_feed.build(BILLS, details))
+        details["SB9"]["history"][1:] = details["SB9"]["history"][:0:-1]
+        _, swapped = parse(build_feed.build(BILLS, details))
+        self.assertEqual(sorted(e["id"] for e in entries), sorted(e["id"] for e in swapped))
+        self.assertEqual(sum(e["link"].endswith("=SB9") and e["kind"] == "action" for e in entries), 2)
+
+    def test_a_details_file_for_another_revision_adds_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "details").mkdir()
+            bills = [dict(bill, change_hash="now") for bill in BILLS]
+            (data / "bills.json").write_text(json.dumps(bills), encoding="utf-8")
+            for bill_id, details in DETAILS.items():
+                revision = "older" if bill_id == "HB1008" else "now"
+                (data / "details" / f"{bill_id}.json").write_text(json.dumps(dict(details, change_hash=revision)), encoding="utf-8")
+            build_feed.main(data)
+            _, entries = parse((data / "feed.xml").read_text(encoding="utf-8"))
+        self.assertEqual([e["title"] for e in entries], ["SB 9 filed"])
+
     def test_odd_characters_are_escaped_or_dropped(self):
         feed = self.build()
         self.assertIn("&amp; Index It &lt;Annually&gt;.", feed)

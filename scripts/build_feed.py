@@ -4,7 +4,11 @@ Each event in the official record gets its own entry: a bill filed, a new
 version of its text, or another action. Entries come only from the detail
 files' history and text versions, never from summaries, so rewriting a summary
 adds nothing. An entry's ID is built from the event itself, so running this
-again on the same data writes the same file. The bot runs it after validation:
+again on the same data writes the same file. A text version is an event only
+when its type says it came after the filing: never because of its place in the
+list. One document listed twice is one event, and a details file written for
+another revision of the bill adds nothing (roadmap I10). The bot runs it after
+validation:
 
     python scripts/build_feed.py
 """
@@ -24,6 +28,8 @@ SITE = "https://fiscallens-ar.github.io/fiscal-lens-ar/"
 FEED_ID = "tag:fiscallens-ar.github.io,2026:bill-activity"
 MAX_ENTRIES = 200  # the newest events; older ones stay on each bill's page
 NOT_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")  # control characters XML 1.0 refuses
+# LegiScan's types for the bill as filed; its "Filed" action is that event. Arkansas's prefiled bills read "Draft".
+FILED_TYPES = {"Introduced", "Prefiled", "Draft"}
 
 
 def text(value):
@@ -56,10 +62,15 @@ def events(bill, details):
         else:
             found.append((item["date"], order, "action", key, f"{shown} · {where}{action}",
                           f"{title} {day_text(item['date'])}, {where}“{action}”"))
-    texts = [item for item in details.get("texts") or [] if isinstance(item, dict) and item.get("date") and item.get("type")]
-    for order, item in enumerate(texts[1:], start=len(found)):  # the first version is the bill as filed
+    keys = set()
+    for order, item in enumerate(details.get("texts") or [], start=len(found)):
+        if not isinstance(item, dict) or not item.get("date") or not isinstance(item.get("type"), str) or item["type"] in FILED_TYPES:
+            continue  # the filing, or a version whose type can't say it came later
         identity = item.get("doc_id") or f"{item['date']}|{item['type']}|{item.get('url', '')}"
         key = "text/" + hashlib.sha256(str(identity).encode()).hexdigest()[:16]
+        if key in keys:
+            continue  # the same document listed twice
+        keys.add(key)
         found.append((item["date"], order, "text", key, f"{shown}: new text version ({item['type']})",
                       f"{title} A new version of the bill text: {item['type']}, {day_text(item['date'])}."))
     return found
@@ -113,7 +124,7 @@ def load_details(folder, bills):
         if not BILL_ID.match(bill_id) or not path.exists():
             continue
         details = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(details, dict) and details.get("bill_id") == bill_id:
+        if isinstance(details, dict) and details.get("bill_id") == bill_id and details.get("change_hash") == bill.get("change_hash"):
             found[bill_id] = details
     return found
 

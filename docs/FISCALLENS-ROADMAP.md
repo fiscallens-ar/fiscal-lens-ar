@@ -541,7 +541,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Try a one-item Saved view and a query of 29 repetitions of “health ” followed by zzzz in a clean profile. No private IDs, no silent truncation and no false success. The recipient gets the stated result count for unchanged data.
   - **Needs** I03
 
-- [ ] **I10** · #129 · D3 · 6–12k · **Prevent missing or duplicate text events in the feed**
+- [x] **I10** · #129 · D3 · 6–12k · **Prevent missing or duplicate text events in the feed**
   - **P1 · M** · Fixture at scripts/build_feed.py:59–65,108–118. Index zero is assumed filed, identical document IDs repeat and a matching bill number admits older details. Compare revisions, use explicit version evidence and deduplicate stable text events before slicing the feed.
   - **Complete when** Parse generated Atom for duplicate IDs, a lone amendment, disputed ordering, mismatched details and two real same-day actions. No invented first filing, no dropped confirmed amendment, stable IDs after reordering and no duplicate entries on repeat runs.
   - **Needs** I06, A12
