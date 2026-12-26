@@ -265,11 +265,12 @@ def select_regular_session(sessions, year=SESSION_YEAR):
 
 
 def map_status(raw_status):
-    """(published status, raw value kept for maintainers or None)."""
-    try:
-        code = int(raw_status)
-    except (TypeError, ValueError):
-        code = None
+    """(published status, raw value kept for maintainers or None).
+
+    Only a whole code counts: 4.9 isn't "Passed", and true isn't 1 (roadmap C09).
+    """
+    text = raw_status.strip() if isinstance(raw_status, str) else ""
+    code = raw_status if type(raw_status) is int else int(text) if re.fullmatch(r"[0-9]{1,2}", text) else None
     if code in STATUS_MAP:
         return STATUS_MAP[code], None
     return UNCONFIRMED_STATUS, "missing" if raw_status in (None, "") else str(raw_status)
@@ -932,14 +933,21 @@ def matching_bill(payload, metadata, session_id):
     return bill
 
 
-ACT_NOTICE = re.compile(r"\bis now act (\d{1,4})\b", re.IGNORECASE)  # "Notification that HB1001 is now Act 12"
+ACT_NOTICE = re.compile(r"\b([A-Z]{1,4})\s*0*(\d{1,5}) is now act (\d{1,4})\b", re.IGNORECASE)  # "Notification that HB1001 is now Act 12"
 
 
-def act_number(bill):
-    """The act number from the history's latest "is now Act N" notice (roadmap C08), or None."""
-    numbers = [int(match.group(1)) for entry in bill.get("history") or [] if isinstance(entry, dict)
-               for match in [ACT_NOTICE.search(str(entry.get("action") or ""))] if match and int(match.group(1)) > 0]
-    return numbers[-1] if numbers else None
+def act_number(bill_id, bill):
+    """The act number from the history's "is now Act N" notices that name this measure (roadmap C08, C09), or None.
+
+    The whole measure must match: HB1 isn't HB10. A notice naming another
+    measure stays only in the raw history, and notices that disagree name no
+    act, since the order of the history proves nothing.
+    """
+    want = re.fullmatch(r"([A-Z]+)(\d+)", str(bill_id))
+    numbers = {int(act) for entry in listed(bill, "history")
+               for kind, number, act in ACT_NOTICE.findall(str(entry.get("action") or ""))
+               if want and (kind.upper(), int(number)) == (want.group(1), int(want.group(2))) and int(act) > 0}
+    return numbers.pop() if len(numbers) == 1 else None
 
 
 def build_record(bill_id, bill, metadata, previous, change_hash, last_action, last_action_date):
@@ -971,7 +979,7 @@ def build_record(bill_id, bill, metadata, previous, change_hash, last_action, la
         record["status_raw"] = status_raw
     record["committee"] = current_committee(bill)
     record["sponsor_refs"] = sponsors
-    act = act_number(bill)
+    act = act_number(bill_id, bill)
     if act:
         record["act_number"] = act
     return record

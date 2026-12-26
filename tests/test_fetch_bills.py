@@ -215,6 +215,9 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(fetch_bills.map_status(None), ("Unconfirmed", "missing"))
         self.assertEqual(fetch_bills.map_status(0), ("Unconfirmed", "0"))
         self.assertEqual(fetch_bills.map_status(9), ("Unconfirmed", "9"))
+        for malformed in (4.9, 4.0, True, "4.9", "4a", "-4"):  # roadmap C09: never truncated or coerced into a status
+            self.assertEqual(fetch_bills.map_status(malformed), ("Unconfirmed", str(malformed)))
+        self.assertEqual(fetch_bills.map_status(" 4 "), ("Passed", None))
 
 
 class FiscalGuessTest(unittest.TestCase):
@@ -389,8 +392,20 @@ class LatestActionTest(SyncTestCase):
         history = [{"date": "2026-11-30", "action": "Filed", "chamber": "S"}, {"date": "2026-12-01", "action": "To amend Act 5 of 2025", "chamber": "S"}]
         self.run_sync(self.with_history(FakeLegiScan([SESSION], master), history))
         self.assertNotIn("act_number", self.bills()["SB2"])
-        for odd in ({"history": {"0": "x"}}, {"history": [None, {"action": "is now Act 0"}]}, {}):
-            self.assertIsNone(fetch_bills.act_number(odd))
+        for odd in ({"history": {"0": "x"}}, {"history": [None, {"action": "SB2 is now Act 0"}]}, {}):
+            self.assertIsNone(fetch_bills.act_number("SB2", odd))
+
+    def test_an_act_number_needs_notices_naming_this_whole_measure_that_agree(self):
+        """Roadmap C09: in any order, never from a notice about HB10, a notice naming no measure or two disagreeing."""
+        def act(bill_id, *actions):
+            history = [{"date": f"2027-03-0{i + 1}", "action": action} for i, action in enumerate(actions)]
+            return {fetch_bills.act_number(bill_id, {"history": list(order)}) for order in itertools.permutations(history)}
+        self.assertEqual(act("HB1", "Notification that HB10 is now Act 5"), {None}, "HB10's act isn't HB1's")
+        self.assertEqual(act("HB10", "Notification that HB10 is now Act 5"), {5})
+        self.assertEqual(act("HB1", "Notification that HB2 is now Act 7", "Notification that HB1 is now Act 5", "Notification that HB1 is now Act 5"), {5})
+        self.assertEqual(act("HB1", "Notification that HB1 is now Act 5", "Notification that HB1 is now Act 6"), {None})
+        self.assertEqual(act("HB1", "This bill is now Act 5"), {None}, "a notice naming no measure stays in the raw history")
+        self.assertEqual(act("HJR1001", "Notification that HJR 1001 is now Act 3"), {3})
 
     def test_older_records_get_the_wording_without_spending_a_request(self):
         master = {"0": master_entry("HB1", "h1")}

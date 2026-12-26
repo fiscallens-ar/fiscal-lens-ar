@@ -1684,7 +1684,7 @@ async function run() {
     await closeBill();
     const say = w.describeAction;
     ok("plain lines only for actions recognized with certainty",
-      say("Notification that HB1001 is now Act 123") === "Became Act 123."
+      say("Notification that HB1001 is now Act 123", "", "HB1001") === "Became Act 123."
       && say("Read the third time and passed and ordered transmitted to the Senate.", "House") === "Passed the House."
       && say("Received from the Senate.") === "Arrived from the Senate."
       && say("Returned by the Committee, with the recommendation that it Do Pass as amended") === "A committee recommended it pass, with changes."
@@ -2500,12 +2500,24 @@ async function run() {
     ok("a veto says no, with its date, and how the bill could still become law",
       law({ status: "Vetoed" }, [...passedBoth, { date: "2027-02-10", action: "Vetoed by the Governor.", chamber: "House" }])
         === "No. The governor vetoed it on Feb 10, 2027. It becomes law only if a majority of the members elected to each chamber vote to override the veto.");
-    const act = law({ status: "Passed" }, [...passedBoth, { date: "2027-02-12", action: "Notification that HB1004 is now Act 123", chamber: "House" }]);
+    const act = law({ status: "Passed", actNumber: 123 }, [...passedBoth, { date: "2027-02-12", action: "Notification that HB1004 is now Act 123", chamber: "House" }]);
     ok("a confirmed act says yes with its number and date, and never claims a start date the record doesn't give",
       act.startsWith("Yes. It became Act 123 on Feb 12, 2027. When it takes effect isn't in the record FiscalLens has.")
       && /91st day after the session ends/.test(act) && (act.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/g) || []).join("|") === "Feb 12, 2027", act);
     ok("a bill left with the governor stays 'not yet', however long ago it was sent: time passing never makes it law",
       law({ status: "Enrolled" }, passedBoth) === "Not yet. Both chambers passed it, and it went to the governor on Feb 5, 2027. The governor can sign it, veto it or let it become law without signing; FiscalLens shows which only when the record does.");
+    const notice = (bill, number, date = "2027-02-12") => ({ date, action: `Notification that ${bill} is now Act ${number}`, chamber: "House" });
+    ok("an act notice counts only for the whole measure it names, and the act shown is the list's, dated by its earliest notice in any order (C09)",
+      w.describeAction(notice("HB10", 5).action, "", "HB1") === "" && w.describeAction(notice("HB10", 5).action, "", "HB10") === "Became Act 5."
+      && law({ status: "Passed", actNumber: 123 }, [...passedBoth, notice("HB10040", 9)]).startsWith("Yes. It became Act 123. When")
+      && law({ status: "Passed" }, [...passedBoth, notice("HB1004", 9)]).startsWith("Yes, by LegiScan's status.")
+      && law({ status: "Passed", actNumber: 123 }, [notice("HB1004", 123, "2027-02-14"), ...passedBoth, notice("HB1004", 123)]).startsWith("Yes. It became Act 123 on Feb 12, 2027.")
+      && law({ status: "Passed", actNumber: 123 }, [notice("HB1004", 123), ...passedBoth, notice("HB1004", 123, "2027-02-14")]).startsWith("Yes. It became Act 123 on Feb 12, 2027."),
+      law({ status: "Passed" }, [...passedBoth, notice("HB1004", 9)]));
+    ok("a withdrawn motion to override a veto isn't an override; only wording that says so is (C09)",
+      w.describeAction("Motion to override veto withdrawn", "House", "HB1004") === "" && w.describeAction("Motion that the veto be overridden failed", "Senate", "HB1004") === "" && w.describeAction("Veto overridden", "House", "HB1004") === "The governor's veto was overridden."
+      && law({ status: "Vetoed" }, [...passedBoth, { date: "2027-02-10", action: "Vetoed by the Governor.", chamber: "House" },
+        { date: "2027-02-20", action: "Motion to override veto withdrawn", chamber: "House" }]).startsWith("No. The governor vetoed it on Feb 10, 2027."));
     ok("'Passed' with no act in the record says so and points to the official page",
       law({ status: "Passed" }).startsWith("Yes, by LegiScan's status. The act number isn't in the record FiscalLens has; the official bill page lists it."));
     ok("filed, failed and withdrawn bills and resolutions get no 'Is it law yet' row; their status already answers",

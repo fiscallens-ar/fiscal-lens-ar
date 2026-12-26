@@ -1874,17 +1874,27 @@ function committeeName(raw, actionChamber = "") {
   return chamber && chamber !== actionChamber ? `${name} (${chamber})` : name;
 }
 
-/** A plain-English line for an official action, or "" when it isn't a familiar one. */
-function describeAction(text, chamber = "") {
+/** The act number an "is now Act N" notice gives this measure, or null: it must name the whole measure, so HB1 isn't HB10 (roadmap C09). */
+function actNoticeNumber(action, billId) {
+  const match = String(action ?? "").match(/\b([A-Z]{1,4})\s*0*(\d{1,5}) is now act (\d{1,4})\b/i);
+  const want = String(billId ?? "").match(/^([A-Z]+)(\d+)$/);
+  return match && want && match[1].toUpperCase() === want[1] && Number(match[2]) === Number(want[2]) && Number(match[3]) > 0 ? Number(match[3]) : null;
+}
+
+/** A plain-English line for an official action of the bill `billId`, or "" when it isn't a familiar one. */
+function describeAction(text, chamber = "", billId = "") {
   const action = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!action) return "";
   const place = chamber === "House" || chamber === "Senate" ? `the ${chamber}` : "";
   let match;
-  if ((match = action.match(/\bis now act (\d+)\b/i))) return `Became Act ${match[1]}.`;
+  const act = actNoticeNumber(action, billId);
+  if (act) return `Became Act ${act}.`;
   // Only the sponsor withdrawing the measure itself: "Withdrawn from committee" and
   // "Amendment No. 1 withdrawn" aren't that.
   if (/^(?:bill )?withdrawn by (?:the )?(?:author|sponsor)\b/i.test(action)) return "Withdrawn by its sponsor.";
-  if (/\bveto\b.*\boverrid|\boverrid\w*\b.*\bveto/i.test(action)) return "The governor's veto was overridden.";
+  // Only wording that says it happened: a motion to override can be withdrawn or fail (roadmap C09).
+  if (/\bveto\b.*\b(?:overridden|overrode)\b|\b(?:overridden|overrode)\b.*\bveto\b/i.test(action)
+    && !/\b(?:motion|withdrawn|failed|tabled)\b/i.test(action)) return "The governor's veto was overridden.";
   if (/\bvetoed\b/i.test(action)) return "Vetoed by the governor.";
   if (/\bsigned by the governor\b/i.test(action)) return "Signed by the governor.";
   if (/\b(?:delivered|transmitted|sent) to the governor\b/i.test(action)) return "Sent to the governor.";
@@ -1903,7 +1913,7 @@ function describeAction(text, chamber = "") {
 function cardActionText(bill) {
   if (!bill.last_action) return "";
   const chamber = bill.last_action_chamber === "House" || bill.last_action_chamber === "Senate" ? `${bill.last_action_chamber}: ` : "";
-  return `${chamber}${describeAction(bill.last_action, bill.last_action_chamber) || bill.last_action}`;
+  return `${chamber}${describeAction(bill.last_action, bill.last_action_chamber, bill.bill_id) || bill.last_action}`;
 }
 
 function billForCard(card) {
@@ -2400,7 +2410,7 @@ function committeeRow(bill) {
  * votes. Anything else says FiscalLens can't tell, and points to the official page.
  */
 function nextStepRow(bill) {
-  const plain = describeAction(bill.last_action, bill.last_action_chamber);
+  const plain = describeAction(bill.last_action, bill.last_action_chamber, bill.bill_id);
   const status = String(bill.status ?? "").trim().toLowerCase();
   const home = { house: "House", senate: "Senate" }[measureInfo(bill.bill_id).chamber] || "";
   const other = { House: "Senate", Senate: "House" }[home] || "";
@@ -2447,9 +2457,10 @@ function lawRow(bill, history = null, texts = []) {
   let sent = null;
   const passed = {};
   for (const entry of events) {
-    const plain = describeAction(entry.action, entry.chamber);
+    const plain = describeAction(entry.action, entry.chamber, bill.bill_id);
     const number = plain.match(/^Became Act (\d+)\.$/)?.[1];
-    if (number) act = { ...entry, number };
+    // The list's act number, dated by its earliest notice, whatever order the history comes in (C09).
+    if (number && Number(number) === bill.actNumber && (!act || String(entry.date) < String(act.date))) act = { ...entry, number };
     else if (plain === "Vetoed by the governor.") veto = entry;
     else if (plain === "Sent to the governor.") sent = entry;
     else if (plain === "Passed the House." || plain === "Passed the Senate.") passed[entry.chamber] = entry;
@@ -2462,7 +2473,7 @@ function lawRow(bill, history = null, texts = []) {
   const home = passed.House ? "House" : passed.Senate ? "Senate" : { house: "House", senate: "Senate" }[measureInfo(bill.bill_id).chamber] || "";
   const other = { House: "Senate", Senate: "House" }[home];
   let text = "";
-  if (!bill.isBill || status === "failed" || describeAction(bill.last_action) === "Withdrawn by its sponsor.") text = "";
+  if (!bill.isBill || status === "failed" || describeAction(bill.last_action, "", bill.bill_id) === "Withdrawn by its sponsor.") text = "";
   else if (act) text = `Yes. It became Act ${act.number}${on(act)}.${start}`;
   else if (status === "passed") text = `Yes, by LegiScan's status. The act number isn't in the record FiscalLens has; the official bill page lists it.${start}`;
   else if (veto || status === "vetoed") text = `No. The governor vetoed it${on(veto)}. It becomes law only if a majority of the members elected to each chamber vote to override the veto.`;
@@ -2487,7 +2498,7 @@ function latestActionRow(bill) {
   const date = `<time datetime="${escapeAttribute(bill.last_action_date || "")}">${escapeHtml(formatDate(bill.last_action_date))}</time>`;
   if (!bill.last_action) return `<div><dt>Last action</dt><dd>${date}</dd></div>`;
   const chamber = bill.last_action_chamber === "House" || bill.last_action_chamber === "Senate" ? ` · ${bill.last_action_chamber}` : "";
-  const plain = describeAction(bill.last_action, bill.last_action_chamber);
+  const plain = describeAction(bill.last_action, bill.last_action_chamber, bill.bill_id);
   const wording = plain
     ? `${escapeHtml(plain)} <span class="official-wording">Official wording: “${escapeHtml(bill.last_action)}”</span>`
     : `<span class="official-wording official-wording--only">“${escapeHtml(bill.last_action)}”</span>`;
@@ -2671,7 +2682,7 @@ function timelineMarkup(bill, history) {
   const latest = history[history.length - 1];
   const items = days.map((day, index) => `<li class="timeline-day"${index < hiddenDays ? " hidden" : ""}>
       <p class="timeline-date" tabindex="-1"><time datetime="${day.date}">${escapeHtml(formatDate(day.date))}</time></p>
-      <ol class="timeline-events">${day.entries.map((entry) => timelineEvent(entry, entry === latest)).join("")}</ol>
+      <ol class="timeline-events">${day.entries.map((entry) => timelineEvent(entry, entry === latest, bill.bill_id)).join("")}</ol>
     </li>`).join("");
   const earlier = hiddenDays
     ? `<button type="button" class="link-button timeline-earlier" data-history-earlier>Show ${hiddenDays} earlier ${hiddenDays === 1 ? "date" : "dates"} (${hiddenActions} ${hiddenActions === 1 ? "action" : "actions"})</button>`
@@ -2685,9 +2696,9 @@ function timelineMarkup(bill, history) {
   return `${earlier}<ol class="timeline" aria-label="Actions on ${escapeAttribute(bill.displayId)}, oldest first">${items}</ol>${mismatch}`;
 }
 
-function timelineEvent(entry, isLatest) {
+function timelineEvent(entry, isLatest, billId) {
   const chamber = entry.chamber === "House" || entry.chamber === "Senate" ? entry.chamber : "";
-  const plain = describeAction(entry.action, chamber);
+  const plain = describeAction(entry.action, chamber, billId);
   const wording = plain
     ? `${escapeHtml(plain)} <span class="official-wording">Official wording: “${escapeHtml(entry.action)}”</span>`
     : `<span class="official-wording official-wording--only">“${escapeHtml(entry.action)}”</span>`;

@@ -221,7 +221,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** An enacted fixture resolves by both bill and act number. Obsolete proposal language is marked historical, and missing guidance is explicit.
   - **Needs** C05
 
-- [ ] **C09** · #108 · D3 · 6–12k · **Require an exact measure before declaring enactment**
+- [x] **C09** · #108 · D3 · 6–12k · **Require an exact measure before declaring enactment**
   - **P1 · M** · Fixture at scripts/fetch_bills.py:243,804 and app.js:1759,2296. A fractional status 4.9 maps to Passed and a notice naming HB2 can assign its act to HB1. Parse codes strictly, match the whole measure number and reconcile dated events. Preserve ambiguous notices as raw history.
   - **Complete when** Unit and browser cases cover HB1 versus HB10, shuffled history, conflicting act numbers, a withdrawn override motion and malformed codes. Badge, law row, act search, CSV and generated page agree. Never infer enactment solely from a substring.
   - **Needs** C04, C08
