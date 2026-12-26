@@ -566,6 +566,26 @@ async function run() {
   type(w, wage, "11");
   ok("$11 x 40 h shows $8,320.00 a year", out("annual-change") === "$8,320.00", out("annual-change"));
   ok("$11 x 40 h shows $636.48 employer payroll tax", out("payroll-impact") === "$636.48", out("payroll-impact"));
+  {
+    /* E11: the employer's payroll tax is an illustration from federal law, kept apart from the bill and from the worker's pay. */
+    const payrollNote = spaces(content.querySelector("#payroll-note")?.textContent);
+    const payrollLabel = spaces(content.querySelector("#payroll-impact")?.parentElement?.firstChild?.textContent);
+    ok("'Who pays' names the higher wages the bill requires and says the payroll tax comes from federal law, not the bill (E11)",
+      soWhatValues[1] === "Their employers, through the higher wages Section 2 would require. Federal payroll tax on the raise would add to that cost, but it comes from federal law, not this bill.",
+      soWhatValues[1]);
+    ok("the calculator calls the employer's tax an illustration and cites IRS Topic 751 with the day it was read, covered wages, the wage base and why 2028 could differ",
+      /an illustration at today's federal rates/.test(payrollLabel) && payrollNote.startsWith("Not part of HB 1008: this is the employer's cost, not money the worker receives.")
+      && /6\.2% Social Security tax and 1\.45% Medicare tax on covered wages, 7\.65% in all/.test(payrollNote) && /as read on Dec 26, 2026/.test(payrollNote)
+      && /wage base, \$192,300 for 2027/.test(payrollNote) && /so the cost in 2028 could differ/.test(payrollNote)
+      && Boolean(content.querySelector('#payroll-note a[href="https://www.irs.gov/taxtopics/tc751"][target="_blank"][rel~="noopener"]')), `${payrollLabel} | ${payrollNote}`);
+    type(w, hours, "30");
+    type(w, wage, "12.50");
+    ok("$3,900 a year of gross pay and the $298.35 employer illustration sit in separate boxes, and no take-home figure appears",
+      out("annual-change") === "$3,900.00" && out("payroll-impact") === "$298.35"
+      && content.querySelector("#annual-change").closest(".output-box") !== content.querySelector("#payroll-impact").closest(".output-box")
+      && !/take-home|after tax/i.test(content.querySelector(".calculator").textContent), `${out("annual-change")} / ${out("payroll-impact")}`);
+    type(w, hours, "40");
+  }
   type(w, wage, "12.");
   ok("trailing decimal point is kept while typing", wage.value === "12." && out("weekly-change") === "$120.00", out("weekly-change"));
   ok("slider follows the typed value", content.querySelector("#current-wage-range").value === "12");

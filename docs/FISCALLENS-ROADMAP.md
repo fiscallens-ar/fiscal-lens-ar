@@ -337,7 +337,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Check $80.98 weekly and $4,210.70 annual, $11.01 at 3.50 hours gives $60.52 monthly and $11.24 at 31.25 gives $467.42 employer at 7.65%. Compare a cent by quarter-hour grid with an independent decimal reference. Preserve the reviewed example.
   - **Needs** E03
 
-- [ ] **E11** · #113 · D2 · 3–6k · **Separate the employer tax assumption from the proposal**
+- [x] **E11** · #113 · D2 · 3–6k · **Separate the employer tax assumption from the proposal**
   - **P1 · S** · Observed at app.js:3602,3619,3771. The payers line applies 7.65% to each raise. [HB1008 §2](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/HB1008.pdf#page=2) supplies the wage floor. Cite [IRS Topic 751](https://www.irs.gov/taxtopics/tc751) separately with a check date, covered-wage and wage-base limits. Describe future rates as uncertain.
   - **Complete when** Inspect the top example and calculator together. Readers can tell whose cost is shown, why 6.2% plus 1.45% is illustrative and why 2028 could differ. $3,900 gross remains separate from the $298.35 employer illustration. No take-home estimate.
   - **Needs** E01

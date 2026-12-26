@@ -3978,7 +3978,7 @@ const VERIFIED_CALCULATORS = {
       "Section 2 would raise Arkansas's minimum wage from $11.00 to $15.00 per hour, starting January 1, 2028 (amending Ark. Code § 11-4-210(a)).",
     // The bill view's "so what" lines. Keep them to what Section 2 itself says.
     gains: "Workers paid less than $15.00 an hour in jobs covered by Arkansas's minimum wage law.",
-    pays: "Their employers, through the higher wages plus 7.65% payroll tax on each raise.",
+    pays: "Their employers, through the higher wages Section 2 would require. Federal payroll tax on the raise would add to that cost, but it comes from federal law, not this bill.",
     sourceUrl: "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1008.pdf",
     // Review record (roadmap E01), shown under the calculator. Credit a person only with
     // what a person checked; AI work stays labeled as AI. Re-check after any amendment.
@@ -4015,6 +4015,9 @@ function calculatorOffReason(bill, sessionId) {
 
 /** Employer share of payroll tax on wages, in hundredths of a percent: 6.2% Social Security + 1.45% Medicare. */
 const EMPLOYER_PAYROLL_TAX_BASIS_POINTS = 765;
+/** Where those rates come from (roadmap E11): federal law, not any bill. IRS Topic 751 as read on that day
+ *  (the page was last updated 2026-12-17). Read it again before the rates, or the wage base's year, go stale. */
+const PAYROLL_TAX_SOURCE = { url: "https://www.irs.gov/taxtopics/tc751", read: "2026-12-26", wageBase: "$192,300 for 2027" };
 const WEEKS_PER_YEAR = 52;
 
 /**
@@ -4168,7 +4171,8 @@ function renderMinWageCalculator(bill, mountElement) {
         <div class="output-box">Monthly change<strong id="monthly-change">${EMPTY_RESULT}</strong></div>
         <div class="output-box">Annual change<strong id="annual-change">${EMPTY_RESULT}</strong></div>
       </div>
-      <div class="output-box">Employer's added payroll tax per year (Social Security + Medicare, 7.65%)<strong id="payroll-impact">${EMPTY_RESULT}</strong></div>
+      <div class="output-box">Employer's payroll tax on that raise, per year (an illustration at today's federal rates)<strong id="payroll-impact">${EMPTY_RESULT}</strong></div>
+      <p class="calc-note" id="payroll-note">Not part of ${billRef(bill.displayId)}: this is the employer's cost, not money the worker receives. Federal law has employers pay 6.2% Social Security tax and 1.45% Medicare tax on covered wages, 7.65% in all, according to <a href="${PAYROLL_TAX_SOURCE.url}" target="_blank" rel="noopener noreferrer">IRS Topic 751${NEW_TAB_MARK}</a> as read on ${formatDate(PAYROLL_TAX_SOURCE.read)}. Social Security tax stops at a yearly wage base, ${PAYROLL_TAX_SOURCE.wageBase}, far above a minimum-wage income. Congress can change the rates and the base before 2028, so the cost in 2028 could differ.</p>
       <p class="calc-note" id="wage-note" hidden></p>
       <div class="calc-tools">
         <button type="button" class="calc-reset">Reset to ${money(Number(defaults.wage))} an hour, ${escapeHtml(defaults.hours)} hours</button>
