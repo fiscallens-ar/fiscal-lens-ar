@@ -1157,10 +1157,11 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
             # master list confirms the record, so it is no longer stale (A10).
             previous = {key: value for key, value in with_latest_action(previous, last_action).items()
                         if key not in ("stale_since", "stale_reason")}
-            if previous.get("summary_status") == "pending" and not previous.get("summary_hold"):
+            if previous.get("summary_status") == "pending" and not previous.get("summary_hold") and not needs_details(previous):
                 # The bill didn't change but its summary failed last time: retry the
                 # summary alone. This costs no LegiScan request. A held summary
-                # waits for the bill to change instead.
+                # waits for the bill to change instead, and one about to be
+                # backfilled waits for that backfill, which may hold it (A11).
                 description = html.unescape(str(metadata.get("description") or ""))
                 previous = summarize(dict(previous), previous, previous.get("title") or bill_id, description)
             updated.append(previous)
@@ -1237,6 +1238,14 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         save_details(bill_id, bill, record["change_hash"])
         backfilled += 1
 
+    # Pending summaries of the bills queued for backfill are retried only now, on
+    # the record the backfill left, so a summary it held costs no call (A11).
+    for position, metadata in backfill:
+        current = updated[position]
+        if current.get("summary_status") == "pending" and not current.get("summary_hold"):
+            description = html.unescape(str(metadata.get("description") or ""))
+            updated[position] = summarize(dict(current), current, current.get("title") or current["bill_id"], description)
+
     # Summaries from an earlier prompt or model are rewritten with what is left of
     # the summary budget. One that fails or doesn't fit keeps its earlier summary,
     # not marked pending, since the bill didn't change; the next run tries again.
@@ -1244,6 +1253,8 @@ def sync(legiscan_key, llm_key, *, include_text=False, max_detail_calls=DEFAULT_
         if summary_calls >= max_summary_calls:
             break
         current = updated[position]
+        if not outdated_summary(current, include_text):
+            continue  # held or settled since it was queued, by its backfill (A11)
         title = current.get("title") or current["bill_id"]
         description = html.unescape(str(metadata.get("description") or ""))
         latest = stored_latest_text(current) if include_text else None

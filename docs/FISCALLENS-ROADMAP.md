@@ -108,7 +108,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Run a two-bill fixture with one missing, then zero budget, repeated misses and recovery. No vanished bill or reset age. Counts reconcile with validator and visible notices. Unchanged confirmed bills and pending AI work alone do not count as stale.
   - **Needs** L01
 
-- [ ] **A11** · #103 · D3 · 6–12k · **Recheck summary eligibility after backfill**
+- [x] **A11** · #103 · D3 · 6–12k · **Recheck summary eligibility after backfill**
   - **P1 · M** · Fixture at scripts/fetch_bills.py:1023–26,1085–1108. An outdated summary queued for refresh can acquire a version hold during detail backfill and still call the model. Evaluate the final record again before consuming quota, including retries. Keep pending and hold flags consistent.
   - **Complete when** Unit test an old prompt plus a v1 backfill with a same-day tie. Zero calls for the held item, a valid sibling still gets its slot and the validator accepts the batch. Resolve versions and confirm one successful retry.
   - **Needs** A06

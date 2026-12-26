@@ -616,6 +616,48 @@ class TextHoldTest(SyncTestCase):
         self.assertEqual((result["backfilled"], calls, held["summary_status"], held["summary_hold"]), (1, [], "pending", "text_versions"))
         self.assertTrue(held["what_it_does"].startswith("Would change HB1"), "the earlier summary stays")
 
+    def test_an_outdated_summary_its_backfill_holds_costs_no_call_and_leaves_its_slot(self):
+        """Roadmap A11: whether a summary is written is decided on the record as the backfill left it."""
+        master = {"0": master_entry("HB1", "h1"), "1": master_entry("HB2", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master))
+        older = [{**bill, "summary_prompt": "00000000"} for bill in self.bills().values()]  # an earlier prompt
+        self.data.write_text(fetch_bills.serialize(older), encoding="utf-8")
+        (self.details / "HB1.json").write_text(json.dumps({**self.detail("HB1"), "version": 1}), encoding="utf-8")
+        summarize, calls = summary_counter()
+        result = self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": CONFLICTING_TEXTS}), summarize=summarize,
+                               max_summary_calls=1, now="2027-01-06T00:00:00Z")
+        held, sibling = self.bills()["HB1"], self.bills()["HB2"]
+        self.assertEqual([bill_id for bill_id, _ in calls], ["HB2"], "the held bill costs nothing and HB2 gets the one slot")
+        self.assertEqual((result["backfilled"], held["summary_status"], held["summary_hold"]), (1, "pending", "text_versions"))
+        self.assertEqual((result["refreshed"], sibling["summary_prompt"]), (1, fetch_bills.PROMPT_REVISION))
+        self.assertEqual(validate_bills.validate(json.loads(self.data.read_text(encoding="utf-8")))[0], [])
+
+        self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": CONFLICTING_TEXTS}), summarize=summarize,
+                      now="2027-01-06T06:00:00Z")
+        self.assertEqual(len(calls), 1, "still held while the bill stays the same")
+        master["0"] = master_entry("HB1", "h2", "2027-01-13")  # the bill changes and its versions can be ordered
+        self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": {"texts": CONFLICTING_TEXTS["texts"][:1]}}),
+                      summarize=summarize, now="2027-01-13T12:00:00Z")
+        fresh = self.bills()["HB1"]
+        self.assertEqual(([bill_id for bill_id, _ in calls], "summary_hold" in fresh, "summary_status" in fresh),
+                         (["HB2", "HB1"], False, False))
+
+    def test_a_pending_summary_waits_for_its_backfill_before_it_is_retried(self):
+        """Roadmap A11, for retries: a failed summary whose backfill now holds it isn't sent again."""
+        master = {"0": master_entry("HB1", "h1")}
+        self.run_sync(FakeLegiScan([SESSION], master), summarize=lambda *args, **kwargs: None)
+        self.assertEqual(self.bills()["HB1"]["summary_status"], "pending")
+        (self.details / "HB1.json").unlink()
+        summarize, calls = summary_counter()
+        self.run_sync(FakeLegiScan([SESSION], master, extra={"HB1": CONFLICTING_TEXTS}), summarize=summarize,
+                      now="2027-01-06T00:00:00Z")
+        self.assertEqual((calls, self.bills()["HB1"]["summary_hold"]), ([], "text_versions"))
+        (self.details / "HB1.json").unlink()
+        self.run_sync(FakeLegiScan([SESSION], master), summarize=summarize, now="2027-01-06T06:00:00Z")
+        retried = self.bills()["HB1"]
+        self.assertEqual((len(calls), "summary_hold" in retried, "summary_status" in retried), (1, False, False),
+                         "once its backfill finds the versions in order, the summary is retried in the same run")
+
 
 class CommitteeTest(unittest.TestCase):
     """Roadmap G01: which committee has the bill now, as LegiScan reports it."""
