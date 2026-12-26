@@ -282,15 +282,13 @@ async function run() {
   ok("math: hours are capped at 80", near(w.minimumWageImpact(14, 100, 15).weekly, 80));
   ok("math: zero hours -> no change", w.minimumWageImpact(14, 0, 15).weekly === 0);
 
-  const parse = w.parseAmount;
-  ok("parse: '$1,234.50' -> 1234.5", parse("$1,234.50") === 1234.5);
-  ok("parse: '12.' (mid-typing) -> 12", parse("12.") === 12);
-  ok("parse: empty, '.', letters, '1.2.3' -> incomplete (null), never 0",
-    [parse(""), parse("."), parse("abc"), parse("1.2.3")].every((value) => value === null));
-  const invalid = w.isInvalidAmount;
-  ok("invalid: '12.5o', '1.2.3', '-5' are flagged; '', '.', '12.', '$1,200' are not",
-    ["12.5o", "1.2.3", "-5"].every((value) => invalid(value) === true)
-    && ["", ".", "12.", "$1,200"].every((value) => invalid(value) === false));
+  const read = (text, field = "wage") => w.readAmount(text, field);
+  ok("parse: '$1,000.00' -> 1000 and ' 12.50 ' -> 12.5", read("$1,000.00").value === 1000 && read(" 12.50 ").value === 12.5);
+  ok("parse: '12.' (mid-typing) -> 12", read("12.").value === 12);
+  ok("parse: empty, '.', '$' and '1,' are unfinished, never 0 and never flagged",
+    ["", ".", "$", "1,"].every((text) => read(text).unfinished === true && read(text).value === undefined && !read(text).error));
+  ok("invalid: '12.5o', '1.2.3', '-5', 'abc' are flagged with how to fix them",
+    ["12.5o", "1.2.3", "-5", "abc"].every((text) => read(text).error === "Enter the wage as one number, like 12.50."));
 
   /* --- Bill numbers and Arkansas time (pure functions) ---------------- */
   const normalize = w.normalizeBillNumber;
@@ -1705,8 +1703,8 @@ async function run() {
 
   /* --- Wage input is never silently inflated (E03) ------------------------------------ */
   {
-    ok("parse: '12,50' (a decimal comma) is refused rather than read as 1,250, and '1,250' still means 1250",
-      w.parseAmount("12,50") === null && w.isInvalidAmount("12,50") === true && w.parseAmount("1,250") === 1250 && w.isInvalidAmount("1,250") === false);
+    ok("parse: '12,50' (a decimal comma) is refused rather than read as 1,250, and '1,000' still means 1000",
+      w.readAmount("12,50", "wage").error === "Use a period for the decimal point, like 12.50." && w.readAmount("1,000", "wage").value === 1000);
     const view = await openCard("HB1008");
     const wage = view.querySelector("#current-wage");
     const out = (id) => view.querySelector(`#${id}`).textContent;
@@ -1727,7 +1725,56 @@ async function run() {
     ok("leaving the field shows 12.35, and the figures still match it exactly",
       wage.value === "12.35" && out("weekly-change") === "$106.00" && out("annual-change") === "$5,512.00" && !/Rounded/.test(note.textContent),
       `${wage.value} / ${out("weekly-change")} / ${note.textContent}`);
+    /* E09: the whole pasted text must be one number in the field's own grammar and bounds, before any rounding. */
+    const hoursField = view.querySelector("#hours-worked");
+    const hoursError = view.querySelector("#hours-worked-error");
+    const refused = (field, box) => field.getAttribute("aria-invalid") === "true" && !box.hidden && box.textContent !== ""
+      && ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].every((id) => out(id) === "—");
+    const tried = [];
+    for (const [text, message] of [["12 50", "one number"], ["$12 .50", "one number"], ["1,2345", "one number"], ["12,34,5", "one number"],
+      [",125", "one number"], ["12.50$", "one number"], ["1".padEnd(308, "0"), "$1,000 an hour or less"], ["1001", "$1,000 an hour or less"]]) {
+      type(w, wage, text);
+      wage.dispatchEvent(new w.FocusEvent("blur"));
+      if (!(refused(wage, error) && error.textContent.includes(message) && wage.value === text)) tried.push(`${text.slice(0, 12)}: ${error.textContent} ${out("weekly-change")} ${wage.value.slice(0, 12)}`);
+    }
+    ok("a pasted wage with a space, a misplaced $, bad comma grouping or too many digits is refused beside the field, even after leaving it, with no figure",
+      tried.length === 0, tried.join(" | "));
+    type(w, wage, "12.50");
+    const hoursTried = [];
+    for (const [text, message] of [["2$0", "one number"], ["$20", "one number"], ["4 0", "one number"], ["1,000", "one number"], ["169", "168 hours"], ["9".repeat(400), "168 hours"]]) {
+      type(w, hoursField, text);
+      hoursField.dispatchEvent(new w.FocusEvent("blur"));
+      if (!(refused(hoursField, hoursError) && hoursError.textContent.includes(message) && hoursField.value === text)) hoursTried.push(`${text.slice(0, 12)}: ${hoursError.textContent} ${out("weekly-change")}`);
+    }
+    ok("so are hours with a $, a space, a comma or more than a week holds; nothing ever turns into Infinity",
+      hoursTried.length === 0 && !/Infinity|NaN/.test(view.querySelector(".calculator").textContent), hoursTried.join(" | "));
+    type(w, hoursField, "30");
+    type(w, wage, " $12.50 ");
+    ok("'$12.50' with spaces around it is the wage $12.50", wage.getAttribute("aria-invalid") === "false" && out("weekly-change") === "$75.00", out("weekly-change"));
+    type(w, wage, "12.");
+    ok("'12.' stays editable and counts as $12.00", wage.value === "12." && out("weekly-change") === "$90.00" && error.hidden, out("weekly-change"));
+    type(w, wage, "");
+    ok("a blank wage shows dashes and asks for numbers, without an error", error.hidden && out("weekly-change") === "—" && /Enter your hourly wage/.test(note.textContent));
+    type(w, wage, "12.50");
+    type(w, hoursField, "0");
+    hoursField.dispatchEvent(new w.FocusEvent("blur"));
+    ok("a genuine zero stays visible: 0 hours is a $0.00 change, not a blank or an error",
+      hoursField.value === "0" && out("weekly-change") === "$0.00" && out("payroll-impact") === "$0.00" && hoursError.hidden, `${hoursField.value} / ${out("weekly-change")}`);
+    type(w, hoursField, "30");
+    type(w, wage, "12.12345678");
+    ok("excess precision is rounded once to cents, and the page says so",
+      out("weekly-change") === "$86.40" && /Rounded to \$12\.12 an hour/.test(note.textContent), `${out("weekly-change")} / ${note.textContent}`);
+    type(w, wage, "12 50");
     view.querySelector(".calc-reset").click();
+    ok("Reset after a refused paste puts back the defaults with no error left",
+      wage.value === "11.00" && wage.getAttribute("aria-invalid") === "false" && error.hidden && out("annual-change") === "$8,320.00");
+    type(w, wage, "2$0");
+    await closeBill();
+    const reopened = await openCard("HB1008");
+    ok("a refused wage is still refused after switching away and back: no figure appears",
+      reopened.querySelector("#current-wage").value === "2$0" && reopened.querySelector("#current-wage").getAttribute("aria-invalid") === "true"
+      && reopened.querySelector("#weekly-change").textContent === "—");
+    reopened.querySelector(".calc-reset").click();
     await closeBill();
   }
 

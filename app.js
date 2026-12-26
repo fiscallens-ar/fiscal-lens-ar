@@ -4059,29 +4059,30 @@ const EMPTY_RESULT = "—";
  */
 const DECIMAL_COMMA = /^\$?\d+,\d{1,2}$/;
 
-/** Parses user-typed money/number text ("$75,000.50", " 40 "). Returns null if incomplete. */
-function parseAmount(raw) {
-  const compact = String(raw ?? "").replace(/\s/g, "");
-  if (DECIMAL_COMMA.test(compact)) return null;
-  const cleaned = compact.replace(/[$,]/g, "");
-  if (cleaned === "" || cleaned === "." || !/^\d*\.?\d*$/.test(cleaned)) return null;
-  const value = Number(cleaned);
-  return Number.isFinite(value) ? value : null;
-}
+/**
+ * Each calculator field's grammar and bounds (roadmap E09). The whole text must be one number: an optional "$"
+ * first and digits grouped by commas in threes (wages only), then an optional decimal part. So a paste like
+ * "12 50" or "2$0" is refused instead of read as 1250 or 20, and a 300-digit paste can't reach the arithmetic.
+ */
+const AMOUNT_FIELDS = {
+  wage: { grammar: /^\$?(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d*)?$/, max: 1000, // minimumWageImpact's own cap
+    error: "Enter the wage as one number, like 12.50.", tooLarge: "Enter a wage of $1,000 an hour or less." },
+  hours: { grammar: /^\d*(?:\.\d*)?$/, max: 168,
+    error: "Enter the hours as one number, like 40.", tooLarge: "A week has 168 hours, so enter 168 or fewer." },
+};
 
 /**
- * True for text that can never become a valid amount by typing more ("12.5o", "1.2.3",
- * "-5", "12,50"). Blank text and a lone "." are only unfinished, so they are not flagged.
+ * What a calculator field's text holds: { value }, { unfinished: true } while typing more could still make a
+ * number (blank, ".", "$", "1,"), or { error } saying how to fix it ("12.5o", "-5", "12,50", "1,2345").
  */
-function isInvalidAmount(raw) {
-  const compact = String(raw ?? "").replace(/\s/g, "");
-  if (DECIMAL_COMMA.test(compact)) return true;
-  const cleaned = compact.replace(/[$,]/g, "");
-  return cleaned !== "" && cleaned !== "." && parseAmount(raw) === null;
-}
-
-function isDecimalComma(raw) {
-  return DECIMAL_COMMA.test(String(raw ?? "").replace(/\s/g, ""));
+function readAmount(raw, field) {
+  const rules = AMOUNT_FIELDS[field];
+  const text = String(raw ?? "").trim();
+  if (DECIMAL_COMMA.test(text)) return { error: "Use a period for the decimal point, like 12.50." };
+  if (text === "" || text === "." || (field === "wage" && /^\$?(?:\d{1,3}(?:,\d{3})*,|\.?)$/.test(text))) return { unfinished: true };
+  if (!rules.grammar.test(text)) return { error: rules.error };
+  const value = Number(text.replace(/[$,]/g, ""));
+  return value <= rules.max ? { value } : { error: rules.tooLarge };
 }
 
 /** Rounds to cents (or hundredths of an hour). The formula and the tidied field both use this. */
@@ -4126,7 +4127,7 @@ function renderMinWageCalculator(bill, mountElement) {
   const FLOOR = calc.newMinimum;
   const WAGE_RANGE = { min: calc.currentMinimum, max: 20 };
   const HOURS_RANGE = { min: 10, max: 40 };
-  const sliderValue = (raw, range, fallback) => clamp(parseAmount(raw) ?? fallback, range.min, range.max);
+  const sliderValue = (raw, field, range, fallback) => clamp(readAmount(raw, field).value ?? fallback, range.min, range.max);
 
   mountElement.innerHTML = `
     <section class="calculator">
@@ -4144,7 +4145,7 @@ function renderMinWageCalculator(bill, mountElement) {
               aria-describedby="current-wage-error" value="${escapeAttribute(state.wage)}">
           </div>
           <input id="current-wage-range" type="range" min="${WAGE_RANGE.min}" max="${WAGE_RANGE.max}" step="0.25"
-            value="${sliderValue(state.wage, WAGE_RANGE, WAGE_RANGE.min)}" aria-label="Current hourly wage slider">
+            value="${sliderValue(state.wage, "wage", WAGE_RANGE, WAGE_RANGE.min)}" aria-label="Current hourly wage slider">
         </div>
         <p class="calc-error" id="current-wage-error" hidden></p>
       </div>
@@ -4156,7 +4157,7 @@ function renderMinWageCalculator(bill, mountElement) {
               aria-describedby="hours-worked-error" value="${escapeAttribute(state.hours)}">
           </div>
           <input id="hours-worked-range" type="range" min="${HOURS_RANGE.min}" max="${HOURS_RANGE.max}" step="1"
-            value="${sliderValue(state.hours, HOURS_RANGE, HOURS_RANGE.max)}" aria-label="Hours worked per week slider">
+            value="${sliderValue(state.hours, "hours", HOURS_RANGE, HOURS_RANGE.max)}" aria-label="Hours worked per week slider">
         </div>
         <p class="calc-error" id="hours-worked-error" hidden></p>
       </div>
@@ -4186,22 +4187,20 @@ function renderMinWageCalculator(bill, mountElement) {
    * The message is cleared when the field is fine, because aria-describedby still
    * reads text from a hidden element.
    */
-  const checkField = (input, message) => {
-    const invalid = isInvalidAmount(input.value);
-    const error = mountElement.querySelector(`#${input.id}-error`);
-    input.setAttribute("aria-invalid", String(invalid));
-    error.hidden = !invalid;
-    error.textContent = invalid
-      ? (isDecimalComma(input.value) ? "Use a period for the decimal point, like 12.50." : message)
-      : "";
-    return invalid;
+  const checkField = (input, field) => {
+    const { error = "" } = readAmount(input.value, field);
+    const box = mountElement.querySelector(`#${input.id}-error`);
+    input.setAttribute("aria-invalid", String(Boolean(error)));
+    box.hidden = !error;
+    box.textContent = error;
+    return Boolean(error);
   };
 
   const update = () => {
-    const wageInvalid = checkField(wageText, "Enter the wage as a number, like 12.50.");
-    const hoursInvalid = checkField(hoursText, "Enter the hours as a number, like 40.");
-    const typedWage = parseAmount(wageText.value);
-    const typedHours = parseAmount(hoursText.value);
+    const wageInvalid = checkField(wageText, "wage");
+    const hoursInvalid = checkField(hoursText, "hours");
+    const typedWage = readAmount(wageText.value, "wage").value ?? null;
+    const typedHours = readAmount(hoursText.value, "hours").value ?? null;
     // The estimate uses cents and hundredths of an hour, the same values the fields
     // show once tidied, so what's on screen always matches what was calculated.
     const wage = typedWage === null ? null : roundTo(typedWage);
@@ -4242,8 +4241,8 @@ function renderMinWageCalculator(bill, mountElement) {
   const bindPair = (textInput, rangeInput, key, formatOnBlur) => {
     textInput.addEventListener("input", () => {
       state[key] = textInput.value;
-      const value = parseAmount(textInput.value);
-      if (value !== null) rangeInput.value = String(clamp(value, Number(rangeInput.min), Number(rangeInput.max)));
+      const { value } = readAmount(textInput.value, key);
+      if (value !== undefined) rangeInput.value = String(clamp(value, Number(rangeInput.min), Number(rangeInput.max)));
       update();
       noteCalculatorUse(bill, key);
     });
@@ -4257,8 +4256,8 @@ function renderMinWageCalculator(bill, mountElement) {
     // Tidy formatting only once the user is done, and only for valid values, then
     // recalculate from exactly what the field now shows.
     textInput.addEventListener("blur", () => {
-      const value = parseAmount(textInput.value);
-      if (value === null) return; // leave empty/incomplete text alone
+      const { value } = readAmount(textInput.value, key);
+      if (value === undefined) return; // leave empty, unfinished and refused text alone
       textInput.value = formatOnBlur(roundTo(value));
       state[key] = textInput.value;
       update();
@@ -4272,8 +4271,8 @@ function renderMinWageCalculator(bill, mountElement) {
     Object.assign(state, defaults);
     wageText.value = defaults.wage;
     hoursText.value = defaults.hours;
-    wageRange.value = String(sliderValue(defaults.wage, WAGE_RANGE, WAGE_RANGE.min));
-    hoursRange.value = String(sliderValue(defaults.hours, HOURS_RANGE, HOURS_RANGE.max));
+    wageRange.value = String(sliderValue(defaults.wage, "wage", WAGE_RANGE, WAGE_RANGE.min));
+    hoursRange.value = String(sliderValue(defaults.hours, "hours", HOURS_RANGE, HOURS_RANGE.max));
     update();
     noteCalculatorUse(bill, "reset");
   });

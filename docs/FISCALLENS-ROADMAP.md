@@ -327,7 +327,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A hand-checked comparison includes each distinct year. An unreviewed or superseded version loses its calculation without hiding the other bills.
   - **Needs** E02, E05, B04
 
-- [ ] **E09** · #111 · D3 · 6–12k · **Validate a whole pasted wage or schedule**
+- [x] **E09** · #111 · D3 · 6–12k · **Validate a whole pasted wage or schedule**
   - **P1 · M** · Observed at app.js:3666–3694,3804–3872. Removing internal spaces and currency signs converts 12 50 to 1250 and 2$0 hours to 20. A 308-digit input produced Infinity on blur. Use field-specific grammar and bounds before rounding. Keep partial typing editable and explain rejected input beside the field.
   - **Complete when** Browser tests paste those strings, malformed grouping, $12.50, 12,50, 12., zero, blank and excessive precision. Invalid entries never produce plausible amounts or nonfinite output through blur, reset and switching. A genuine zero remains visible.
   - **Needs** E03
