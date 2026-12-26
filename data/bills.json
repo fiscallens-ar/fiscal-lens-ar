@@ -914,15 +914,16 @@
         "district": "HD-073"
       }
     ],
-    "what_it_does": "Would require yearly checks of Medicaid payment rates and methods. It establishes the Medicaid Reimbursement Rate Review Act of 2027.",
-    "supporters_argue": "Regular reviews may help ensure that Medicaid payments are up to date and work as intended.",
-    "critics_argue": "Mandating annual reviews could increase administrative work and costs for the state.",
+    "what_it_does": "Would require the Department of Human Services to regularly review Medicaid reimbursement rates. Rates must be reviewed at least once every four years, and any rate lower than Medicare requires legislative approval.",
+    "supporters_argue": "Proponents argue that regular reviews and adjustments are immediately necessary because increases in the minimum wage have put Medicaid providers at risk of being unable to continue providing services.",
+    "critics_argue": "Potential objections are not detailed in the text.",
     "category": "Healthcare",
-    "summary_basis": "title_description",
+    "summary_input_hash": "3c382c54cdb45dfe",
+    "summary_basis": "bill_text",
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_input_hash": "cc55dcd2ff61d09e"
+    "summary_generated": "2026-12-26",
+    "summary_text_id": 3472861
   },
   {
     "bill_id": "HB1031",
@@ -1597,15 +1598,16 @@
         "district": "SD-015"
       }
     ],
-    "what_it_does": "Would end the Generating Arkansas Jobs Act of 2025. The bill repeals the previous legislation completely.",
-    "supporters_argue": "Repealing job acts can be framed as a way to reevaluate state economic strategies and spending.",
-    "critics_argue": "Ending economic development laws can raise concerns about potential impacts on state business growth and employment.",
-    "category": "Taxes & Economy",
-    "summary_basis": "title_description",
+    "what_it_does": "Would repeal the Generating Arkansas Jobs Act of 2025 and change public utility rules for electric and natural gas companies. It removes specific rider mechanisms, alters co-op rate change procedures, and updates facility certification requirements.",
+    "supporters_argue": "Supporters often argue that repealing previous legislation helps re-establish traditional regulatory oversight and public review processes for utility investments and rates.",
+    "critics_argue": "Critics may contend that removing these provisions could slow down infrastructure investments and economic development projects related to energy supply and delivery.",
+    "category": "Tech & Energy",
+    "summary_input_hash": "ca3dbf517d7aa1f3",
+    "summary_basis": "bill_text",
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_input_hash": "1bfe678d614927de"
+    "summary_generated": "2026-12-26",
+    "summary_text_id": 3466476
   },
   {
     "bill_id": "SB3",
