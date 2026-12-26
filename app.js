@@ -14,6 +14,10 @@ let visibleBills = [];
 let activeCategory = "All";
 /** The "Saved" view: only bills saved on this device. A view, not a filter, and never in a link. */
 let savedOnly = false;
+/** How many bills a copied list link opens: the search and filters, without the Saved view. */
+let linkBillCount = 0;
+/** The list (listStateKey) that the copy message and link box describe; any change clears them. */
+let listShareKey = null;
 /** Search exact words only, without other names for the same thing (SEARCH_ALIASES). */
 let exactOnly = false;
 /** A ?status= from the address, applied once the data says which statuses exist. */
@@ -99,6 +103,8 @@ const savedNote = document.querySelector("#saved-note");
 const copyListLinkButton = document.querySelector("#copy-list-link");
 const downloadCsvButton = document.querySelector("#download-csv");
 const listStatus = document.querySelector("#list-status");
+const listLinkBox = document.querySelector("#list-link-box");
+const listLinkField = document.querySelector("#list-link");
 const clearSearch = document.querySelector("#clear-search");
 const categoryFilters = document.querySelector("#category-filters");
 const resultsCount = document.querySelector("#results-count");
@@ -1438,7 +1444,7 @@ function matchesQuery(bill, search) {
   return hasAllTerms(bill, search.terms);
 }
 
-/** The filters and the Saved view (everything but the search). */
+/** The filters a list link carries (everything but the search and the Saved view, which renderBills applies). */
 function passesFilters(bill) {
   const status = statusFilter.value;
   const chamber = chamberFilter.value;
@@ -1450,8 +1456,7 @@ function passesFilters(bill) {
     && (calculatorFilter.value === "All" || Boolean(bill.calculator))
     && (committeeFilter.value === "All" || bill.committeeKey === committeeFilter.value)
     && (summaryFilter.value === "All" || (summaryFilter.value === "reviewed" ? summaryReview(bill)?.kind === "current" : summaryKind(bill) === summaryFilter.value))
-    && (sponsorFilter === null || (leadOnly ? bill.leadIds : bill.sponsorIds).has(sponsorFilter))
-    && (!savedOnly || savedBills.has(bill.bill_id));
+    && (sponsorFilter === null || (leadOnly ? bill.leadIds : bill.sponsorIds).has(sponsorFilter));
 }
 
 let handoffTimer = 0;
@@ -1567,7 +1572,14 @@ function renderBills({ handoff = false } = {}) {
     }
   }));
   const queryMatches = bills.filter((bill) => literal.has(bill) || aliasMatches.has(bill.bill_id));
-  visibleBills = queryMatches.filter(passesFilters);
+  const linkMatches = queryMatches.filter(passesFilters);
+  linkBillCount = linkMatches.length;
+  visibleBills = savedOnly ? linkMatches.filter((bill) => savedBills.has(bill.bill_id)) : linkMatches;
+  if (listShareKey !== null && listShareKey !== listStateKey()) {
+    listShareKey = null;
+    listStatus.textContent = "";
+    listLinkBox.hidden = true;
+  }
 
   // Plain text comparisons of precomputed keys: quick enough for thousands of bills.
   const byNumber = (a, b) => (a.numberKey < b.numberKey ? -1 : a.numberKey > b.numberKey ? 1 : 0);
@@ -3261,7 +3273,7 @@ function updateViewSwitch() {
 function renderSavedNote() {
   const parts = [];
   if (savedOnly) {
-    parts.push("Saved bills stay in this browser on this device. There's no account, and nothing is sent. A private window forgets them when it closes. To remove one, open it and choose Remove from saved, or "
+    parts.push("Saved bills stay in this browser on this device. There's no account, and nothing is sent. A copied link to this list can't include them: it shows every bill that fits the search and filters. A private window forgets them when it closes. To remove one, open it and choose Remove from saved, or "
       + '<a href="./about.html#privacy">clear everything FiscalLens saved</a>.');
   }
   if (savedStorage === "blocked" && (savedOnly || savedBills.size > 0)) parts.push(`<strong>${escapeHtml(STORAGE_BLOCKED_TEXT)}</strong>`);
@@ -3468,11 +3480,19 @@ function listShareUrl() {
 }
 
 copyListLinkButton.addEventListener("click", async () => {
-  const copied = await copyText(listShareUrl());
+  const url = listShareUrl();
+  const copied = await copyText(url);
   flashButton(copyListLinkButton, copied ? "Link copied" : "Couldn't copy");
-  listStatus.textContent = copied
-    ? `Link to this list copied.${savedOnly ? " Saved bills stay on this device, so the link shows every bill that fits the search and filters." : ""}`
-    : "Couldn't copy the link. The address bar has the same filters, but not the search.";
+  const seen = linkBillCount === 0 ? "no bills" : `${linkBillCount.toLocaleString("en-US")} ${linkBillCount === 1 ? "bill" : "bills"}`;
+  const scope = savedOnly ? `every bill that fits the search and filters (${seen}), not just your saved ones, which stay on this device` : seen;
+  listStatus.textContent = `${copied ? "Link to this list copied." : "Couldn't copy the link, so it's selected in the box below for you to copy."} Anyone who opens it now sees ${scope}.`;
+  listShareKey = listStateKey();
+  listLinkBox.hidden = copied;
+  if (!copied) {
+    listLinkField.value = url;
+    listLinkField.focus();
+    listLinkField.select();
+  }
 });
 
 /* ------------------------------------------------------------------ *

@@ -1972,12 +1972,15 @@ async function run() {
     await until(() => copied !== null && /copied/.test($("#list-status").textContent));
     ok("'Copy link to this list' copies those settings plus the search, and confirms it",
       new URL(copied).search === `${settings}&q=tax` && /^Link to this list copied\./.test($("#list-status").textContent), copied);
+    const statedCount = Number($("#list-status").textContent.match(/sees (\d+) bills?\.$/)?.[1]);
     [SNAPSHOT_KEY, THEME_KEY, SAVED_KEY].forEach((key) => localStorage.removeItem(key));
     w = await loadSite(copied);
     d = w.document;
     await until(() => cardsShown(d).length > 0);
     ok("opened in a clean browser, the link shows the same bills in the same order",
       JSON.stringify(cardsShown(d)) === JSON.stringify(expected), `${cardsShown(d).join(",")} vs ${expected.join(",")}`);
+    ok("...as many as the copy said it would (I09)", statedCount === expected.length && w.eval("visibleBills.length") === statedCount,
+      `${statedCount} stated, ${w.eval("visibleBills.length")} shown`);
     ok("...with the same search, topic, status, chamber, type and sort chosen",
       $("#search").value === "tax" && w.eval("activeCategory") === "Taxes & Economy" && $("#status-filter").value === "Introduced"
       && $("#chamber-filter").value === "house" && $("#type-filter").value === "bills" && $("#sort-filter").value === "bill");
@@ -1990,6 +1993,29 @@ async function run() {
       allListed() && w.eval("activeCategory") === "All"
       && ["#status-filter", "#chamber-filter", "#type-filter", "#calculator-filter", "#summary-filter"].every((selector) => $(selector).value === "All")
       && $("#sort-filter").value === "newest" && w.location.search === "", w.location.search);
+
+    // I09: the search box takes no more than a link carries, so a link opens exactly what was searched.
+    const box = $("#search");
+    box.focus();
+    d.execCommand("insertText", false, `${"health ".repeat(29)}zzzz`);
+    const typed = box.value;
+    let link = null;
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { link = text; return w.Promise.resolve(); } } });
+    $("#copy-list-link").click();
+    await until(() => link !== null && $("#list-status").textContent !== "");
+    const said = $("#list-status").textContent;
+    const stated = /sees no bills\.$/.test(said) ? 0 : Number(said.match(/sees (\d+) bills?\.$/)?.[1]);
+    ok("typing 29 times 'health ' then zzzz stops at the 200 characters a link carries, and the link holds exactly what the box shows (I09)",
+      box.maxLength === w.eval("MAX_QUERY_LENGTH") && typed.length === 200 && new URL(link).searchParams.get("q") === typed.trim(), `${typed.length}: ${link}`);
+    [SNAPSHOT_KEY, THEME_KEY, SAVED_KEY].forEach((key) => localStorage.removeItem(key));
+    w = await loadSite(link);
+    d = w.document;
+    await until(() => w.eval("bills.length") > 0 && w.eval("visibleBills.length") === stated);
+    ok("...and in a clean browser it opens the same search with the count the copy stated (I09)",
+      $("#search").value === typed.trim() && w.eval("visibleBills.length") === stated, `${w.eval("visibleBills.length")} shown, ${said}`);
+    w = await loadSite("../index.html");
+    d = w.document;
+    await until(() => allListed());
   }
 
   /* --- Back closes the bill and returns to the list; Forward reopens it (I04) -------- */
@@ -2064,6 +2090,33 @@ async function run() {
     await closeBill();
     ok("...and the Saved view shows the one left, on this device too",
       JSON.stringify(cardsShown(d)) === '["HB1008"]' && Object.keys(JSON.parse(w.localStorage.getItem(SAVED_KEY) || "{}").bills || {}).join() === "HB1008");
+
+    // I09: a list link is public. The Saved view says so before copying, and copying says what it opens, visibly.
+    let listLink = null;
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { listLink = text; return w.Promise.resolve(); } } });
+    const listStatus = $("#list-status");
+    ok("with one bill saved, the Saved view says a copied link can't include it (I09)",
+      /A copied link to this list can't include them/.test($("#saved-note").textContent), $("#saved-note").textContent);
+    $("#copy-list-link").click();
+    await until(() => listLink !== null && listStatus.textContent !== "");
+    ok("...copying says where everyone can see it that the link opens every bill that fits, with the count, and the link names no saved bill (I09)",
+      !/HB1008|bill=|saved/i.test(listLink) && listStatus.getBoundingClientRect().height > 1
+      && spaces(listStatus.textContent) === `Link to this list copied. Anyone who opens it now sees every bill that fits the search and filters (${w.eval("bills.length")} bills), not just your saved ones, which stay on this device.`,
+      `${listLink} | ${listStatus.textContent}`);
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: () => w.Promise.reject(new w.Error("denied")) } });
+    d.execCommand = () => false;
+    $("#copy-list-link").click();
+    await until(() => !$("#list-link-box").hidden);
+    const linkField = $("#list-link");
+    ok("when copying fails, it says so and offers the link in a box, focused and selected, with no claim of success (I09)",
+      /^Couldn't copy the link/.test(listStatus.textContent) && $("#copy-list-link").textContent === "Couldn't copy"
+      && linkField.value === w.listShareUrl() && d.activeElement === linkField
+      && linkField.selectionStart === 0 && linkField.selectionEnd === linkField.value.length, listStatus.textContent);
+    delete d.execCommand;
+    delete w.navigator.clipboard;
+    type(w, $("#search"), "tax");
+    ok("...and once the list changes, the stale link and message go away (I09)", $("#list-link-box").hidden && listStatus.textContent === "");
+    type(w, $("#search"), "");
 
     const nativeFetch = w.fetch;
     mockFetch(w, {

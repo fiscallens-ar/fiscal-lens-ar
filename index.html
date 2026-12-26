@@ -95,7 +95,7 @@
           <!-- aria-labelledby names the field from this span alone. Without it the name is
                computed from the whole <label>, which also contains the Clear button. -->
           <input id="search" type="search" placeholder="Bill, title, or keyword" autocomplete="off" enterkeyhint="search"
-            aria-labelledby="search-label" aria-keyshortcuts="/">
+            aria-labelledby="search-label" aria-keyshortcuts="/" maxlength="200">
           <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">
             <svg class="icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false">
               <path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>
@@ -234,9 +234,13 @@
         <div class="list-actions">
           <button id="copy-list-link" class="list-action" type="button">Copy link to this list</button>
           <button id="download-csv" class="list-action" type="button">Download CSV</button>
-          <span id="list-status" class="sr-only" role="status"></span>
         </div>
       </div>
+      <p id="list-status" class="list-status" role="status"></p>
+      <p id="list-link-box" class="list-link-box" hidden>
+        <label for="list-link">Link to this list</label>
+        <input id="list-link" type="text" readonly>
+      </p>
       <p id="saved-note" class="saved-note" hidden></p>
       <!-- One sponsor's bills, chosen from a bill's sponsors: who, "Lead sponsor only",
            and a way back to every bill (app.js, renderSponsorNote). -->

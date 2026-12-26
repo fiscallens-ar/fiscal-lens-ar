@@ -2808,6 +2808,37 @@ svg {
   opacity: .55;
 }
 
+.list-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+
+.list-status:not(:empty) {
+  margin-top: 8px;
+}
+
+.list-link-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: .8125rem;
+}
+
+.list-link-box input {
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r);
+  padding: 0 12px;
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
 .saved-note {
   margin: 8px 0 0;
   color: var(--muted);

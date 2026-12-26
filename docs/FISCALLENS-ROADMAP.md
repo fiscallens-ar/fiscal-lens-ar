@@ -536,7 +536,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Rows match visible IDs and order. Commas, quoted titles and spreadsheet formula-like text are handled safely. Private inputs stay out.
   - **Needs** C01, A08
 
-- [ ] **I09** · #128 · D3 · 6–12k · **Show what a copied list will include**
+- [x] **I09** · #128 · D3 · 6–12k · **Show what a copied list will include**
   - **P1 · M** · Observed at app.js:3158–3176,3245. Saved with one item copies a public search of all 50 with only a screen-reader caveat. A 207-character query silently loses its ending. Name the public scope visibly, align input and URL limits and expose a selectable link if clipboard access fails.
   - **Complete when** Try a one-item Saved view and a query of 29 repetitions of “health ” followed by zzzz in a clean profile. No private IDs, no silent truncation and no false success. The recipient gets the stated result count for unchanged data.
   - **Needs** I03
