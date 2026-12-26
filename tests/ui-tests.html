@@ -168,6 +168,7 @@ async function run() {
   localStorage.removeItem(SNAPSHOT_KEY);
   localStorage.removeItem(THEME_KEY);
   localStorage.removeItem(SAVED_KEY);
+  localStorage.removeItem("fiscallens-editor-v1");
 
   let w;
   let d;
@@ -201,7 +202,7 @@ async function run() {
     /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{\s*--motion-fast: 0ms;\s*--motion-base: 0ms;\s*--motion-dialog: 0ms;\s*--motion-exit: 0ms;/.test(css));
   ok("the footer links to the About and privacy page", /<a href="\.\/about\.html">About and privacy<\/a>/.test(indexHtml));
   ok("the privacy notice names every storage key and outside host the page uses",
-    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
+    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fiscallens-editor-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
       .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
   {
     const notice = spaces(aboutHtml.replace(/<[^>]+>/g, " "));
@@ -3024,6 +3025,74 @@ async function run() {
       !/The person who runs FiscalLens checked/.test(content.textContent) && /not reviewed by a person|may miss or misstate details/.test(content.textContent));
     $("#modal-close").click();
     await wait(60);
+    /* Editor mode: the person who runs FiscalLens ticks what they checked, and one GitHub issue records it (scripts/record_checks.py). */
+    {
+      const servedNow = data.map((bill) => (bill.bill_id === rewritten ? { ...bill, what_it_does: `${bill.what_it_does} Rewritten.` } : bill));
+      const session = freshMeta.session.id;
+      const isCurrent = (bill) => Boolean(checks.summaries[bill.bill_id]?.evidence) && checks.summaries[bill.bill_id].evidence === fnv(evidenceText(bill, session));
+      const waitingIds = servedNow.filter((bill) => bill.what_it_does && bill.summary_status !== "pending" && !bill.summary_hold
+        && bill.summary_input_hash && !isCurrent(bill)).map((bill) => bill.bill_id);
+      const status = () => spaces($("#editor-status").textContent);
+      const editorKey = "fiscallens-editor-v1";
+      ok("outside editor mode there's no editor bar and a bill has nothing to tick",
+        $("#editor-bar").hidden && !(await openCard(rewritten)).querySelector("[data-editor-check]"));
+      await closeBill();
+      w.history.replaceState(null, "", `${w.location.pathname}?editor=1`);
+      w.loadEditor(new w.URLSearchParams(w.location.search));
+      w.updateEditor();
+      ok("?editor=1 turns editor mode on, keeps it on this device and takes itself out of the address",
+        !$("#editor-bar").hidden && localStorage.getItem(editorKey) === "{}" && !new URL(w.location).searchParams.has("editor"), w.location.search);
+      ok("the bar counts the AI summaries a person can check and hasn't as they read now; a current check doesn't count",
+        status() === `Editor mode. ${waitingIds.length} AI summaries aren't checked by a person yet; you've ticked 0.` && waitingIds.includes(rewritten)
+        && $("#editor-record").hidden && !$("#editor-next").hidden, `${status()} (expected ${waitingIds.length})`);
+      content = await openCard(reviewed.find((id) => id !== rewritten));
+      ok("a bill whose check is current has nothing to tick", !content.querySelector("[data-editor-check]"));
+      await closeBill();
+      content = await openCard(rewritten);
+      const box = content.querySelector("[data-editor-check]");
+      ok("a summary nobody has checked as it reads now gets a box to tick, unticked",
+        box && !box.checked && /I checked this topic, summary and the possible arguments against the official bill/.test(box.closest("label")?.textContent));
+      box?.click();
+      const evidence = fnv(evidenceText(servedNow.find((bill) => bill.bill_id === rewritten), session));
+      ok("ticking it keeps the bill with the fingerprint of what it said, the evidence scripts/record_reviews.py records",
+        JSON.parse(localStorage.getItem(editorKey) || "{}")[rewritten] === evidence, localStorage.getItem(editorKey));
+      await closeBill();
+      const record = $("#editor-record");
+      const link = new URL(record.href);
+      const body = link.searchParams.get("body") || "";
+      ok("one link opens a GitHub issue with the title the workflow looks for and a line per ticked bill, in a new tab",
+        status().endsWith("you've ticked 1.") && !record.hidden && link.href.startsWith("https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new?")
+        && link.searchParams.get("title") === "Record summary checks" && body.split("\n").includes(`${rewritten} ${evidence}`)
+        && record.target === "_blank" && /noopener/.test(record.rel) && /Record 1 check on GitHub/.test(record.textContent), link.href);
+      ok("...and no other line of the issue reads as a bill to the workflow (scripts/record_checks.py, LINE)",
+        body.split("\n").filter((line) => /^\s*[A-Z]{2,4}\d{1,5}\s+[0-9a-z]{1,7}\s*$/.test(line)).length === 1, body);
+      const opened = [];
+      for (let i = 0; i < waitingIds.length; i += 1) {
+        $("#editor-next").click();
+        await until(() => $("#bill-modal").open && currentBill());
+        opened.push(currentBill());
+        await closeBill();
+      }
+      ok("\"Open the next one\" opens each unticked summary once, never a ticked one, then comes round again",
+        opened.length === waitingIds.length && new Set(opened).size === waitingIds.length - 1 && !opened.includes(rewritten)
+        && opened.every((id) => waitingIds.includes(id)) && opened.at(-1) === opened[0], opened.join());
+      serve(servedNow.map((bill) => (bill.bill_id === rewritten ? { ...bill, what_it_does: `${bill.what_it_does} Again.` } : bill)));
+      w.loadBills();
+      await until(() => w.eval(`bills.some((bill) => bill.what_it_does?.endsWith(" Again."))`) && w.eval("reviewState") === "ready");
+      ok("a summary rewritten after it was ticked no longer counts as ticked, so there's nothing to record",
+        status().endsWith("you've ticked 0.") && record.hidden, status());
+      content = await openCard(rewritten);
+      ok("...and its box is unticked again", content.querySelector("[data-editor-check]")?.checked === false);
+      await closeBill();
+      $("#editor-leave").click();
+      ok("leaving editor mode hides the bar, forgets the ticks and takes the boxes away",
+        $("#editor-bar").hidden && localStorage.getItem(editorKey) === null && !(await openCard(rewritten)).querySelector("[data-editor-check]"));
+      await closeBill();
+      localStorage.setItem(editorKey, "{}");
+      w.loadEditor(new w.URLSearchParams("editor=0"));
+      w.updateEditor();
+      ok("?editor=0 leaves editor mode too", $("#editor-bar").hidden && localStorage.getItem(editorKey) === null);
+    }
     /* K11: the labels resolve on the first opening, whatever the review file does, and nothing else on the page moves. */
     const hold = (body) => { let release; const reply = new w.Promise((resolve) => { release = () => resolve(jsonResponse(w, body)); }); return { reply: () => reply, release }; };
     const answers = [];

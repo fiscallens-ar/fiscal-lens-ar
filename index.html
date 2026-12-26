@@ -208,6 +208,14 @@
     <!-- Where the session stands and its key dates (app.js, sessionBannerMarkup). -->
     <section id="session-banner" class="session-banner" aria-label="The 2027 session"></section>
 
+    <!-- Editor mode, for the person who runs FiscalLens to record checks of summaries: ?editor=1 (app.js, updateEditor). -->
+    <section id="editor-bar" class="editor-bar" aria-label="Editor mode" hidden>
+      <p id="editor-status" role="status"></p>
+      <button id="editor-next" class="list-action" type="button" hidden>Open the next one to check</button>
+      <a id="editor-record" class="list-action" target="_blank" rel="noopener noreferrer" hidden></a>
+      <button id="editor-leave" class="list-action" type="button">Leave editor mode</button>
+    </section>
+
     <!-- A saved copy shown because the latest list didn't load, or data older than two update cycles. -->
     <div id="data-notice" class="notice notice--data" role="status" hidden>
       <p id="data-notice-text"></p>

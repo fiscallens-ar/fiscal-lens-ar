@@ -213,6 +213,10 @@
         A private or incognito window forgets saved bills when it closes, and if your browser blocks storage, they last only
         until the tab closes.
       </li>
+      <li>
+        <code>fiscallens-editor-v1</code>: only in editor mode, which the person who runs FiscalLens uses to record their
+        checks of summaries. It holds the bills they've ticked as checked, each with a fingerprint of its summary.
+      </li>
     </ul>
     <div class="storage-now">
       <p id="storage-status" role="status">Checking what's saved on this device…</p>
@@ -315,6 +319,7 @@
         "fiscalscan-theme": "your theme choice",
         "fiscallens-snapshot-v1": "a copy of the bill list",
         "fiscallens-saved-v1": "your saved bills",
+        "fiscallens-editor-v1": "editor mode's ticked checks",
       };
       const status = document.getElementById("storage-status");
       const button = document.getElementById("clear-storage");

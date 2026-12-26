@@ -96,7 +96,7 @@ Calculators are educational estimates, not official fiscal projections, and the 
 
 - **Summaries are AI-generated.** They're written from the bill's full text when every page can be read (`scripts/bill_text.py`), and otherwise from its title and short description only. Every summary says which on the page.
 - **The "possible arguments" are AI-written** illustrations, not statements by real people or groups.
-- **A person's check is recorded per bill.** After checking a bill's topic, summary and possible arguments against the official bill page, run `python scripts/record_reviews.py HB1008` (or `--all`). The site then says the person who runs FiscalLens checked it, and when, until the bot rewrites any of those parts.
+- **A person's check is recorded per bill.** Open the site with `?editor=1` (once; `?editor=0` or "Leave editor mode" turns it off). Open each bill the bar offers, check its topic, summary and possible arguments against the official bill page, tick the box under them, then press "Record … on GitHub" and submit the issue it opens. The "Record summary checks" workflow records each ticked bill that still reads as it did when ticked, answers and closes the issue, and republishes the site. From a terminal, `python scripts/record_reviews.py HB1008` (or `--all`) does the same. The site then says the person who runs FiscalLens checked it, and when, until the bot rewrites any of those parts.
 - **Fiscal impact isn't checked against official fiscal impact statements yet.**
 
 Fixing these at the source is the next milestone (see the audit, M4).

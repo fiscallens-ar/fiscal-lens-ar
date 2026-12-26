@@ -1,0 +1,74 @@
+name: Record summary checks
+
+# The person who runs FiscalLens records their checks of AI-written summaries from the site's editor mode
+# (open the site with ?editor=1): ticking bills and pressing "Record ... on GitHub" opens an issue with this
+# title. scripts/record_checks.py records each ticked bill that still reads as it did when ticked, rebuilds its
+# page, then this answers and closes the issue and publishes the site. Issues from people without write access
+# to the repository are left alone. Run it by hand to pick up an issue a failed run left open.
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+
+jobs:
+  record:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, 'Record summary checks')
+    # The bot's group, on the job so other issues never queue in it: both rebuild bills/*.html and push to main.
+    concurrency:
+      group: update-bills
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Record the checks in open issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/record_checks.py collect "$RUNNER_TEMP/checks.json"
+
+      - name: Commit and push the checks
+        id: push
+        run: |
+          if [ -z "$(git status --porcelain -- data/reviews.json bills)" ]; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/reviews.json
+          git add --all -- bills
+          git commit -m "chore: record summary checks"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "Push attempt $attempt failed; retrying in 15 seconds..."
+            sleep 15
+          done
+          echo "::error::Could not push the recorded checks after 3 attempts. The issues stay open; run this workflow again."
+          exit 1
+
+      - name: Answer and close the issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/record_checks.py reply "$RUNNER_TEMP/checks.json"
+
+      # A push made with GITHUB_TOKEN starts no workflow, so ask for the publish directly.
+      - name: Publish the site
+        if: steps.push.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY"

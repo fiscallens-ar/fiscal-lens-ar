@@ -3,6 +3,9 @@
 
     python scripts/record_reviews.py HB1008 SB2      # or --all; --date 2026-12-21 (default: today)
 
+The person who runs FiscalLens can instead tick bills in the site's editor mode (open it with ?editor=1):
+scripts/record_checks.py then records them from a GitHub issue, with no terminal.
+
 Writes data/reviews.json: for each bill, the day and a fingerprint of what the
 person checked against. That covers the session, the text version and the input
 the summary was written from, the title, and the topic, summary and possible
@@ -88,6 +91,12 @@ def load(root=ROOT):
     return reviews if isinstance(reviews, dict) else {}
 
 
+def save(reviews, root=ROOT):
+    """Writes data/reviews.json with these reviews by bill ID."""
+    out = {"version": 2, "summaries": dict(sorted(reviews.items()))}
+    (root / "data" / "reviews.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+
+
 def session_of(root=ROOT):
     """The session ID in data/meta.json, or None."""
     try:
@@ -151,8 +160,7 @@ def main(argv, root=ROOT):
     reviews = load(root)
     for bill_id in wanted:
         reviews[bill_id] = {"date": args.date, "evidence": evidence(by_id[bill_id], session)}
-    out = {"version": 2, "summaries": dict(sorted(reviews.items()))}
-    (root / "data" / "reviews.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    save(reviews, root)
     print(f"Recorded {len(wanted)} reviews dated {args.date} in data/reviews.json.")
     import build_bill_pages  # here, not at the top: it imports this module
 

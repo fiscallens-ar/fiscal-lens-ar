@@ -38,6 +38,9 @@ let leadOnly = false;
 let summaryReviews = new Map();
 let reviewState = "loading";
 let reviewRequest = 0;
+/** Editor mode's ticked checks (EDITOR_KEY), or null outside editor mode; and the bills "Open the next one" has shown. */
+let editorMarks = null;
+const editorShown = new Set();
 /** How many of visibleBills have a card on the page (roadmap L05), and for which list. */
 let cardsRendered = 0;
 let renderedListKey = "";
@@ -87,6 +90,10 @@ const statusFilter = document.querySelector("#status-filter");
 const sortFilter = document.querySelector("#sort-filter");
 const calculatorFilter = document.querySelector("#calculator-filter");
 const summaryFilter = document.querySelector("#summary-filter");
+const editorBar = document.querySelector("#editor-bar");
+const editorStatus = document.querySelector("#editor-status");
+const editorNext = document.querySelector("#editor-next");
+const editorRecord = document.querySelector("#editor-record");
 const chamberFilter = document.querySelector("#chamber-filter");
 const typeFilter = document.querySelector("#type-filter");
 const committeeFilter = document.querySelector("#committee-filter");
@@ -145,6 +152,10 @@ const STATE_TRACKING_URL = "https://arkleg.state.ar.us/Bills/TrackingLogin";
 const REPORT_ISSUE_URL = "https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new";
 /** The non-GitHub way to send a report (roadmap K03), confirmed by the maintainer on 2026-12-21. */
 const REPORT_EMAIL = "ricefarmer1113@gmail.com";
+/** Editor mode, for the person who runs FiscalLens (open the site with ?editor=1, ?editor=0 to leave): bill ID -> the
+ *  evidence fingerprint of what they ticked as checked. .github/workflows/record_checks.yml records issues with this title. */
+const EDITOR_KEY = "fiscallens-editor-v1";
+const CHECKS_ISSUE_TITLE = "Record summary checks";
 /** Ends the text of a link that opens a new tab: the arrow stays on the line of the
  *  word before it, and screen readers hear "opens in a new tab" instead of the glyph. */
 /** A bill number inside a sentence, kept on one line ("HB 1008", never "HB" / "1008"). */
@@ -583,7 +594,64 @@ async function loadReviews() {
     reviewState = "unavailable";
   }
   refreshReviewLabels();
+  updateEditor();
   if (summaryFilter.value === "reviewed") renderBills();
+}
+
+/* Editor mode: the person who runs FiscalLens ticks the summaries they checked, and one GitHub issue records them
+ * (scripts/record_checks.py), only while each still reads as it did when ticked. */
+function loadEditor(params) {
+  const wanted = params.get("editor");
+  try {
+    if (wanted === "0") localStorage.removeItem(EDITOR_KEY);
+    else if (wanted !== null && localStorage.getItem(EDITOR_KEY) === null) localStorage.setItem(EDITOR_KEY, "{}");
+    const saved = JSON.parse(localStorage.getItem(EDITOR_KEY) ?? "null");
+    editorMarks = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : null;
+  } catch {
+    editorMarks = wanted !== null && wanted !== "0" ? {} : null; // storage blocked: editor mode for this page only
+  }
+  if (wanted === null) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("editor"); // so a copied address doesn't switch anyone else's mode
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function saveEditor() {
+  try {
+    if (editorMarks) localStorage.setItem(EDITOR_KEY, JSON.stringify(editorMarks));
+    else localStorage.removeItem(EDITOR_KEY);
+  } catch {
+    // Storage blocked: the ticks last as long as this page.
+  }
+}
+
+/** The evidence a check of this bill would record now; "" when it can't be checked yet or already is. */
+function checkableEvidence(bill) {
+  const session = dataMeta?.session?.id;
+  if (reviewState !== "ready" || bill.summaryPending || FiscalLensReviews.uncheckedReason(bill, session)
+    || summaryReview(bill)?.kind === "current") return "";
+  return FiscalLensReviews.evidence(bill, session);
+}
+
+function updateEditor() {
+  editorBar.hidden = !editorMarks;
+  if (!editorMarks) return;
+  const waiting = reviewState === "ready" ? bills.filter((bill) => checkableEvidence(bill)) : [];
+  const ticked = waiting.filter((bill) => editorMarks[bill.bill_id] === checkableEvidence(bill));
+  editorStatus.textContent = reviewState !== "ready" || bills.length === 0
+    ? `Editor mode. ${reviewState === "unavailable" ? "Review records are unavailable, so nothing can be ticked." : "Loading the bills and review records…"}`
+    : `Editor mode. ${waiting.length === 1 ? "1 AI summary isn't" : `${waiting.length} AI summaries aren't`} checked by a person yet; you've ticked ${ticked.length}.`;
+  editorNext.hidden = waiting.length === ticked.length;
+  editorRecord.hidden = ticked.length === 0;
+  editorRecord.innerHTML = `Record ${ticked.length === 1 ? "1 check" : `${ticked.length} checks`} on GitHub${NEW_TAB_MARK}`;
+  const body = ["I checked the topic, summary and possible arguments of these bills against their official bill pages. Each line is a bill and a fingerprint of what I checked, so a bill whose summary changed since isn't recorded.",
+    "", ...ticked.map((bill) => `${bill.bill_id} ${editorMarks[bill.bill_id]}`)].join("\n");
+  editorRecord.href = `${REPORT_ISSUE_URL}?${new URLSearchParams({ title: CHECKS_ISSUE_TITLE, body })}`;
+}
+
+function editorCheckMarkup(bill) {
+  const evidence = editorMarks ? checkableEvidence(bill) : "";
+  return evidence ? `<p class="editor-check"><label><input type="checkbox" data-editor-check${editorMarks[bill.bill_id] === evidence ? " checked" : ""}> I checked this topic, summary and the possible arguments against the official bill</label></p>` : "";
 }
 
 function reviewStatusText() {
@@ -2225,6 +2293,7 @@ function billViewMarkup(bill) {
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
         <p class="ai-note">Both lists are written by AI to show the kinds of arguments a bill like this tends to draw. They are not statements made by identified people or groups. <span data-argument-review>${escapeHtml(argumentReviewText(bill))}</span> <a class="record-more" href="./about.html#how-summaries-are-made">How summaries are made</a></p>
       </div>`}
+      ${editorCheckMarkup(bill)}
     </div>
     ${bill.calculator ? '<section class="detail-grid calculator-block" aria-labelledby="calculator-heading"><h3 id="calculator-heading" tabindex="-1">Interactive calculator</h3><div id="calculator-mount"></div></section>' : ""}
     ${bill.calculatorOff ? `<p class="record-notice calculator-off">The calculator for ${escapeHtml(bill.displayId)} is off. A person checked it against ${escapeHtml(VERIFIED_CALCULATORS[bill.bill_id].textVersion)}, but ${escapeHtml(bill.calculatorOff)}. It comes back when the current text is the one checked, or once a person checks the new text.</p>` : ""}
@@ -2997,6 +3066,35 @@ modal.addEventListener("click", (event) => {
 // async, so if the user already reopened a bill, it must not close the new one.
 modal.addEventListener("close", () => {
   if (!modal.open) closeModal();
+});
+
+modalContent.addEventListener("change", (event) => {
+  if (!event.target.matches("[data-editor-check]") || !editorMarks) return;
+  const bill = bills.find((item) => item.bill_id === currentModalBillId);
+  const evidence = bill ? checkableEvidence(bill) : "";
+  if (!evidence) return;
+  if (event.target.checked) editorMarks[bill.bill_id] = evidence;
+  else delete editorMarks[bill.bill_id];
+  saveEditor();
+  updateEditor();
+});
+
+editorNext.addEventListener("click", () => {
+  const queue = bills.filter((bill) => checkableEvidence(bill) && editorMarks?.[bill.bill_id] !== checkableEvidence(bill));
+  let next = queue.find((bill) => !editorShown.has(bill.bill_id));
+  if (!next) {
+    editorShown.clear(); // every one has been shown once: start again with those still unticked
+    next = queue[0];
+  }
+  if (!next) return;
+  editorShown.add(next.bill_id);
+  openBill(next, { track: false });
+});
+
+document.querySelector("#editor-leave").addEventListener("click", () => {
+  editorMarks = null;
+  saveEditor();
+  updateEditor();
 });
 
 /* Actions inside the bill view, delegated once to the content wrapper ---- */
@@ -4216,6 +4314,8 @@ function missingBillReportUrl(billId) {
   updateViewSwitch();
   // A shared or bookmarked list: filters, sort and (only from a link) the search.
   applyListParams(new URLSearchParams(window.location.search), { includeSearch: true });
+  loadEditor(new URLSearchParams(window.location.search));
+  updateEditor();
   renderSessionBanner();
   const requested = requestedBillParam();
   if (requested) {

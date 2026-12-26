@@ -120,7 +120,7 @@ The same LegiScan answer that refreshes a bill's record also writes its details 
 }
 ```
 
-- A person writes it, never the bot: after checking a bill's topic, summary and possible arguments against the official bill page, run `python scripts/record_reviews.py HB1008` (or `--all`; `--date` defaults to today).
+- A person writes it, never the bot: after checking a bill's topic, summary and possible arguments against the official bill page, tick it in the site's editor mode (`?editor=1`) and submit the GitHub issue it opens, which `.github/workflows/record_checks.yml` records with `scripts/record_checks.py`; or run `python scripts/record_reviews.py HB1008` (or `--all`; `--date` defaults to today). Only issues from people with write access to the repository count, and a bill whose summary changed after it was ticked isn't recorded.
 - `fingerprint` is taken from those four parts as they read then (`fingerprint()` in `app.js`; the script computes the same value). The bill view, the about page's count and `bills/<BILL>.html` say a person checked the bill only while it still reads exactly that way, so a summary the bot rewrites shows as unchecked until someone checks it again and reruns the script.
 - A missing or unreadable file, or an entry without a valid day and fingerprint, marks nothing as checked.
 
