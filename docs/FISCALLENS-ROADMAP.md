@@ -113,7 +113,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Unit test an old prompt plus a v1 backfill with a same-day tie. Zero calls for the held item, a valid sibling still gets its slot and the validator accepts the batch. Resolve versions and confirm one successful retry.
   - **Needs** A06
 
-- [ ] **A12** · #104 · D4 · 12–24k · **Make missing or ambiguous versions visible before selection**
+- [x] **A12** · #104 · D4 · 12–24k · **Make missing or ambiguous versions visible before selection**
   - **P1 · L** · Risk at scripts/fetch_bills.py:457–510. Filtering unlabeled entries, trimming to 60 and using the highest same-day doc_id can conceal uncertainty. The [provider field guide](https://api.legiscan.com/dl/LegiScan_API_User_Manual.pdf#page=36) identifies documents without promising chronological IDs. Resolve against the untrimmed set using verified order or hold. Keep missing labels explicit.
   - **Complete when** Permutation tests cover an undated 61st version, missing type, identical duplicates and conflicting equal-day IDs. No unproven winner reaches the prompt or current-version link. Update the existing tie test to describe the evidence required.
   - **Needs** A02

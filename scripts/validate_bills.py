@@ -357,7 +357,9 @@ def detail_entry_problems(field, entry):
             problems.append("passed must be true or false")
     else:  # texts, amendments, supplements
         labels = [key for key in ("type", "title", "description") if key in entry]
-        if not labels:
+        if field == "texts" and not labels and not entry.keys() & {"date", "doc_id", "url"}:
+            problems.append("needs a type, a date, a doc_id or a url")  # an unlabeled version stays visible (A12)
+        elif field != "texts" and not labels:
             problems.append("needs a type or a title")
         problems.extend(f"{key} must be text of at most 200 characters" for key in labels if not is_short_text(entry[key], 200))
         if "adopted" in entry and not isinstance(entry["adopted"], bool):

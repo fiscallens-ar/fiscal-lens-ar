@@ -2277,8 +2277,8 @@ function recordNotices(bill) {
 /** What to name when writing to a legislator (roadmap H07): the bill, its session, its latest text once known, the official page. Copied, never sent. */
 function contactText(bill, details) {
   const latest = details?.latest_text;
-  const version = latest && typeof latest === "object" && isText(latest.type)
-    ? `Latest text: ${latest.type}${isDay(latest.date) ? `, ${formatDate(latest.date)}` : ""}\n` : "";
+  const version = latest && typeof latest === "object"
+    ? `Latest text: ${versionLabel(latest)}${isDay(latest.date) ? `, ${formatDate(latest.date)}` : ""}\n` : "";
   return `${bill.displayId}, 2027 regular session of the Arkansas General Assembly\nTitle: ${bill.title}\n${version}Official page: ${safeOfficialUrl(bill)}`;
 }
 
@@ -2594,6 +2594,8 @@ const entriesOf = (details, field, keep) => (Array.isArray(details[field]) ? det
 const documentLink = (url, label) => (safeLink(url) ? ` <a href="${escapeAttribute(safeLink(url))}" target="_blank" rel="noopener noreferrer">${label}${NEW_TAB_MARK}</a>` : "");
 const dayOf = (entry) => (isDay(entry.date) ? `<time datetime="${entry.date}">${escapeHtml(formatDate(entry.date))}</time>` : "");
 const datedLabel = (entry) => (isDay(entry.date) ? `, ${dayOf(entry)}` : "");
+/** A text version's type, or a plain admission that the record doesn't give one (roadmap A12). */
+const versionLabel = (text) => (isText(text.type) ? text.type : "Unlabeled version");
 
 function historyMarkup(bill, result) {
   const official = `<a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">See the history on arkleg.state.ar.us${NEW_TAB_MARK}</a>`;
@@ -2625,17 +2627,17 @@ function historyMarkup(bill, result) {
     parts.push(`<h4 class="history-subhead">Recorded votes</h4>
       <p class="history-note">No roll calls are in LegiScan's copy of the record${fetchedAt ? ` as of ${escapeHtml(fetchedAt)}` : ""}. A vote taken by voice has no roll call, so it isn't listed here; the actions above keep the official wording.</p>`);
   }
-  const texts = entriesOf(details, "texts", (text) => isText(text.type));
+  const texts = entriesOf(details, "texts", (text) => isText(text.type) || isDay(text.date) || Number.isInteger(text.doc_id) || isText(text.url));
   if (texts.length > 0) {
-    // The sync names the newest version, or null when the versions can't be put in order (roadmap A02).
+    // The sync names the newest version, or null when the versions can't be put in order (roadmap A02, A12).
     const latest = details.latest_text;
-    const latestNote = latest && typeof latest === "object" && isText(latest.type)
-      ? `<p class="history-note">Latest official text: ${escapeHtml(latest.type)}${datedLabel(latest)}.${documentLink(latest.url, "Read it")}</p>`
+    const latestNote = latest && typeof latest === "object"
+      ? `<p class="history-note">Latest official text: ${escapeHtml(versionLabel(latest))}${datedLabel(latest)}.${documentLink(latest.url, "Read it")}</p>`
       : latest === null
         ? `<p class="history-note">The record doesn't say which version is the latest, so FiscalLens doesn't name one. <a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">See every version on arkleg.state.ar.us${NEW_TAB_MARK}</a></p>`
         : "";
     parts.push(`<h4 class="history-subhead">Versions of the bill text</h4>${latestNote}
-      <ul class="history-list">${texts.map((text) => `<li>${escapeHtml(text.type)}${datedLabel(text)}.${documentLink(text.url, "Read this version")}</li>`).join("")}</ul>`);
+      <ul class="history-list">${texts.map((text) => `<li>${escapeHtml(versionLabel(text))}${datedLabel(text)}.${documentLink(text.url, "Read this version")}</li>`).join("")}</ul>`);
   }
   const amendments = entriesOf(details, "amendments", (item) => isText(item.title) || isText(item.description));
   if (amendments.length > 0) {

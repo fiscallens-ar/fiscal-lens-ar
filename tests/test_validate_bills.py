@@ -105,6 +105,12 @@ class ValidateBillsTest(unittest.TestCase):
             self.assert_error([bill(**{**good, field: value})], field)
         self.assert_error([bill(summary_basis="title_description", summary_text_id=4321)], "summary_text_id")
         self.assertEqual(validate_bills.validate([bill(summary_basis="title_description", summary_reader=2)])[0], [])
+
+    def test_an_unlabeled_text_version_is_kept_if_something_identifies_it(self):
+        """Roadmap A12: shown as an unlabeled version rather than dropped."""
+        self.assertEqual(validate_bills.detail_entry_problems("texts", {"date": "2027-01-12", "doc_id": 9}), [])
+        self.assertEqual(validate_bills.detail_entry_problems("texts", {"chamber": "House"}), ["needs a type, a date, a doc_id or a url"])
+        self.assertEqual(validate_bills.detail_entry_problems("amendments", {"date": "2027-01-12"}), ["needs a type or a title"])
         for value, basis in ((0, "title_description"), (True, "title_description"), (2, "bill_text")):
             self.assert_error([bill(summary_basis=basis, summary_reader=value)], "summary_reader")
 

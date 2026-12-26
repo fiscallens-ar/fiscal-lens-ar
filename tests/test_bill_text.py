@@ -192,6 +192,18 @@ class SyncWithTextTest(fixtures.SyncTestCase):
         self.assertEqual((seen, fake.text_fetches()), ([], [31]), "never rewritten from the title alone instead")
         self.assertEqual(self.bills()["HB1"], older)
 
+    def test_no_text_is_read_while_an_undated_version_could_be_the_latest(self):
+        """Roadmap A12: a 61st version without a date holds the summary; none is fetched or linked as current."""
+        versions = [envelope(TEXT.encode(), doc_id=100 + day)[1] | {"date": f"2027-01-{1 + day % 28:02d}" if day < 28 else f"2027-02-{day - 27:02d}"}
+                    for day in range(60)]
+        versions.append({"doc_id": 999, "type": "Enrolled"})
+        fake = TextLegiScan([fixtures.SESSION], {"0": fixtures.master_entry("HB1", "h1")}, extra={"HB1": {"texts": versions}},
+                            documents={100 + day: envelope(TEXT.encode(), doc_id=100 + day)[0] for day in range(60)})
+        summarize, seen = self.reading()
+        self.run_sync(fake, summarize=summarize, include_text=True)
+        self.assertEqual((fake.text_fetches(), seen, self.bills()["HB1"]["summary_hold"]), ([], [], "text_versions"))
+        self.assertEqual((self.detail("HB1")["latest_text"], len(self.detail("HB1")["texts"])), (None, 60))
+
     def refused_then(self):
         """HB1 summarized from its title because its text was refused, then the fake LegiScan for later runs."""
         document, version = envelope(f"{TEXT}\f(cid:12)".encode())

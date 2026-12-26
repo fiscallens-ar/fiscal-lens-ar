@@ -12,6 +12,7 @@ import copy
 import hashlib
 import itertools
 import json
+import random
 import sys
 import tempfile
 import types
@@ -540,9 +541,13 @@ class LatestTextTest(unittest.TestCase):
         {"doc_id": 18, "date": "2027-01-20", "type": "Amended", "text_hash": "d" * 32},
     ]
 
-    def test_shuffled_versions_select_the_same_latest_text(self):
+    def test_only_a_later_date_puts_one_version_after_another(self):
+        """Roadmap A12: LegiScan doesn't promise its document IDs run in order, so they prove nothing on their own."""
         for order in itertools.permutations(self.TEXTS):
-            self.assertEqual(fetch_bills.latest_text(list(order))["doc_id"], 31, "same day: the later document ID")
+            self.assertIsNone(fetch_bills.latest_text(list(order)), "two versions dated Feb 1: no evidence which is later")
+        enrolled = {"doc_id": 7, "date": "2027-02-03", "type": "Enrolled", "text_hash": "e" * 32}
+        for order in itertools.permutations([*self.TEXTS, enrolled]):
+            self.assertEqual(fetch_bills.latest_text(list(order)), enrolled, "a later date is the evidence, even with a lower ID")
 
     def test_conflicting_metadata_names_no_latest_text(self):
         undated = [*self.TEXTS, {"doc_id": 40, "type": "Enrolled"}]
@@ -550,8 +555,33 @@ class LatestTextTest(unittest.TestCase):
         one_id_two_documents = [*self.TEXTS, {"doc_id": 11, "date": "2027-03-01", "type": "Enrolled"}]
         for texts in (undated, tie_without_id, one_id_two_documents, []):
             self.assertIsNone(fetch_bills.latest_text(texts), texts)
+        self.assertEqual(fetch_bills.latest_text([self.TEXTS[0], self.TEXTS[0]]), self.TEXTS[0], "an identical duplicate counts once")
         self.assertEqual(fetch_bills.latest_text([{"date": "2027-01-12", "type": "Draft"}])["type"], "Draft",
                          "a single version needs no ID")
+
+    def test_every_listed_version_counts_before_one_is_named_the_latest(self):
+        """Roadmap A12: chosen from all of LegiScan's list, never the 60 a details file keeps or only the labeled ones."""
+        def listing(*extra):
+            sixty = [{"doc_id": 100 + day, "date": f"2027-{1 + day // 28:02d}-{1 + day % 28:02d}", "type": "Amended",
+                      "text_hash": f"{day:032x}"} for day in range(60)]
+            return [*sixty, *extra]
+        newest = listing()[-1]
+        unlabeled = {"doc_id": 900, "date": "2027-04-01", "text_hash": "f" * 32}
+        cases = {
+            "an undated 61st version": (listing({"doc_id": 901, "type": "Enrolled"}), None),
+            "a newest version without a type": (listing(unlabeled), unlabeled),
+            "identical duplicates of the newest": (listing(newest, newest), newest),
+            "different versions on the newest day": (listing({**newest, "doc_id": 902, "text_hash": "a" * 32}), None),
+        }
+        for name, (texts, expected) in cases.items():
+            for seed in range(6):
+                shuffled = copy.deepcopy(texts)
+                random.Random(seed).shuffle(shuffled)
+                with self.subTest(name, seed=seed):
+                    details = fetch_bills.bill_details("HB1", {"texts": shuffled}, "h", "2027-04-02T00:00:00Z")
+                    self.assertEqual(details["latest_text"], expected)
+                    self.assertEqual(len(details["texts"]), 60, "the file still keeps the newest 60")
+                    self.assertEqual(validate_bills.detail_entry_problems("texts", details["texts"][-1]), [])
 
     def test_details_keep_each_versions_id_and_fingerprint(self):
         bill = {"texts": [
@@ -570,7 +600,8 @@ class LatestTextTest(unittest.TestCase):
         def fake(op, key, **params):
             asked.append((op, params.get("id")))
             return {"status": "OK", "text": document}
-        latest = {**fetch_bills.latest_text(self.TEXTS), "text_hash": document["text_hash"]}
+        dated_apart = [text for text in self.TEXTS if text["doc_id"] != 25]  # 31 is the only version dated Feb 1
+        latest = {**fetch_bills.latest_text(dated_apart), "text_hash": document["text_hash"]}
         undecided = fetch_bills.latest_text([*self.TEXTS, {"doc_id": 40, "type": "Enrolled"}])
         with mock.patch.object(fetch_bills, "legiscan", fake):
             self.assertEqual(fetch_bills.read_bill_text("key", latest, 1001, "HB1"), "SECTION 1. The whole text.")

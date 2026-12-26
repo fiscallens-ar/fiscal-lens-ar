@@ -479,7 +479,11 @@ def sponsor_entries(bill):
 
 
 def document_entries(bill, field, label_keys):
-    """Text versions, amendments or filed documents: date, labels, chamber, adoption, link."""
+    """Text versions, amendments or filed documents: date, labels, chamber, adoption, link.
+
+    Every one, untrimmed: the latest text is chosen from all of them, and a
+    details file keeps the newest DETAIL_LIMITS of each (roadmap A12).
+    """
     entries = []
     for item in listed(bill, field):
         entry = {}
@@ -490,8 +494,6 @@ def document_entries(bill, field, label_keys):
             text = clean_text(item.get(key), 200)
             if text:
                 entry[key] = text
-        if not any(key in entry for key in label_keys):
-            continue
         chamber = chamber_of(item.get("chamber"))
         if chamber:
             entry["chamber"] = chamber
@@ -508,29 +510,35 @@ def document_entries(bill, field, label_keys):
             text_hash = str(item.get("text_hash") or "").lower()
             if re.fullmatch(r"[0-9a-f]{32}", text_hash):
                 entry["text_hash"] = text_hash
-        entries.append(entry)
+        # An unlabeled text version stays, shown as unlabeled: it may be the newest (A12).
+        if any(key in entry for key in label_keys) or (field == "texts" and entry.keys() & {"date", "doc_id", "url"}):
+            entries.append(entry)
     entries.sort(key=lambda entry: (entry.get("date", ""), entry.get("doc_id", 0)))
-    return entries[-DETAIL_LIMITS[field]:]
+    return entries
 
 
 def latest_text(texts):
-    """The newest text version, or None when the record can't say which it is (roadmap A02).
+    """The newest text version, or None when the record can't prove which it is (roadmap A02, A12).
 
-    Chosen by issue date, then LegiScan's document ID, never by list position, so
-    the same versions in any order give the same answer. An undated version, a
-    same-day tie without IDs, or one ID on two different documents is a conflict.
+    Read from every version listed, labeled or not, never by list position, so
+    the same versions in any order give the same answer. Only a later issue date
+    puts one version after another: LegiScan doesn't promise that its document
+    IDs run in order, so two different versions on the newest day are a tie.
+    So is an undated version, or one ID on two different documents. Identical
+    duplicates count once.
     """
     if not texts or any("date" not in text for text in texts):
         return None
-    seen = {}
+    unique = []
     for text in texts:
-        if "doc_id" in text and seen.setdefault(text["doc_id"], text) != text:
-            return None
-    newest = max(text["date"] for text in texts)
-    candidates = [text for text in texts if text["date"] == newest]
-    if len(candidates) > 1 and any("doc_id" not in text for text in candidates):
+        if text not in unique:
+            unique.append(text)
+    ids = [text["doc_id"] for text in unique if "doc_id" in text]
+    if len(ids) != len(set(ids)):
         return None
-    return max(candidates, key=lambda text: text.get("doc_id", 0))
+    newest = max(text["date"] for text in unique)
+    candidates = [text for text in unique if text["date"] == newest]
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def hold_for_text_versions(record, previous, texts):
@@ -585,11 +593,11 @@ def bill_details(bill_id, bill, change_hash, fetched):
         "fetched": fetched,
         "history": history_entries(bill),
         "referrals": referral_entries(bill),
-        "texts": texts,
-        "latest_text": latest_text(texts),
-        "amendments": document_entries(bill, "amendments", ("title", "description")),
+        "texts": texts[-DETAIL_LIMITS["texts"]:],
+        "latest_text": latest_text(texts),  # from every version, not only the ones kept (A12)
+        "amendments": document_entries(bill, "amendments", ("title", "description"))[-DETAIL_LIMITS["amendments"]:],
         "votes": vote_entries(bill),
-        "supplements": document_entries(bill, "supplements", ("type", "title")),
+        "supplements": document_entries(bill, "supplements", ("type", "title"))[-DETAIL_LIMITS["supplements"]:],
     }
 
 

@@ -2155,7 +2155,7 @@ async function run() {
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
       "details/HB1008.json": detailRoute("HB1008", () => w.Promise.resolve(jsonResponse(w, details))),
       "details/HB1011.json": detailRoute("HB1011", () => w.Promise.resolve(jsonResponse(w, brief("HB1011", [{ date: "2026-12-10", action: "Filed", chamber: "House" }],
-        { fetched: "2026-12-17T18:00:00Z", texts: [{ date: "2026-12-10", type: "Introduced" }, { date: "2026-12-10", type: "Amended" }], latest_text: null })))),
+        { fetched: "2026-12-17T18:00:00Z", texts: [{ date: "2026-12-09", doc_id: 77 }, { date: "2026-12-10", type: "Introduced" }, { date: "2026-12-10", type: "Amended" }], latest_text: null })))),
       "details/HB1012.json": detailRoute("HB1012", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1012", [{ date: "2026-12-10", action: "Filed", chamber: "House" }]), change_hash: "newer" }))),
       "details/HB1014.json": detailRoute("HB1014", () => w.Promise.resolve(jsonResponse(w, { error: "not found" }, 404))),
       "details/HB1016.json": detailRoute("HB1016", () => w.Promise.resolve(jsonResponse(w, { oops: true }, 500))),
@@ -2343,6 +2343,10 @@ async function run() {
       /^The record doesn't say which version is the latest, so FiscalLens doesn't name one\. See every version on arkleg\.state\.ar\.us/.test(spaces(versionNote?.textContent || ""))
       && versionNote.querySelector("a")?.href === w.safeOfficialUrl(byId.HB1011) && versionNote.querySelector("a").target === "_blank",
       spaces(view.querySelector(".history").textContent));
+    ok("a version the record gives no type is listed as unlabeled, not dropped, and named so when it is the latest (A12)",
+      /Unlabeled version, Dec 9, 2026\.\s*Introduced, Dec 10, 2026\.\s*Amended, Dec 10, 2026\./.test(spaces(view.querySelector(".history").textContent))
+      && /\nLatest text: Unlabeled version, Dec 9, 2026\n/.test(w.contactText(byId.HB1011, { latest_text: { date: "2026-12-09", doc_id: 77 } })),
+      spaces(view.querySelector(".history").textContent).slice(-400));
     await closeBill();
     view = await openCard("HB1014");
     await until(() => !view.querySelector(".history-body[aria-busy]"));
