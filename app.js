@@ -65,6 +65,8 @@ let dataSource = null;
 let scrollBeforeModal = null;
 /** Bill currently shown in the modal (used to return focus to its card). */
 let currentModalBillId = null;
+/** Whether the open bill came from a card (or Back/Forward to one), not from a link: where closing puts focus. */
+let openedFromList = false;
 /** Keep the exact copy on screen for late review labels, even if the list refreshes underneath it. */
 let displayedBill = null;
 /** A ?bill= link waiting for the list to load. Cleared if the visitor closes the placeholder first. */
@@ -1453,6 +1455,15 @@ function selectCategory(category) {
   }
 }
 
+/** Whether any of the element shows on screen, outside the sticky search bar (roadmap J11). */
+function inPlainSight(element) {
+  const box = element.getBoundingClientRect();
+  const bar = controlBar.getBoundingClientRect();
+  const top = Math.max(box.top, 0);
+  const bottom = Math.min(box.bottom, window.innerHeight);
+  return bottom > top && (top < bar.top || bottom > bar.bottom);
+}
+
 /**
  * After a committed change to the list (a topic, a menu, Show in the Filters drawer, Reset, Enter in the search box),
  * brings the start of the results under the sticky bar if the first answer is out of view (roadmap F10). Typing,
@@ -2260,6 +2271,7 @@ function openBill(bill, { fromNav = null, source = "list", originRect = null, fr
   if (!wasOpen) {
     // Remember where the feed was so closing the modal puts the user back exactly there.
     scrollBeforeModal = window.scrollY;
+    openedFromList = source === "history" || Boolean(originRect);
     lockPageScroll();
     showDialogFrom(originRect);
   } else if (wasPlaceholder && motion?.duration("--motion-base")) {
@@ -3158,23 +3170,32 @@ function closeModal({ keepDeepLink = false, history: historyMode = "auto", resto
 
   const savedScroll = scrollBeforeModal;
   const lastBillId = currentModalBillId;
+  const fromList = openedFromList;
   scrollBeforeModal = null;
   currentModalBillId = null;
   displayedBill = null;
   if (!restoreFocus) return;
 
-  // <dialog> restores focus to the opening card, which can scroll the page. Wait a
-  // frame, focus the card of the bill the user last viewed (it may have changed via
-  // Previous/Next) without scrolling, then put the feed back where it was.
+  // <dialog> puts focus back on what opened it, which can scroll the page. Wait a frame,
+  // put the feed back where it was, then focus something the reader can see (roadmap J11):
+  // the card of the bill last viewed (Previous/Next may have changed it), or, if that bill
+  // has left the list, the first card in sight. A bill opened from a link goes back to what
+  // opened it when that's in sight, or else to the list's heading. Out of sight, it's scrolled to.
   requestAnimationFrame(() => {
     if (modal.open) return; // a bill was reopened within the same frame; don't steal its focus
-    const opener = grid.querySelector(`.bill-card[data-bill-id="${CSS.escape(lastBillId || "")}"] .card-open`);
-    if (opener) opener.focus({ preventScroll: true });
-    else if (!document.activeElement || document.activeElement === document.body) pageHeading.focus({ preventScroll: true });
     // Jump (don't smooth-scroll) back: html has `scroll-behavior: smooth`.
     const root = document.documentElement;
     root.style.scrollBehavior = "auto";
     window.scrollTo(0, savedScroll);
+    const lastCard = grid.querySelector(`.bill-card[data-bill-id="${CSS.escape(lastBillId || "")}"] .card-open`);
+    const restored = document.activeElement !== document.body ? document.activeElement : null;
+    // Cards first: a button's box is read only for a card on screen, never for one skipped off screen (L05).
+    const firstInSight = () => [...grid.querySelectorAll(".bill-card")].find((card) => inPlainSight(card) && inPlainSight(card.querySelector(".card-open")));
+    const target = fromList
+      ? lastCard || firstInSight()?.querySelector(".card-open") || pageHeading
+      : restored && inPlainSight(restored) ? restored : pageHeading;
+    target.focus({ preventScroll: true });
+    if (!inPlainSight(target)) (target.closest(".bill-card") || target).scrollIntoView({ block: "nearest" });
     root.style.scrollBehavior = "";
   });
 }

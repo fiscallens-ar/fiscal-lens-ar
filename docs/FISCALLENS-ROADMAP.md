@@ -599,7 +599,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **P1 · M** · Observed at app.js:1674–1718. Axe flags article with role=button and the page jumps from h1 to h3. Provide a native button with ID and readable headline in a correctly nested heading. Associate status and latest action as description. Keep selectable text and the full pointer target.
   - **Complete when** Run axe on all 50 cards, then use Enter, Space, pointer, selection and Back. Each card has one visible focus stop. HB1022 and HB1024 have distinguishable names. Recheck batching, sizing and keyboard access to the last record.
 
-- [ ] **J11** · #118 · D3 · 6–12k · **Restore focus to something the reader can see**
+- [x] **J11** · #118 · D3 · 6–12k · **Restore focus to something the reader can see**
   - **P1 · M** · Observed at app.js:2662–2707. Escape from a direct SB9 link at 390×844 focused a card around y12308 while the page stayed at the top. Use the visible opener when present. For direct and removed results, reveal a valid return target or focus the visible results heading.
   - **Complete when** Check deep link, filtered-out bill, removal in Saved, Next across a batch, Escape, Close and Back. The active element intersects the unobscured viewport, Tab proceeds logically and a normal list visit keeps its original scroll.
   - **Needs** I04

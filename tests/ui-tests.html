@@ -199,6 +199,13 @@ async function run() {
   /** Waits for rendered frames. The page's clock is virtual, so a wait() can end before a frame comes, and with it
       the work the page does in one: layout change events, and putting the list back after a bill closes. */
   const frames = async (count = 2) => { for (let i = 0; i < count; i++) await new Promise((resolve) => w.requestAnimationFrame(() => resolve())); };
+  /** Whether any of the element shows on screen, outside the sticky search bar (J11). */
+  const inSight = (element) => {
+    if (!element?.getBoundingClientRect) return false;
+    const box = boxOf(element), bar = boxOf($(".control-bar"));
+    const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, w.innerHeight);
+    return bottom > top && (top < bar.top || bottom > bar.bottom);
+  };
 
   /* --- First paint, motion tokens and the privacy notice (static files) --- */
   ok("index.html ships 6 card placeholders in a busy grid, so the first paint is never a blank page",
@@ -457,12 +464,12 @@ async function run() {
   ok("search matches 'HB 1014' with a space, and only that bill", JSON.stringify(visible) === '["HB1014"]', visible.join(","));
 
   /* --- Detail view: HB1014 (no calculator, honest labels) ----------- */
-  // A list long enough that 300px down is well inside the page, not at its end
+  // A list long enough that HB1014's card is well down the page, not near its top
   // (a page barely taller than the window can lose its scrollbar on its own).
   // "act" is in most official titles, HB1014's among them, and titles stay put when summaries are rewritten.
   type(w, search, "act");
   const drawn = drawAllCards(w); // HB1014's card is far down: measure it, not its estimate
-  w.scrollTo(0, 300);
+  cardOf("HB1014").scrollIntoView({ block: "center", behavior: "instant" }); // a reader opens a card they can see
   const scrollBefore = w.scrollY;
   const modal = d.querySelector("#bill-modal");
   const content = d.querySelector("#modal-content");
@@ -545,7 +552,7 @@ async function run() {
   await wait(60);
   ok("close button closes", !modal.open);
   ok("search text kept after closing", search.value === "act");
-  ok("scroll position restored", scrollBefore === 300 && Math.abs(w.scrollY - scrollBefore) < 2, `${scrollBefore} -> ${w.scrollY}`);
+  ok("scroll position restored", scrollBefore > 300 && Math.abs(w.scrollY - scrollBefore) < 2, `${scrollBefore} -> ${w.scrollY}`);
   ok("closing lets the page scroll again, with its scrollbar back",
     !d.documentElement.classList.contains("page-locked") && w.getComputedStyle(d.documentElement).overflowY !== "hidden"
     && w.innerWidth - d.documentElement.clientWidth === gutterFull);
@@ -696,8 +703,45 @@ async function run() {
   await wait(80);
   ok("scroll position restored after Previous/Next", Math.abs(w.scrollY - deepScroll) < 2, `${deepScroll} -> ${w.scrollY}`);
   ok("...and keyboard focus is on the card of the bill last shown, so Tab carries on from there",
-    Boolean(lastShown) && focusedBill() === lastShown && d.activeElement.matches(".card-open"),
+    Boolean(lastShown) && focusedBill() === lastShown && d.activeElement.matches(".card-open") && inSight(d.activeElement),
     `${lastShown} vs ${focusedBill() || d.activeElement?.tagName}`);
+
+  /* --- Closing a bill just removed from Saved: focus stays where the reader can see (J11) --- */
+  {
+    const picks = cardsShown(d).filter((id) => !w.eval(`savedBills.has(${JSON.stringify(id)})`)).slice(0, 10); // a Saved list long enough to stay scrolled
+    for (const id of picks) {
+      const view = await openCard(id);
+      view.querySelector("[data-save-bill]").click();
+      await closeBill();
+    }
+    $("#view-saved").click();
+    await until(() => w.eval("savedOnly") && cardsShown(d).length >= 10);
+    const gone = cardsShown(d)[2];
+    cardOf(gone).scrollIntoView({ block: "center", behavior: "instant" });
+    await wait(40);
+    const kept = w.scrollY;
+    const view = await openCard(gone);
+    view.querySelector("[data-save-bill]").click(); // Remove from saved: its card leaves the list behind the dialog
+    await closeBill();
+    await frames();
+    ok("closing a bill just removed from Saved puts focus on a card in sight, and the list stays where it was (J11)",
+      !cardsShown(d).includes(gone) && d.activeElement?.matches(".card-open") && inSight(d.activeElement) && Math.abs(w.scrollY - kept) < 2
+      && !inSight($("main h1")),
+      `${focusedBill() || d.activeElement?.tagName}, scroll ${kept} -> ${w.scrollY}`);
+    // The sticky search bar covers what scrolls under it: wholly behind it is out of sight, a sliver below it isn't.
+    const bar = boxOf($(".control-bar")), probe = d.body.appendChild(d.createElement("div"));
+    const seen = (top, height) => { probe.style.cssText = `position: fixed; left: 0; width: 8px; top: ${top}px; height: ${height}px`; return w.inPlainSight(probe); };
+    ok("...and what sits wholly behind the sticky search bar never counts as in sight; a sliver below it does (J11)",
+      !seen(bar.top + 1, bar.height - 2) && seen(bar.bottom - 2, 4), `bar ${bar.top}-${bar.bottom}`);
+    probe.remove();
+    for (const id of picks.filter((id) => id !== gone)) {
+      const again = await openCard(id);
+      again.querySelector("[data-save-bill]").click();
+      await closeBill();
+    }
+    $("#view-all").click();
+    await until(() => !w.eval("savedOnly") && allListed());
+  }
 
   /* --- Selecting text in a card must not open it -------------------- */
   const firstCard = d.querySelector(".bill-card");
@@ -771,6 +815,23 @@ async function run() {
   await until(() => !!$("#modal-content .calculator"));
   ok("deep links accept 'H.B. 1008' too, and the address is tidied to ?bill=HB1008",
     $("#bill-modal").open && w.location.search === "?bill=HB1008", w.location.search);
+  // A bill opened by a link was never picked from the list: closing it leaves focus on the list's heading, in sight,
+  // not on its card far down the page (J11).
+  const lastCardId = cardsShown(d).at(-1);
+  const escape = () => d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  for (const [how, query, bill, close] of [["Escape on", `bill=${lastCardId}`, lastCardId, escape], ["Close on", `bill=${lastCardId}`, lastCardId, () => $("#modal-close").click()],
+    ["closing a link to a bill the filters hide", "chamber=senate&bill=HB1008", "HB1008", escape]]) {
+    w = await loadSite(`../index.html?${query}`);
+    d = w.document;
+    await until(() => $("#bill-modal").open && w.eval("currentModalBillId") === bill);
+    close();
+    await until(() => !$("#bill-modal").open);
+    await wait(40);
+    await frames();
+    ok(`${how} ${how.startsWith("closing") ? "" : `a bill opened by a link (${bill}, the last card) `}leaves focus on the list's heading, in sight at the top (J11)`,
+      d.activeElement === $("main h1") && inSight(d.activeElement) && w.scrollY === 0,
+      `${d.activeElement?.tagName} ${focusedBill() || ""}, scroll ${w.scrollY}`);
+  }
 
   w = await loadSite("../index.html?bill=HB9999");
   d = w.document;
@@ -2028,14 +2089,24 @@ async function run() {
     lost = hidden(stops());
     ok("turned sideways (667×375, still the phone layout), the drawer refits under the bar: Show stays on screen and each control still scrolls into view",
       isOpen() && foot.getBoundingClientRect().bottom <= w.innerHeight + 0.5 && lost.length === 0, `${foot.getBoundingClientRect().bottom} / ${w.innerHeight}; ${lost.join()}`);
+    let resized = false;
+    w.addEventListener("resize", () => { resized = true; }, { once: true });
     frame.style.width = "1280px";
     frame.style.height = "800px";
-    void w.innerWidth; // lays the page out at the new size now; its change event comes with the next frames
+    void d.documentElement.offsetWidth; // lays the page out at the new size now, which fires its resize and layout change events
     await frames(3);
+    if (!resized) {
+      // Headless Edge has given a frame resized from script no resize event, and no layout change event with it:
+      // that's the browser, not the page. Resize once more instead of failing on it.
+      results.push("NOTE the widened frame got no resize event; widening it 1px more");
+      frame.style.width = "1281px";
+      void d.documentElement.offsetWidth;
+      await frames(3);
+    }
     await until(() => !isOpen());
     ok("widened to the desktop layout, the drawer's open state goes: no scrim, Filters reads as closed",
       !isOpen() && !$("#filter-scrim").classList.contains("visible") && toggle.getAttribute("aria-expanded") === "false",
-      `open ${isOpen()}, phone layout ${w.matchMedia("(max-width: 768px), (max-height: 500px)").matches}, ${w.innerWidth}×${w.innerHeight}`);
+      `open ${isOpen()}, phone layout ${w.matchMedia("(max-width: 768px), (max-height: 500px)").matches}, ${w.innerWidth}×${w.innerHeight}, resize event ${resized}`);
     if (isOpen()) w.setFilterDrawer(false); // so a failure here can't spill into later checks
     change($("#status-filter"), "All");
     frame.style.width = "";
@@ -2620,7 +2691,7 @@ async function run() {
     await wait(40);
     ok("Back closes the bill and restores the same filtered list, with focus on the card last shown",
       !dialog.open && w.location.search === listSearch && $("#chamber-filter").value === "senate"
-      && JSON.stringify(cardsShown(d)) === JSON.stringify(listOrder) && focusedBill() === lastShown,
+      && JSON.stringify(cardsShown(d)) === JSON.stringify(listOrder) && focusedBill() === lastShown && inSight(d.activeElement),
       `${w.location.search} / ${focusedBill() || d.activeElement?.tagName}`);
     w.history.forward();
     await until(() => dialog.open);
@@ -3549,11 +3620,17 @@ async function run() {
       ok("...and no other line of the issue reads as a bill to the workflow (scripts/record_checks.py, LINE)",
         body.split("\n").filter((line) => /^\s*[A-Z]{2,4}\d{1,5}\s+[0-9a-z]{1,7}\s*$/.test(line)).length === 1, body);
       const opened = [];
+      $("#editor-bar").scrollIntoView({ block: "center", behavior: "instant" });
       for (let i = 0; i < waitingIds.length; i += 1) {
+        $("#editor-next").focus(); // as pressing it does
         $("#editor-next").click();
         await until(() => $("#bill-modal").open && currentBill());
         opened.push(currentBill());
         await closeBill();
+        if (i > 0) continue;
+        await frames();
+        ok("closing a bill opened from the editor bar puts focus back on its button, not on the bill's card (J11)",
+          d.activeElement === $("#editor-next") && inSight(d.activeElement), `${d.activeElement?.id || d.activeElement?.tagName} ${focusedBill() || ""}`);
       }
       ok("\"Open the next one\" opens each unticked summary once, never a ticked one, then comes round again",
         opened.length === waitingIds.length && new Set(opened).size === waitingIds.length - 1 && !opened.includes(rewritten)
@@ -3706,6 +3783,8 @@ async function run() {
     w.URL.revokeObjectURL = revokeUrl;
     ok("Download CSV still has all 2,000 bills, not just the cards drawn", csvLines.length === 2001, csvLines.length);
 
+    cardOf("HB3047").scrollIntoView({ block: "end", behavior: "instant" }); // the batch's last card, at the bottom of the screen
+    await wait(40);
     let view = await openCard("HB3047");
     $("#next-bill").click();
     ok("Next goes on past the last card drawn", currentBill() === "HB3048" && view.querySelector(".modal-meta .bill-id").textContent === "HB 3048");
@@ -3713,6 +3792,8 @@ async function run() {
     await wait(40);
     ok("closing there adds the cards needed and returns focus to that bill's card",
       cardsShown(d).length === 96 && focusedBill() === "HB3048", `${cardsShown(d).length} ${focusedBill()}`);
+    ok("...scrolling just enough to bring it into sight, with the card it was opened from still on screen (J11)",
+      inSight(d.activeElement) && inSight($('.bill-card[data-bill-id="HB3047"]')), `${Math.round(boxOf(d.activeElement).top)} / ${w.innerHeight}`);
     // A first saved bill brings the All/Saved switch above the list; save one beforehand,
     // so only the redraw itself is measured.
     view = await openCard("HB3001");

@@ -90,7 +90,8 @@ This file explains how each one works, which edge cases it handles, how to reuse
 - **Scrolling and resizing.** The popover follows its button. On phones the brand bar scrolls away, and once the button is off screen the popover closes.
 - **Escape and focus.**
   - Escape closes each panel. The drawer and the popover put focus back on their buttons.
-  - Closing the bill view puts focus on the headline button of the card of the bill you were last reading, without scrolling, so Tab carries on from there.
+  - Closing the bill view puts focus on the headline button of the card of the bill you were last reading, without scrolling, so Tab carries on from there. If Next went past what was on screen, the list scrolls just enough to show that card.
+  - A bill that has left the list while open (removed from Saved) hands focus to the first card in sight. A bill opened from a link hands it back to what opened it if that's in sight, or else to the list's heading, so focus never lands somewhere the reader can't see.
 - **The page behind the bill view stays still.**
   - While a bill is open the page can't scroll. On systems where scrollbars take up room (Windows, most Linux), hiding the scrollbar would make the page about 15 px wider. Everything behind the dialog would reflow and shift sideways, and a short page would lose its scroll position.
   - `lockPageScroll()` puts the scrollbar's width back as padding (`html.page-locked`), so nothing behind the dialog moves.
