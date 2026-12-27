@@ -1560,6 +1560,10 @@ function setFilterDrawer(open, { returnFocus = true } = {}) {
 }
 
 filterToggle.addEventListener("click", () => setFilterDrawer(!isFilterDrawerOpen()));
+// Tab past the drawer's last control closes it, so focus never lands on a page link hidden under it (J09).
+controlBar.addEventListener("focusout", (event) => {
+  if (isFilterDrawerOpen() && event.relatedTarget && !controlBar.contains(event.relatedTarget)) setFilterDrawer(false, { returnFocus: false });
+});
 filterDone.addEventListener("click", () => {
   setFilterDrawer(false);
   revealResults();
@@ -2331,6 +2335,9 @@ function billEntryUrl(billId) {
 }
 
 function pushBillEntry(billId) {
+  // The page puts the list back itself when a bill closes (or at the top, for a sponsor's list). The browser's own
+  // restore on Back would land after that and undo it, so it is off for the list's entry and the bill's.
+  window.history.scrollRestoration = "manual";
   window.history.pushState({ fiscallensBill: true }, "", billEntryUrl(billId));
 }
 

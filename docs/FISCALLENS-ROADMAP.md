@@ -590,7 +590,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** With scripting disabled, a reader can locate SB9 and reach the correct session. A missing data file still leaves the state lookup available.
   - **Needs** A08
 
-- [ ] **J09** · #116 · D3 · 6–12k · **Keep mobile filter focus above the sticky footer**
+- [x] **J09** · #116 · D3 · 6–12k · **Keep mobile filter focus above the sticky footer**
   - **P1 · M** · Observed in Edge at 375×667. Sort at y613 was behind Show starting at y580. Tab then reached links behind the panel. In app.js:1220–44 and styles.css:3318–3456 reserve scroll space and close on focus exit or keep navigation inside with an obvious exit.
   - **Complete when** Tab and Shift+Tab through every control with transitions on and off. Each focused value is visible. Escape restores the trigger, toggling orientation clears obsolete state and hidden page links cannot capture focus underneath.
   - **Needs** J04

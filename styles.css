@@ -3444,6 +3444,7 @@ svg {
     gap: 12px;
     overflow-y: auto;
     overscroll-behavior: contain; /* scrolling past the end doesn't scroll the page */
+    scroll-padding-bottom: 88px; /* a focused control scrolls clear of the pinned Show button (77px tall) */
     border-bottom: 1px solid var(--line);
     border-radius: 0 0 var(--r-lg) var(--r-lg);
     padding: 16px 16px 0; /* the pinned footer supplies the bottom padding */

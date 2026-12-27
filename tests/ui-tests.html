@@ -1939,6 +1939,68 @@ async function run() {
     w.scrollTo(0, 0);
   }
 
+  /* --- The phone Filters drawer: each focused control in view, and no way to tab under it (J09) --- */
+  {
+    const toggle = $("#filter-toggle");
+    const panel = $("#filter-panel");
+    const foot = d.querySelector(".filter-panel-foot");
+    const done = $("#filter-done");
+    const isOpen = () => $(".control-bar").classList.contains("filters-open");
+    // The drawer's Tab stops in order: every enabled, shown control with a tab index of 0 (one chip: a roving radio group).
+    const stops = () => [...panel.querySelectorAll("button, select, [role='radio']")]
+      .filter((control) => !control.disabled && control.tabIndex >= 0 && control.getClientRects().length > 0);
+    const hidden = (list) => list.filter((control) => {
+      control.focus();
+      const box = control.getBoundingClientRect();
+      const frameBox = panel.getBoundingClientRect();
+      const floor = control === done ? Math.min(frameBox.bottom, w.innerHeight) : foot.getBoundingClientRect().top;
+      return d.activeElement !== control || box.top < frameBox.top - 0.5 || box.bottom > floor + 0.5;
+    }).map((control) => control.id || control.textContent.trim());
+    frame.style.width = "375px";
+    frame.style.height = "667px";
+    await wait(80);
+    w.scrollTo(0, 0);
+    change($("#status-filter"), "Introduced"); // a filter in use, so Reset is a Tab stop too
+    toggle.click();
+    await wait(60);
+    const order = stops();
+    ok("on a 375×667 phone, the drawer's Tab stops run from Reset through the topic, every menu and Sort to Show",
+      order[0] === $("#filter-reset") && order.at(-1) === done && order.includes($("#sort-filter")) && order.length >= 8, order.map((control) => control.id || control.textContent.trim()).join());
+    let lost = hidden(order);
+    ok("Tab through them: each focused control is in full view, never behind the pinned Show button", lost.length === 0, lost.join());
+    lost = hidden([...order].reverse());
+    ok("...and back with Shift+Tab", lost.length === 0, lost.join());
+    const card = d.querySelector(".bill-card");
+    card.focus();
+    await wait(60);
+    ok("Tab past Show closes the drawer, so focus lands on the page in plain sight, not on a link hidden under it",
+      !isOpen() && toggle.getAttribute("aria-expanded") === "false" && !$("#filter-scrim").classList.contains("visible") && d.activeElement === card);
+    toggle.click();
+    await wait(60);
+    $("#sort-filter").focus();
+    $("#sort-filter").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await wait(60);
+    ok("Escape in the drawer closes it and puts focus back on the Filters button", !isOpen() && d.activeElement === toggle);
+    toggle.click();
+    await wait(60);
+    frame.style.width = "667px";
+    frame.style.height = "375px";
+    await wait(80);
+    lost = hidden(stops());
+    ok("turned sideways (667×375, still the phone layout), the drawer refits under the bar: Show stays on screen and each control still scrolls into view",
+      isOpen() && foot.getBoundingClientRect().bottom <= w.innerHeight + 0.5 && lost.length === 0, `${foot.getBoundingClientRect().bottom} / ${w.innerHeight}; ${lost.join()}`);
+    frame.style.width = "1280px";
+    frame.style.height = "800px";
+    await until(() => !isOpen()); // the layout's change event comes with the next rendered frame
+    ok("widened to the desktop layout, the drawer's open state goes: no scrim, Filters reads as closed",
+      !isOpen() && !$("#filter-scrim").classList.contains("visible") && toggle.getAttribute("aria-expanded") === "false");
+    if (isOpen()) w.setFilterDrawer(false); // so a failure here can't spill into later checks
+    change($("#status-filter"), "All");
+    frame.style.width = "";
+    frame.style.height = "";
+    await wait(80);
+  }
+
   /* --- Long bills: jump to a part and back to the title (J02); arrow keys ---------- */
   {
     let view = await openCard("HB1008");
@@ -1990,6 +2052,7 @@ async function run() {
     w.loadBills();
     await until(() => allListed() && !w.eval("bills.some((bill) => bill.sponsor_refs)"));
     const vaught = data.filter((bill) => (bill.sponsors || []).includes("Deann Vaught")).map((bill) => bill.bill_id).sort();
+    w.scrollTo(0, 600); // opened from partway down the list
     const view = await openCard(vaught[0]);
     const sponsor = view.querySelector('.sponsor-link[data-sponsor="Deann Vaught"]');
     ok("a sponsor with several bills here is a button that says how many",
@@ -1998,9 +2061,9 @@ async function run() {
     sponsor.click();
     await until(() => !$("#bill-modal").open && $("#search").value === '"Deann Vaught"');
     await wait(40);
-    ok("it closes the bill and lists exactly that sponsor's bills, from the top of the page",
+    ok("it closes the bill and lists exactly that sponsor's bills, from the top of the page, though the bill was opened partway down",
       JSON.stringify(cardsShown(d).sort()) === JSON.stringify(vaught) && d.activeElement === $(".ledger-heading h1") && w.scrollY < 2
-      && !currentBill() && !new URL(w.location).searchParams.has("q"), `${cardsShown(d).join(",")} / ${d.activeElement?.tagName}`);
+      && !currentBill() && !new URL(w.location).searchParams.has("q"), `${cardsShown(d).join(",")} / ${d.activeElement?.tagName} / scrolled ${w.scrollY} / ${w.location.search}`);
     type(w, $("#search"), "");
     // SB12 and SB13 first arrived without sponsor lists, and LegiScan has since filled SB12's in.
     // A copy of the list without them keeps the case covered.
