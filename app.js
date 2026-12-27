@@ -805,12 +805,17 @@ const SESSION = {
   opensAt: "2027-01-11T18:00:00Z", // 12:00 noon Central Standard Time (UTC-6)
   datesUrl: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2Fassembly%2F2027%2FDocuments%2FSession_Important_Dates_2027.pdf",
   calendarUrl: "https://arkleg.state.ar.us/Calendars",
+  // One row per entry in the PDF, with its page there. recess: the PDF stars (*) it as one that "may be extended if
+  // House and Senate recess for more than four (4) days" (roadmap G09); whether that has happened isn't known here.
   deadlines: [
-    { date: "2026-11-16", text: "Legislators could start prefiling bills and resolutions." },
-    { date: "2027-01-11", text: "The regular session convenes at noon." },
-    { date: "2027-01-25", text: "Last day to file bills about public retirement plans, the state and public school employee health insurance program, or licensing a new kind of health care provider or widening what one may do, unless three-fourths of each chamber agree." },
-    { date: "2027-02-10", text: "Last day to file proposed constitutional amendments. Also the last day for lottery-funded scholarship bills, unless three-fourths of each chamber agree." },
-    { date: "2027-03-01", text: "Last day to file appropriation bills, unless two-thirds of each chamber agree." },
+    { date: "2026-11-16", page: 1, text: "Legislators could start prefiling bills and resolutions on this date, or on the day the 2026 election results were certified if that was later." },
+    { date: "2027-01-11", page: 2, text: "The regular session convenes at noon." },
+    { date: "2027-01-25", page: 2, recess: true, text: "Last day to file bills about public retirement plans, unless three-fourths of all members of each chamber agree." },
+    { date: "2027-01-25", page: 2, text: "Last day to file bills licensing a new kind of health care provider or widening what one may do, unless three-fourths of all members of each chamber agree." },
+    { date: "2027-01-25", page: 2, recess: true, text: "Last day to file bills about the State and Public School Life and Health Insurance Program, unless three-fourths of all members of each chamber agree." },
+    { date: "2027-02-10", page: 2, text: "Last day to file proposed constitutional amendments." },
+    { date: "2027-02-10", page: 2, recess: true, text: "Last day to file lottery-funded scholarship bills, unless three-fourths of all members of each chamber agree." },
+    { date: "2027-03-01", page: 3, text: "Last day to file appropriation bills, unless two-thirds of all members of each chamber agree." },
   ],
 };
 
@@ -839,15 +844,16 @@ function sessionBannerMarkup(phase, now = new Date()) {
   }[phase];
   const dates = SESSION.deadlines.map((item) => {
     const past = daysUntil(item.date, now) < 0;
-    return `<li${past ? ' class="is-past"' : ""}><time datetime="${item.date}">${escapeHtml(formatDate(item.date))}</time><span>${escapeHtml(item.text)}${past ? '<span class="sr-only"> (past)</span>' : ""}</span></li>`;
+    const text = item.recess ? `${item.text} This deadline may be extended if the House and Senate recess for more than four days.` : item.text;
+    return `<li${past ? ' class="is-past"' : ""}><time datetime="${item.date}">${escapeHtml(formatDate(item.date))}</time><span>${escapeHtml(text)}${past ? '<span class="sr-only"> (past)</span>' : ""}
+      <a class="session-page" href="${escapeAttribute(`${SESSION.datesUrl}#page=${item.page}`)}" target="_blank" rel="noopener noreferrer">Source: page ${item.page}${NEW_TAB_MARK}</a></span></li>`;
   }).join("");
   return `<p class="session-lead"><strong>${escapeHtml(lead[0])}</strong> ${escapeHtml(lead[1])}</p>
     <details class="session-dates">
       <summary>Key dates for 2027</summary>
-      <p>Arkansas legislators may file bills before a regular session begins. This is called prefiling, and it opened on November 16, 2026.</p>
+      <p>Arkansas legislators may file bills before a regular session begins. This is called prefiling.</p>
       <ul>${dates}</ul>
-      <p class="session-source">Some filing deadlines move if both chambers recess for more than four days.
-        Source: <a href="${escapeAttribute(SESSION.datesUrl)}" target="_blank" rel="noopener noreferrer">2027 Regular Session Important Dates and Deadlines, Bureau of Legislative Research (PDF)${NEW_TAB_MARK}</a>.
+      <p class="session-source">Source: <a href="${escapeAttribute(SESSION.datesUrl)}" target="_blank" rel="noopener noreferrer">2027 Regular Session Important Dates and Deadlines, Bureau of Legislative Research (PDF)${NEW_TAB_MARK}</a>.
         Committee meetings and floor calendars: <a href="${escapeAttribute(SESSION.calendarUrl)}" target="_blank" rel="noopener noreferrer">arkleg.state.ar.us calendars${NEW_TAB_MARK}</a>.
         <a href="./guide.html">How Arkansas bills become law</a></p>
     </details>`;

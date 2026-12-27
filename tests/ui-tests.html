@@ -2993,7 +2993,7 @@ async function run() {
     await until(() => allListed() && !cardsShown(d).includes("SCR1001"));
   }
 
-  /* --- Session dates: before, during and after (C02) ------------------------------ */
+  /* --- Session dates: before, during and after (C02, G09) ------------------------- */
   {
     const phase = w.sessionPhase;
     const before = new Date("2026-12-18T15:00:00Z");
@@ -3015,13 +3015,34 @@ async function run() {
       /\(tomorrow\)\./.test(lead(banner("prefile", new Date("2027-01-10T18:00:00Z"))))
       && /\(today\)\./.test(lead(banner("prefile", new Date("2027-01-11T15:00:00Z")))));
     ok("during the session: bills can move quickly, and deadlines already past are marked as past",
-      /^In session\. .*Bills can move quickly now/.test(lead(mid)) && mid.querySelectorAll("li.is-past").length === 4
+      /^In session\. .*Bills can move quickly now/.test(lead(mid)) && mid.querySelectorAll("li.is-past").length === 7
       && /\(past\)/.test(mid.querySelector("li.is-past").textContent) && !mid.querySelector("li:last-child").classList.contains("is-past"), lead(mid));
     ok("after adjournment: bills that didn't pass have stopped, and acts usually take effect on the 91st day",
       /^Session adjourned\. .*no longer moving.*91st day/.test(lead(end)) && !/none can pass/.test(lead(end)), lead(end));
     ok("every version cites the official dates and deadlines and links the legislature's calendars and the guide",
       [pre, mid, end].every((box) => !!box.querySelector('a[href^="https://arkleg.state.ar.us/"][href*="Session_Important_Dates_2027.pdf"]')
         && !!box.querySelector('a[href="https://arkleg.state.ar.us/Calendars"]') && !!box.querySelector('a[href="./guide.html"]')));
+    // G09: the rows as the Bureau's PDF has them, read from the PDF itself: date, page, starred (*), words naming the row.
+    const pdfRows = [["2026-11-16", 1, false, "prefiling"], ["2027-01-11", 2, false, "convenes"],
+      ["2027-01-25", 2, true, "public retirement plans"], ["2027-01-25", 2, false, "health care provider"],
+      ["2027-01-25", 2, true, "State and Public School Life and Health Insurance Program"], ["2027-02-10", 2, false, "constitutional amendments"],
+      ["2027-02-10", 2, true, "lottery-funded scholarship"], ["2027-03-01", 3, false, "appropriation bills"]];
+    const rows = (box) => [...box.querySelectorAll(".session-dates li")].map((li) => ({ date: li.querySelector("time").getAttribute("datetime"),
+      text: spaces(li.textContent), source: li.querySelector("a.session-page")?.getAttribute("href") || "" }));
+    ok("before and during the session, each date is its own row, tied to the page of the Bureau's PDF it comes from (G09)",
+      [pre, mid].every((box) => rows(box).length === pdfRows.length && rows(box).every((row, i) => row.date === pdfRows[i][0] && row.text.includes(pdfRows[i][3])
+        && new RegExp(`^https://arkleg\\.state\\.ar\\.us/.*Session_Important_Dates_2027\\.pdf#page=${pdfRows[i][1]}$`).test(row.source))), JSON.stringify(rows(pre)));
+    const recessRule = "This deadline may be extended if the House and Senate recess for more than four days.";
+    ok("only the deadlines the PDF stars say they may be extended if both chambers recess, and no note says it of them all (G09)",
+      [pre, mid].every((box) => rows(box).every((row, i) => row.text.includes(recessRule) === pdfRows[i][2])
+        && ![...box.querySelectorAll(".session-dates p")].some((p) => /recess/.test(p.textContent))), JSON.stringify(rows(mid).map((row) => row.text)));
+    const guide = new DOMParser().parseFromString(await fetchText("../guide.html"), "text/html");
+    const prefilingCondition = "the day the 2026 election results were certified if that was later";
+    const sayNovember16 = (root) => [...root.querySelectorAll("p, li, dd")].filter((part) => !part.querySelector("p, li, dd") && /Nov(ember)? 16/.test(part.textContent));
+    ok("November 16 is never given without the election certification, in the banner before, during and after the session or in the guide, and both say it alike (G09)",
+      [pre, mid, end, guide.body].every((root) => sayNovember16(root).length > 0 && sayNovember16(root).every((part) => spaces(part.textContent).includes(prefilingCondition)))
+        && sayNovember16(guide.body).length === 2,
+      JSON.stringify([pre, guide.body].map((root) => sayNovember16(root).map((part) => spaces(part.textContent)))));
     const live = $("#session-banner");
     ok("the list shows the banner for today's phase", !live.hidden && live.dataset.phase === phase(meta) && !!live.querySelector("details.session-dates"));
     const nativeFetch = w.fetch;

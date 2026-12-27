@@ -448,7 +448,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A calendar import retains local time across daylight saving changes. Conditional starts and cancelled hearings do not generate misleading timed events.
   - **Needs** G04
 
-- [ ] **G09** · #126 · D2 · 3–6k · **Preserve exceptions on the session calendar**
+- [x] **G09** · #126 · D2 · 3–6k · **Preserve exceptions on the session calendar**
   - **P1 · S** · Observed at app.js:562–615 and guide.html#session. The [Bureau schedule](https://arkleg.state.ar.us/Home/FTPDocument?path=/assembly/2027/Documents/Session_Important_Dates_2027.pdf) qualifies prefiling by election certification and marks specific extendible deadlines. Attach each condition to its date on both surfaces. Avoid inferring actual extensions.
   - **Complete when** Tie each row to its source page and compare the guide and banner in pre-session and in-session fixtures. A starred deadline shows the recess qualification, an unstarred one does not acquire it and November 16 is never stated unconditionally.
   - **Needs** C02

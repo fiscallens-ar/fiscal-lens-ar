@@ -2842,8 +2842,13 @@ svg {
   color: var(--muted);
 }
 
-.session-dates .session-source {
+.session-dates .session-source,
+.session-dates .session-page {
   font-size: .8125rem;
+}
+
+.session-dates .session-page {
+  white-space: nowrap;
 }
 
 .session-banner a {
