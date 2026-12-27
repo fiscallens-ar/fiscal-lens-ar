@@ -3145,9 +3145,13 @@ async function run() {
     ok("with analytics.js blocked, the list loads and bills open, and no blocked script caused a page error (L11)",
       !w.FiscalLensAnalytics && allListed() && pageErrors.length === errorsBefore, pageErrors.slice(errorsBefore).join("; "));
 
-    // A slow first visit: the test server holds the list back 1.5 seconds.
+    // A slow first visit: the test server holds the list until the checks below fetch /release. The page's load event
+    // waits for the list too, so they start once app.js has started.
     localStorage.removeItem(SNAPSHOT_KEY);
-    w = await loadSite("../slow/index.html");
+    const slowVisit = loadSite("../slow/index.html");
+    const slowStarted = () => frame.contentWindow.location.pathname === "/slow/index.html" && frame.contentDocument.documentElement.dataset.app === "started";
+    for (let waits = 0; waits < 200 && !slowStarted(); waits++) await realWait(50);
+    w = frame.contentWindow;
     d = w.document;
     const loadingFirst = $("#results-count").textContent === "Loading bills…" && !!d.querySelector(".skeleton-card");
     type(w, $("#search"), "tax");
@@ -3155,6 +3159,8 @@ async function run() {
       loadingFirst && $("#results-count").textContent === "Loading bills…" && $("#empty-state").hidden && !!d.querySelector(".skeleton-card")
       && !d.querySelector(".bill-card") && visible("#startup-fallback form.state-lookup") && $("#copy-list-link").disabled && $("#download-csv").disabled,
       spaces($("#results-count").textContent));
+    await fetch("/release");
+    await slowVisit;
     await until(() => !!d.querySelector(".bill-card"));
     const found = w.eval("visibleBills.length");
     ok("...and once it arrives, the search typed meanwhile applies and the way around goes (L11)",

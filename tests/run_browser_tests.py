@@ -63,6 +63,7 @@ def find_browser():
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     checked = ""  # when the frozen meta.json says the data was checked; one value for the whole run
+    released = threading.Event()  # set by /release: /slow/ lets go of the list it holds
 
     def translate_path(self, path):
         if path.startswith("/published/"):
@@ -88,11 +89,19 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         # /fiscal-lens-ar/...: the site in a folder, as GitHub Pages serves it, so links must keep the folder (K13).
         if self.path.startswith("/fiscal-lens-ar/"):
             self.path = self.path[len("/fiscal-lens-ar"):]
-        # /slow/...: the same site with its list held back 1.5 seconds, as on a slow connection (L11).
+        # /release: lets go of the list that /slow/ is holding.
+        if self.path == "/release":
+            self.released.set()
+            self.send_response(204)
+            self.end_headers()
+            return
+        # /slow/...: the same site with its list held back until a test fetches /release (10 seconds at most), as on a
+        # slow connection (L11).
         if self.path.startswith("/slow/"):
             self.path = self.path[len("/slow"):]
             if self.path.split("?", 1)[0] == "/data/bills.json":
-                time.sleep(1.5)
+                self.released.wait(10)
+                self.released.clear()
         if self.path.split("?", 1)[0] != "/data/meta.json":
             return super().do_GET()
         meta = json.loads(Path(self.translate_path(self.path)).read_text(encoding="utf-8"))
