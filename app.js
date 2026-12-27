@@ -1755,7 +1755,7 @@ function ensureCardRendered(billId) {
 function showMoreCards(upTo) {
   const first = appendCards(upTo);
   // Continue from the first new card, so keyboard and screen reader users don't start over.
-  grid.querySelectorAll(".bill-card")[first]?.focus();
+  grid.querySelectorAll(".card-open")[first]?.focus();
 }
 
 showMoreButton.addEventListener("click", () => showMoreCards(cardsRendered + CARD_BATCH));
@@ -2067,19 +2067,18 @@ function formatDate(isoDate) {
  * both show as "not checked yet" (see soWhat below).
  */
 /** Clicks on these inside a card do their own thing and must not open the modal. */
-const CARD_INNER_INTERACTIVE = "a, button, input, select, textarea, label, [data-card-ignore]";
+const CARD_INNER_INTERACTIVE = "a, button:not(.card-open), input, select, textarea, label, [data-card-ignore]";
 
 /**
- * Builds one bill card. The whole card is the tap target (role="button"), but it is
- * a plain <article>, not a <button>, so users can still drag to select text.
- * Clicks and keys are handled once, on the grid (see below), not per card.
+ * Builds one bill card. The whole card is the tap target, but its one focus stop is a
+ * native button in the headline (roadmap J10), named by bill number and headline and
+ * described by status, latest action and notes. The card stays a plain <article>, so
+ * users can still drag to select text. Clicks are handled once, on the grid (see below).
  */
 function createBillCard(bill) {
   const card = document.createElement("article");
   card.className = "bill-card";
   card.dataset.billId = bill.bill_id;
-  card.tabIndex = 0;
-  card.setAttribute("role", "button");
   const twins = bill.sameTitleAs?.length ? bill.sameTitleAs.map(formatBillId).join(" and ") : "";
   // "Filed" only repeats the Introduced badge.
   const action = /^filed\.?$/i.test(String(bill.last_action ?? "").trim()) ? "" : cardActionText(bill);
@@ -2087,15 +2086,15 @@ function createBillCard(bill) {
   const change = saved ? changeSinceSaved(bill) : "";
   const rewritten = saved && summaryRewritten(bill);
   const alias = aliasMatches.get(bill.bill_id);
-  card.setAttribute("aria-label", [
-    `${bill.displayId}, ${statusLabel(bill.status)}: ${bill.headline}.`,
+  const about = [
+    `${statusLabel(bill.status)}.`,
     action ? `Latest action: ${action}` : "",
     twins ? `Same official title as ${twins}.` : "",
     bill.summaryPending ? "Summary pending." : "",
     saved ? `Saved.${change ? ` New since you saved it: ${change}` : ""}${rewritten ? " Its summary was rewritten since then." : ""}` : "",
     alias ? `Found because it says “${alias.other}”, another name for “${alias.typed}”.` : "",
-    "Open bill details.",
-  ].filter(Boolean).join(" "));
+  ].filter(Boolean).join(" ");
+  const aboutId = `card-about-${bill.bill_id}`;
 
   // No fiscal line on cards: no fiscal figure in the data has been checked.
   card.innerHTML = `
@@ -2105,7 +2104,7 @@ function createBillCard(bill) {
       <time class="card-date" datetime="${escapeAttribute(bill.last_action_date || "")}">${escapeHtml(formatDate(bill.last_action_date))}</time>
     </div>
     ${action ? `<p class="card-action">${escapeHtml(action)}</p>` : ""}
-    <h3 class="card-headline">${escapeHtml(bill.headline)}</h3>
+    <h2><button class="card-open" type="button" aria-describedby="${escapeAttribute(aboutId)}"><span class="sr-only">${escapeHtml(bill.displayId)}: </span><span class="card-headline">${escapeHtml(bill.headline)}</span></button></h2>
     ${titleAddsToHeadline(bill) ? `<p class="legal-title">${escapeHtml(bill.title)}</p>` : ""}
     ${twins ? `<p class="twin-note">Same official title as ${escapeHtml(twins)}. FiscalLens hasn't compared their texts.</p>` : ""}
     ${alias ? `<p class="alias-note">Says “${escapeHtml(alias.other)}”, another name for “${escapeHtml(alias.typed)}”.</p>` : ""}
@@ -2116,7 +2115,8 @@ function createBillCard(bill) {
       ${saved ? '<span class="saved-chip">Saved</span>' : ""}
       ${change ? '<span class="new-chip">New activity</span>' : rewritten ? '<span class="new-chip">Summary rewritten</span>' : ""}
       <span class="card-cta" aria-hidden="true">Details <span class="card-arrow">→</span></span>
-    </div>`;
+    </div>
+    <span id="${escapeAttribute(aboutId)}" hidden>${escapeHtml(about)}</span>`;
   return card;
 }
 
@@ -2221,20 +2221,11 @@ grid.addEventListener("click", (event) => {
   // Inner controls (tags, share buttons, links added later) handle themselves.
   const inner = event.target.closest(CARD_INNER_INTERACTIVE);
   if (inner && card.contains(inner)) return;
-  // The user dragged to highlight text: let them copy it instead of opening the modal.
-  if (hasTextSelectionIn(card)) return;
+  // A pointer that dragged to highlight text: let them copy it instead of opening the modal.
+  // Enter and Space on the card's button click with detail 0, and always open.
+  if (event.detail && hasTextSelectionIn(card)) return;
   const bill = billForCard(card);
   if (bill) openBill(bill, { source: "list", originRect: card.getBoundingClientRect() });
-});
-
-grid.addEventListener("keydown", (event) => {
-  const card = event.target;
-  if (!card.classList?.contains("bill-card")) return; // key presses on nested controls are theirs
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault(); // stop Space from scrolling the page
-    const bill = billForCard(card);
-    if (bill) openBill(bill, { source: "list", originRect: card.getBoundingClientRect() });
-  }
 });
 
 function hasTextSelectionIn(element) {
@@ -3177,8 +3168,8 @@ function closeModal({ keepDeepLink = false, history: historyMode = "auto", resto
   // Previous/Next) without scrolling, then put the feed back where it was.
   requestAnimationFrame(() => {
     if (modal.open) return; // a bill was reopened within the same frame; don't steal its focus
-    const card = grid.querySelector(`.bill-card[data-bill-id="${CSS.escape(lastBillId || "")}"]`);
-    if (card) card.focus({ preventScroll: true });
+    const opener = grid.querySelector(`.bill-card[data-bill-id="${CSS.escape(lastBillId || "")}"] .card-open`);
+    if (opener) opener.focus({ preventScroll: true });
     else if (!document.activeElement || document.activeElement === document.body) pageHeading.focus({ preventScroll: true });
     // Jump (don't smooth-scroll) back: html has `scroll-behavior: smooth`.
     const root = document.documentElement;

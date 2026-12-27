@@ -595,7 +595,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Tab and Shift+Tab through every control with transitions on and off. Each focused value is visible. Escape restores the trigger, toggling orientation clears obsolete state and hidden page links cannot capture focus underneath.
   - **Needs** J04
 
-- [ ] **J10** · #117 · D3 · 6–12k · **Give each result a native, named opener**
+- [x] **J10** · #117 · D3 · 6–12k · **Give each result a native, named opener**
   - **P1 · M** · Observed at app.js:1674–1718. Axe flags article with role=button and the page jumps from h1 to h3. Provide a native button with ID and readable headline in a correctly nested heading. Associate status and latest action as description. Keep selectable text and the full pointer target.
   - **Complete when** Run axe on all 50 cards, then use Enter, Space, pointer, selection and Back. Each card has one visible focus stop. HB1022 and HB1024 have distinguishable names. Recheck batching, sizing and keyboard access to the last record.
 

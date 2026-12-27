@@ -189,6 +189,16 @@ async function run() {
     return $("#modal-content");
   };
   const closeBill = async () => { $("#modal-close").click(); await wait(60); };
+  /** What a screen reader hears on a card's one focus stop (J10): its button's name, then its description. */
+  const cardSays = (card) => {
+    const opener = card.querySelector(".card-open");
+    return `${spaces(opener.textContent)} ${spaces(d.getElementById(opener.getAttribute("aria-describedby"))?.textContent)}`;
+  };
+  /** The bill whose card holds keyboard focus. */
+  const focusedBill = () => d.activeElement?.closest?.(".bill-card")?.dataset.billId;
+  /** Waits for rendered frames. The page's clock is virtual, so a wait() can end before a frame comes, and with it
+      the work the page does in one: layout change events, and putting the list back after a bill closes. */
+  const frames = async (count = 2) => { for (let i = 0; i < count; i++) await new Promise((resolve) => w.requestAnimationFrame(() => resolve())); };
 
   /* --- First paint, motion tokens and the privacy notice (static files) --- */
   ok("index.html ships 6 card placeholders in a busy grid, so the first paint is never a blank page",
@@ -360,8 +370,26 @@ async function run() {
   w.eval("appendCards(visibleBills.length)");
   cards = [...d.querySelectorAll(".bill-card")];
   ok("every bill in data/bills.json renders", cards.length === data.length, `${cards.length}/${data.length}`);
-  ok("card is a keyboard-reachable button", cards[0].getAttribute("role") === "button" && cards[0].tabIndex === 0);
-  ok("card leads with a plain-English headline", (cards[0].querySelector("h3.card-headline")?.textContent || "").length > 10);
+  ok("each card has one focus stop, a native button in an h2 one level under the page's h1, named by bill number and headline (J10)",
+    cards.every((card) => {
+      const opener = card.querySelector(":scope > h2 > button.card-open[type=button]");
+      return opener && card.querySelectorAll("a, button, input, select, textarea, [tabindex]").length === 1
+        && !card.hasAttribute("role") && !card.hasAttribute("aria-label")
+        && spaces(opener.textContent) === `${card.querySelector(".bill-id").textContent}: ${card.querySelector(".card-headline").textContent}`;
+    }) && d.querySelector("main h1")?.textContent === "Arkansas bills" && !d.querySelector("#bill-grid :is(h1, h3, h4)"),
+    cardSays(cards[0]));
+  ok("...and described by its status and latest action, read from a hidden line in the card",
+    cards.every((card) => {
+      const about = d.getElementById(card.querySelector(".card-open").getAttribute("aria-describedby"));
+      return about?.hidden && card.contains(about) && about.textContent.startsWith(`${card.querySelector(".status-badge").textContent}.`)
+        && (!card.querySelector(".card-action") || about.textContent.includes(`Latest action: ${card.querySelector(".card-action").textContent}`));
+    }), cardSays(cards[0]));
+  const ringOpener = cards[0].querySelector(".card-open");
+  ringOpener.focus({ preventScroll: true });
+  const rings = `${w.getComputedStyle(cards[0]).outlineStyle} ${w.getComputedStyle(cards[0]).outlineWidth} / ${w.getComputedStyle(ringOpener).outlineStyle}`;
+  ringOpener.blur();
+  ok("a card whose button has keyboard focus shows one ring, around the card, and none on the button", rings === "solid 2px / none", rings);
+  ok("card leads with a plain-English headline", (cards[0].querySelector("h2 .card-headline")?.textContent || "").length > 10);
   const voice = (text) => w.wouldVoice(text);
   ok("headlines all read 'Would …': the leading verb and the verbs joined to it take their base form, in 'It' sentences too",
     voice("Amends the Minimum Wage Act and creates the Uplift Act") === "Would amend the Minimum Wage Act and create the Uplift Act"
@@ -522,9 +550,14 @@ async function run() {
     !d.documentElement.classList.contains("page-locked") && w.getComputedStyle(d.documentElement).overflowY !== "hidden"
     && w.innerWidth - d.documentElement.clientWidth === gutterFull);
   ok("?bill= removed from the URL after closing", !w.location.search.includes("bill="));
-  cardOf("HB1014").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  const keyRange = d.createRange();
+  keyRange.selectNodeContents(cardOf("HB1014").querySelector(".card-headline"));
+  w.getSelection().removeAllRanges();
+  w.getSelection().addRange(keyRange);
+  cardOf("HB1014").querySelector(".card-open").click(); // what Enter or Space on a native button does: a click with detail 0
   await wait(30);
-  ok("Enter on a focused card opens it", modal.open);
+  ok("Enter or Space on a card's button opens it, even with text in the card selected", modal.open);
+  w.getSelection().removeAllRanges();
   d.querySelector("#modal-close").click();
   await wait(60);
   type(w, search, "");
@@ -663,8 +696,8 @@ async function run() {
   await wait(80);
   ok("scroll position restored after Previous/Next", Math.abs(w.scrollY - deepScroll) < 2, `${deepScroll} -> ${w.scrollY}`);
   ok("...and keyboard focus is on the card of the bill last shown, so Tab carries on from there",
-    Boolean(lastShown) && d.activeElement?.dataset?.billId === lastShown,
-    `${lastShown} vs ${d.activeElement?.dataset?.billId || d.activeElement?.tagName}`);
+    Boolean(lastShown) && focusedBill() === lastShown && d.activeElement.matches(".card-open"),
+    `${lastShown} vs ${focusedBill() || d.activeElement?.tagName}`);
 
   /* --- Selecting text in a card must not open it -------------------- */
   const firstCard = d.querySelector(".bill-card");
@@ -672,7 +705,8 @@ async function run() {
   range.selectNodeContents(firstCard.querySelector(".card-headline"));
   w.getSelection().removeAllRanges();
   w.getSelection().addRange(range);
-  firstCard.click();
+  // A drag ends in a pointer click (detail 1) on the headline's button, or on the card when it ends elsewhere.
+  for (const target of [firstCard.querySelector(".card-headline"), firstCard]) target.dispatchEvent(new w.MouseEvent("click", { bubbles: true, detail: 1 }));
   await wait(30);
   ok("selecting card text does not open the bill", !modal.open);
   w.getSelection().removeAllRanges();
@@ -1306,14 +1340,14 @@ async function run() {
     const unconfirmed = cardOf("HB1004");
     ok("an unconfirmed status gets its own dashed badge, never a guessed 'Introduced'",
       unconfirmed?.querySelector(".status-badge").textContent === "Status unconfirmed"
-      && /Status unconfirmed/.test(unconfirmed.getAttribute("aria-label"))
+      && /Status unconfirmed/.test(cardSays(unconfirmed))
       && w.getComputedStyle(unconfirmed.querySelector(".status-badge")).borderStyle === "dashed");
     ok("'Status unconfirmed' is its own status filter option",
       [...d.querySelectorAll("#status-filter option")].some((option) => option.value === "Unconfirmed" && option.textContent === "Status unconfirmed"));
     const pending = cardOf("HB1005");
     ok("a bill whose summary is pending shows its official title, a 'Summary pending' chip and 'Topic not set yet'",
       pending.querySelector(".card-headline").textContent === byId.HB1005.title && !!pending.querySelector(".pending-chip")
-      && /Topic not set yet/.test(pending.textContent) && /Summary pending\./.test(pending.getAttribute("aria-label")));
+      && /Topic not set yet/.test(pending.textContent) && /Summary pending\./.test(cardSays(pending)));
     const openOdd = async (id) => {
       cardOf(id).click();
       await until(() => $("#bill-modal").open);
@@ -1392,8 +1426,8 @@ async function run() {
     const outside = (view, selector) => { const copy = view.cloneNode(true); copy.querySelectorAll(selector).forEach((node) => node.remove()); return copy.textContent; };
     ok("the list leads with the official title of a bill whose summary is pending or held, and labels it",
       ["HB1009", "HB1015", "HB1005"].every((id) => cardOf(id).querySelector(".card-headline").textContent === byId[id].title
-        && !!cardOf(id).querySelector(".pending-chip") && /Summary pending\./.test(cardOf(id).getAttribute("aria-label")))
-      && !/zebras|glitter/.test(cardOf("HB1009").textContent + cardOf("HB1015").textContent + cardOf("HB1009").getAttribute("aria-label")));
+        && !!cardOf(id).querySelector(".pending-chip") && /Summary pending\./.test(cardSays(cardOf(id))))
+      && !/zebras|glitter/.test(cardOf("HB1009").textContent + cardOf("HB1015").textContent + cardSays(cardOf("HB1009"))));
     type(w, $("#search"), "zebras");
     const foundOld = cardsShown(d).length;
     type(w, $("#search"), "glitter");
@@ -1479,8 +1513,12 @@ async function run() {
     const twin = cardOf("HB1022");
     ok("bills with the same official title say so on the card and to screen readers",
       /Same official title as HB 1024\. FiscalLens hasn't compared their texts\./.test(twin.querySelector(".twin-note")?.textContent || "")
-      && /Same official title as HB 1024\./.test(twin.getAttribute("aria-label"))
-      && /Same official title as HB 1022\./.test(cardOf("HB1024").getAttribute("aria-label")));
+      && /Same official title as HB 1024\./.test(cardSays(twin))
+      && /Same official title as HB 1022\./.test(cardSays(cardOf("HB1024"))));
+    const nameOf = (card) => spaces(card.querySelector(".card-open").textContent);
+    ok("...and their buttons have different names, each leading with its own number (J10)",
+      nameOf(twin).startsWith("HB 1022: ") && nameOf(cardOf("HB1024")).startsWith("HB 1024: ") && nameOf(twin) !== nameOf(cardOf("HB1024")),
+      `${nameOf(twin)} | ${nameOf(cardOf("HB1024"))}`);
     twin.click();
     await until(() => $("#bill-modal").open);
     ok("the bill view says FiscalLens hasn't compared their texts, and that neither replaces the other",
@@ -1729,7 +1767,7 @@ async function run() {
     ok("searching ARHOME finds SB9, which only uses the program's full name", JSON.stringify(cardsShown(d)) === '["SB9"]', cardsShown(d).join(","));
     ok("the match is labelled on the card, for screen readers, and above the list",
       /Says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”/.test(card?.querySelector(".alias-note")?.textContent || "")
-      && /Found because it says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”/.test(card.getAttribute("aria-label"))
+      && /Found because it says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”/.test(cardSays(card))
       && !note.hidden && /^Also showing 1 bill that says “Arkansas Health and Opportunity for Me”, another name for “ARHOME”\. Show exact words only$/.test(spaces(note.textContent)),
       spaces(note.textContent));
     note.querySelector('[data-exact="on"]').click();
@@ -1927,6 +1965,7 @@ async function run() {
     w.history.back();
     await until(() => !$("#bill-modal").open);
     await wait(60);
+    await frames();
     ok("...and so does Back from that bill", Math.abs(w.scrollY - kept) < 1, `${w.scrollY} vs ${kept}`);
     const again = await openCard(shown.dataset.billId);
     again.querySelector("[data-save-bill]").click();
@@ -1970,7 +2009,7 @@ async function run() {
     ok("Tab through them: each focused control is in full view, never behind the pinned Show button", lost.length === 0, lost.join());
     lost = hidden([...order].reverse());
     ok("...and back with Shift+Tab", lost.length === 0, lost.join());
-    const card = d.querySelector(".bill-card");
+    const card = d.querySelector(".card-open");
     card.focus();
     await wait(60);
     ok("Tab past Show closes the drawer, so focus lands on the page in plain sight, not on a link hidden under it",
@@ -1991,9 +2030,12 @@ async function run() {
       isOpen() && foot.getBoundingClientRect().bottom <= w.innerHeight + 0.5 && lost.length === 0, `${foot.getBoundingClientRect().bottom} / ${w.innerHeight}; ${lost.join()}`);
     frame.style.width = "1280px";
     frame.style.height = "800px";
-    await until(() => !isOpen()); // the layout's change event comes with the next rendered frame
+    void w.innerWidth; // lays the page out at the new size now; its change event comes with the next frames
+    await frames(3);
+    await until(() => !isOpen());
     ok("widened to the desktop layout, the drawer's open state goes: no scrim, Filters reads as closed",
-      !isOpen() && !$("#filter-scrim").classList.contains("visible") && toggle.getAttribute("aria-expanded") === "false");
+      !isOpen() && !$("#filter-scrim").classList.contains("visible") && toggle.getAttribute("aria-expanded") === "false",
+      `open ${isOpen()}, phone layout ${w.matchMedia("(max-width: 768px), (max-height: 500px)").matches}, ${w.innerWidth}×${w.innerHeight}`);
     if (isOpen()) w.setFilterDrawer(false); // so a failure here can't spill into later checks
     change($("#status-filter"), "All");
     frame.style.width = "";
@@ -2221,8 +2263,8 @@ async function run() {
     ok("an unfamiliar action keeps its official wording, and a bill with no recorded action shows no line",
       actionOf("HB1013") === unfamiliar && !cardOf("HB1015")?.querySelector('.card-action'), actionOf("HB1013"));
     ok("screen readers hear the latest action too",
-      /Latest action: House: Sent to a committee: Revenue & Taxation\./.test(cardOf("HB1012").getAttribute("aria-label"))
-      && !/Latest action/.test(cardOf("HB1011").getAttribute("aria-label")));
+      /Latest action: House: Sent to a committee: Revenue & Taxation\./.test(cardSays(cardOf("HB1012")))
+      && !/Latest action/.test(cardSays(cardOf("HB1011"))));
     let view = await openCard("HB1012");
     ok("the bill view gives the date and chamber, the plain line, and the official wording",
       recordRow(view, "Latest action") === `Dec 17, 2026 · House Sent to a committee: Revenue & Taxation. Official wording: “${referral}”`, recordRow(view, "Latest action"));
@@ -2578,8 +2620,8 @@ async function run() {
     await wait(40);
     ok("Back closes the bill and restores the same filtered list, with focus on the card last shown",
       !dialog.open && w.location.search === listSearch && $("#chamber-filter").value === "senate"
-      && JSON.stringify(cardsShown(d)) === JSON.stringify(listOrder) && d.activeElement?.dataset?.billId === lastShown,
-      `${w.location.search} / ${d.activeElement?.dataset?.billId || d.activeElement?.tagName}`);
+      && JSON.stringify(cardsShown(d)) === JSON.stringify(listOrder) && focusedBill() === lastShown,
+      `${w.location.search} / ${focusedBill() || d.activeElement?.tagName}`);
     w.history.forward();
     await until(() => dialog.open);
     ok("Forward reopens the last bill shown",
@@ -2670,7 +2712,7 @@ async function run() {
     w.loadBills();
     await until(() => !!cardOf("HB1008")?.querySelector('.new-chip'));
     ok("a saved bill that moved says so on its card",
-      /New since you saved it: Status changed from Introduced to Engrossed\./.test(cardOf("HB1008").getAttribute("aria-label")));
+      /New since you saved it: Status changed from Introduced to Engrossed\./.test(cardSays(cardOf("HB1008"))));
     view = await openCard("HB1008");
     ok("...and in the bill view, with a way to mark it as seen",
       /^New since you saved HB 1008: Status changed from Introduced to Engrossed\. Mark as seen$/.test(spaces(view.querySelector(".saved-change")?.textContent)),
@@ -2752,8 +2794,8 @@ async function run() {
     }[bill.bill_id] || {}));
     ok("a second visit flags only the saved bills that changed: a same-day action as activity, a rewritten summary apart from it",
       JSON.stringify(chips()) === JSON.stringify({ HB1008: "New activity", SB9: "Summary rewritten" })
-      && new RegExp(`New since you saved it: New action on ${w.formatDate(byId.HB1008.last_action_date)}\\.`).test(cardOf("HB1008").getAttribute("aria-label"))
-      && /Saved\. Its summary was rewritten since then\./.test(cardOf("SB9").getAttribute("aria-label")), JSON.stringify(chips()));
+      && new RegExp(`New since you saved it: New action on ${w.formatDate(byId.HB1008.last_action_date)}\\.`).test(cardSays(cardOf("HB1008")))
+      && /Saved\. Its summary was rewritten since then\./.test(cardSays(cardOf("SB9"))), JSON.stringify(chips()));
     let view = await openCard("SB9");
     ok("the bill view says the summary was rewritten, that this isn't the bill moving, and offers Mark as seen",
       spaces(view.querySelector(".saved-change")?.textContent) === "New since you saved SB 9: FiscalLens rewrote its plain-English summary, which isn't the bill moving. Mark as seen",
@@ -3641,9 +3683,9 @@ async function run() {
     w.scrollTo(0, d.documentElement.scrollHeight);
     $("#show-more").click();
     ok("'Show 48 more' adds the next cards and moves keyboard focus to the first new one, without jumping back to the start of the list (F10)",
-      cardsShown(d).length === 96 && d.activeElement?.dataset.billId === "HB3048" && $("#list-more-status").textContent === "Showing 96 of 2,000 bills."
+      cardsShown(d).length === 96 && focusedBill() === "HB3048" && $("#list-more-status").textContent === "Showing 96 of 2,000 bills."
       && d.querySelector(".bill-card").getBoundingClientRect().bottom < 0,
-      `${cardsShown(d).length} ${d.activeElement?.dataset.billId}`);
+      `${cardsShown(d).length} ${focusedBill()}`);
     type(w, $("#search"), "subject 1999");
     ok("a search covers every bill, drawn or not, and needs no more button", JSON.stringify(cardsShown(d)) === '["HB4999"]' && more.hidden, cardsShown(d).join(","));
     type(w, $("#search"), "");
@@ -3670,7 +3712,7 @@ async function run() {
     await closeBill();
     await wait(40);
     ok("closing there adds the cards needed and returns focus to that bill's card",
-      cardsShown(d).length === 96 && d.activeElement?.dataset.billId === "HB3048", `${cardsShown(d).length} ${d.activeElement?.dataset.billId}`);
+      cardsShown(d).length === 96 && focusedBill() === "HB3048", `${cardsShown(d).length} ${focusedBill()}`);
     // A first saved bill brings the All/Saved switch above the list; save one beforehand,
     // so only the redraw itself is measured.
     view = await openCard("HB3001");
@@ -3690,8 +3732,8 @@ async function run() {
     const savedCard = $('.bill-card[data-bill-id="HB3050"]');
     ok("saving a bill far down the list redraws only its card: the others stay in place, and closing returns to the same spot and card",
       cardsShown(d).length === 96 && $('.bill-card[data-bill-id="HB3049"]') === neighbour && !!savedCard.querySelector(".saved-chip")
-      && Math.abs(w.scrollY - scrolled) <= 1 && Math.abs(boxOf(savedCard).top - deepTop) <= 2 && d.activeElement === savedCard,
-      `${cardsShown(d).length} cards, scroll ${Math.round(scrolled)} -> ${Math.round(w.scrollY)}, top ${Math.round(deepTop)} -> ${Math.round(boxOf(savedCard).top)}, focus ${d.activeElement?.dataset?.billId}`);
+      && Math.abs(w.scrollY - scrolled) <= 1 && Math.abs(boxOf(savedCard).top - deepTop) <= 2 && d.activeElement === savedCard.querySelector(".card-open"),
+      `${cardsShown(d).length} cards, scroll ${Math.round(scrolled)} -> ${Math.round(w.scrollY)}, top ${Math.round(deepTop)} -> ${Math.round(boxOf(savedCard).top)}, focus ${focusedBill()}`);
     drawn.remove();
     for (const id of ["HB3050", "HB3001"]) {
       view = await openCard(id);
@@ -3701,8 +3743,8 @@ async function run() {
     $("#show-all").click();
     const last = d.querySelector('.bill-card[data-bill-id="HB4999"]');
     ok("'Show all' draws every card, and keyboard users can reach the very last one",
-      cardsShown(d).length === 2000 && more.hidden && last?.tabIndex === 0 && d.activeElement?.dataset.billId === "HB3096",
-      `${cardsShown(d).length} ${d.activeElement?.dataset.billId}`);
+      cardsShown(d).length === 2000 && more.hidden && last?.querySelector(".card-open")?.tabIndex === 0 && focusedBill() === "HB3096",
+      `${cardsShown(d).length} ${focusedBill()}`);
     change($("#sort-filter"), "bill");
     ok("changing the order starts again from the first batch", cardsShown(d).length === 48 && cardsShown(d)[0] === "HB3000");
     change($("#sort-filter"), "newest");

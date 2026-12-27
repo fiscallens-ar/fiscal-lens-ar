@@ -769,7 +769,7 @@ main {
   padding-top: 20px;
 }
 
-/* Bill card: the whole card is the tap target (role="button" + tabindex="0"). */
+/* Bill card: the whole card is the tap target; its one focus stop is the headline's button (roadmap J10). */
 .bill-card {
   position: relative;
   display: flex;
@@ -825,7 +825,7 @@ main {
 }
 
 .bill-card:hover::before,
-.bill-card:focus-visible::before {
+.bill-card:has(.card-open:focus-visible)::before {
   transform: scaleX(1);
 }
 
@@ -834,9 +834,14 @@ main {
   transition-duration: .08s;
 }
 
-.bill-card:focus-visible {
+.bill-card:has(.card-open:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
+}
+
+/* The card draws the ring for its button; a browser without :has() keeps the button's own. */
+.bill-card:has(.card-open:focus-visible) .card-open {
+  outline: none;
 }
 
 /* Touch screens: no "stuck" hover lift after a tap. */
@@ -947,6 +952,23 @@ main {
   line-height: 1.35;
 }
 
+/* The headline's button looks like the text it holds. A button can't clamp lines
+   (it lays out as its own box), so the clamp sits on the headline inside it. */
+.bill-card h2 {
+  margin: 0;
+}
+
+.card-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  cursor: inherit;
+}
+
 /* Primary line: what the bill does, in plain English. */
 .card-headline {
   display: -webkit-box;
@@ -1017,7 +1039,7 @@ main {
 
 /* The way in turns red only on the card being pointed at or focused. */
 .bill-card:hover .card-cta,
-.bill-card:focus-visible .card-cta {
+.bill-card:has(.card-open:focus-visible) .card-cta {
   color: var(--accent);
 }
 
@@ -1027,7 +1049,7 @@ main {
 }
 
 .bill-card:hover .card-arrow,
-.bill-card:focus-visible .card-arrow {
+.bill-card:has(.card-open:focus-visible) .card-arrow {
   transform: translateX(3px);
 }
 
@@ -1963,7 +1985,7 @@ textarea,
   cursor: text;
 }
 
-/* Cards are buttons: no selection on double-click or long-press, but a
+/* Cards open on a tap: no selection on double-click or long-press, but a
    deliberate drag over the reading text still works for copying titles. */
 .bill-card {
   -webkit-user-select: none;
