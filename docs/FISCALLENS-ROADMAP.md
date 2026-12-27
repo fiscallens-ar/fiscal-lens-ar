@@ -609,7 +609,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Serve the custom 404 at two nested depths under the production path and at the site root. Activate recovery links with scripts off and on. Each reaches a real page and no loop occurs.
   - **Needs** J08
 
-- [ ] **J13** · #135 · D3 · 6–12k · **Prevent clipped filters and overlapping large text**
+- [x] **J13** · #135 · D3 · 6–12k · **Prevent clipped filters and overlapping large text**
   - **P2 · M** · Observed in styles.css:668–712,3318 onward. The selected measure type clips at desktop widths and the heading overlaps the count at 320px with doubled text. Reflow select labels and heading groups, including the hidden committee field. Keep long contact and report previews readable at keyboard focus.
   - **Complete when** Check 320, 800, 1024 and 1400 CSS pixels, 100% and 200% text, both themes and system fonts. Assert element bounds and readable selected values in addition to page width. At 320×568 keyboard users can reach the ends of both previews.
   - **Needs** J04

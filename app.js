@@ -1556,6 +1556,12 @@ function syncDrawerSpace() {
   filterPanel.style.setProperty("--drawer-top", `${Math.round(top)}px`);
 }
 
+// The sticky bar's height, for styles.css to keep focus and jumps clear of it: its filters wrap onto more rows at
+// large text sizes (roadmap J13).
+if ("ResizeObserver" in window) {
+  new ResizeObserver(() => document.documentElement.style.setProperty("--control-bar-height", `${controlBar.offsetHeight}px`)).observe(controlBar);
+}
+
 function setFilterDrawer(open, { returnFocus = true } = {}) {
   const shouldOpen = open && mobileQuery.matches;
   if (shouldOpen) syncDrawerSpace();

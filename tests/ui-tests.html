@@ -1209,6 +1209,116 @@ async function run() {
     await wait(60);
   }
 
+  /* --- Every filter's whole choice, at four widths, two text sizes, both themes and system fonts (J13) ---- */
+  {
+    // Committees as a sync will add them, the longest real names among them, so the hidden committee field shows.
+    w.eval(`(() => {
+      const names = [["AGRICULTURE, FORESTRY & ECONOMIC DEVELOPMENT - HOUSE", "House"], ["PUBLIC HEALTH, WELFARE AND LABOR - SENATE", "Senate"], ["JOINT BUDGET", "House"]];
+      window.j13Saved = bills.slice(0, names.length).map((bill) => [bill.committeeInfo, bill.committeeKey]);
+      bills.slice(0, names.length).forEach((bill, n) => { bill.committeeInfo = { id: 900 + n, name: names[n][0], chamber: names[n][1] }; bill.committeeKey = committeeKeyOf(bill.committeeInfo); });
+      buildCommitteeFilter();
+    })()`);
+    const selects = [...d.querySelectorAll(".control-bar select")];
+    const chosen = selects.map((select) => select.value);
+    frame.style.width = "1024px";
+    frame.style.height = "900px";
+    await until(() => w.innerWidth === 1024);
+    const tops = selects.filter((select) => select.offsetParent).map((select) => Math.round(select.getBoundingClientRect().top));
+    ok("at 1024px, each select is as wide as the choice it shows, so all seven, the committee filter's \"Any committee\" among them, share one row (J13)",
+      tops.length === 7 && new Set(tops).size === 1, tops.join());
+    // The longest choice in each, shown without filtering anything (no change event).
+    selects.forEach((select) => { select.value = [...select.options].sort((a, b) => b.text.length - a.text.length)[0].value; });
+    const shows = (select) => { // its choice, laid out as the select lays it out, fits inside the select's padding
+      const style = w.getComputedStyle(select);
+      const px = (...names) => names.reduce((sum, name) => sum + parseFloat(style[name]), 0);
+      const room = select.getBoundingClientRect().width - px("borderLeftWidth", "borderRightWidth", "paddingLeft", "paddingRight"); // unrounded: a select sized to its text has no spare pixel
+      const probe = d.createElement("div");
+      Object.assign(probe.style, { position: "absolute", visibility: "hidden", left: "0", top: "0", width: `${room + 0.5}px`, fontFamily: style.fontFamily, fontSize: style.fontSize,
+        fontWeight: style.fontWeight, lineHeight: style.lineHeight, letterSpacing: style.letterSpacing, whiteSpace: style.whiteSpace });
+      probe.textContent = select.selectedOptions[0]?.text ?? "";
+      d.body.append(probe);
+      const fits = probe.scrollWidth <= room + 1 && probe.getBoundingClientRect().height <= select.getBoundingClientRect().height - px("borderTopWidth", "borderBottomWidth", "paddingTop", "paddingBottom") + 1;
+      probe.remove();
+      return fits;
+    };
+    const overlap = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    // System fonts: each measured element in its font stack without the first, downloaded family.
+    const measured = () => [...selects, $(".ledger-heading h1"), $("#results-count")];
+    const systemFonts = (on) => measured().forEach((el) => {
+      el.style.removeProperty("font-family");
+      if (on) el.style.setProperty("font-family", w.getComputedStyle(el).fontFamily.split(",").slice(1).join(",") || "sans-serif", "important");
+    });
+    const theme = d.documentElement.dataset.theme;
+    const problems = [];
+    let checked = 0;
+    for (const [width, height] of [[320, 568], [800, 900], [1024, 900], [1400, 900]]) {
+      frame.style.width = `${width}px`;
+      frame.style.height = `${height}px`;
+      for (const text of ["", "32px"]) {
+        d.documentElement.style.fontSize = text;
+        for (const colors of ["light", "dark"]) {
+          d.documentElement.dataset.theme = colors;
+          for (const fonts of ["page", "system"]) {
+            systemFonts(fonts === "system");
+            const drawer = w.matchMedia("(max-width: 768px), (max-height: 500px)").matches;
+            if (drawer) $("#filter-toggle").click();
+            await wait(60);
+            // The bar's new height reaches the scroll padding at the next frame, as a browser lays out before painting.
+            const clear = () => parseFloat(w.getComputedStyle(d.documentElement).scrollPaddingTop) >= $(".control-bar").offsetHeight;
+            await until(clear, 20); // half a second: a broken build fails here quickly rather than running out of time
+            const where = `${width}px, ${text ? "200%" : "100%"} text, ${colors}, ${fonts} fonts`;
+            if (d.documentElement.scrollWidth > w.innerWidth) problems.push(`${where}: the page is wider than the window`);
+            selects.filter((select) => select.offsetParent).forEach((select) => {
+              const box = select.getBoundingClientRect();
+              if (!shows(select)) problems.push(`${where}: ${select.id} cuts off “${select.selectedOptions[0].text}”`);
+              if (box.left < -0.5 || box.right > w.innerWidth + 0.5) problems.push(`${where}: ${select.id} runs off the screen`);
+              const label = select.parentElement.querySelector(".select-label");
+              if (label?.offsetParent && overlap(label.getBoundingClientRect(), box)) problems.push(`${where}: ${select.id}'s label runs into it`);
+              checked += 1;
+            });
+            const heading = $(".ledger-heading h1").getBoundingClientRect(), count = $("#results-count").getBoundingClientRect();
+            if (overlap(heading, count) || count.right > w.innerWidth + 0.5) problems.push(`${where}: the count overlaps the heading or runs off the screen`);
+            if (!clear()) problems.push(`${where}: focus can scroll under the control bar`);
+            if (drawer) w.eval("setFilterDrawer(false, { returnFocus: false })");
+          }
+        }
+      }
+    }
+    systemFonts(false);
+    ok("at 320, 800, 1024 and 1400 pixels, 100% and 200% text, both themes and system fonts, every filter shows its whole choice (a committee's longest name too) and stays on screen, the count stays clear of the heading, and focus can't scroll under the control bar (J13)",
+      problems.length === 0 && checked >= 32 * 6, `${checked} checked; ${problems.slice(0, 4).join("; ")}`);
+    selects.forEach((select, n) => { select.value = chosen[n]; });
+    w.eval("bills.slice(0, j13Saved.length).forEach((bill, n) => { [bill.committeeInfo, bill.committeeKey] = j13Saved[n]; }); buildCommitteeFilter(); delete window.j13Saved;");
+    d.documentElement.dataset.theme = theme;
+
+    // The copyable reference and the report preview, whole, with their ends in sight above the pinned Previous/Next bar.
+    frame.style.width = "320px";
+    frame.style.height = "568px";
+    for (const text of ["", "32px"]) {
+      d.documentElement.style.fontSize = text;
+      const view = await openCard("HB1008");
+      view.querySelector(".report summary").click();
+      view.querySelector(".report-form").requestSubmit();
+      const shell = view.closest(".modal-shell");
+      const ends = [];
+      for (const [preview, next] of [[".contact-text", ".contact-copy"], [".report-text", ".report-post"]]) {
+        view.querySelector(next).focus(); // where Tab goes from the control before it
+        await wait(60);
+        const bar = view.querySelector(".bill-nav").getBoundingClientRect();
+        const box = view.querySelector(preview);
+        ends.push(box.scrollHeight <= box.clientHeight + 1 && box.getBoundingClientRect().bottom <= bar.top + 0.5
+          && view.querySelector(next).getBoundingClientRect().bottom <= bar.top + 0.5);
+      }
+      ok(`at 320×568 with ${text ? "200%" : "100%"} text, both previews show whole, and moving on from each keeps its last line in sight above the Previous/Next bar (J13)`,
+        ends.every(Boolean) && parseFloat(w.getComputedStyle(shell).scrollPaddingBottom) >= view.querySelector(".bill-nav").offsetHeight, ends.join());
+      await closeBill();
+    }
+    d.documentElement.style.fontSize = "";
+    frame.style.width = "";
+    frame.style.height = "";
+    await wait(60);
+  }
+
   /* --- Freshness: a warning when the data is old, none when it isn't -------- */
   {
     mockFetch(w, {
