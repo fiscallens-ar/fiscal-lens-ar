@@ -1250,6 +1250,7 @@ async function run() {
     });
     const theme = d.documentElement.dataset.theme;
     const problems = [];
+    let barTracked = true; // once the padding has missed the bar, later sizes skip the wait, so a broken build fails in seconds
     let checked = 0;
     for (const [width, height] of [[320, 568], [800, 900], [1024, 900], [1400, 900]]) {
       frame.style.width = `${width}px`;
@@ -1265,7 +1266,7 @@ async function run() {
             await wait(60);
             // The bar's new height reaches the scroll padding at the next frame, as a browser lays out before painting.
             const clear = () => parseFloat(w.getComputedStyle(d.documentElement).scrollPaddingTop) >= $(".control-bar").offsetHeight;
-            await until(clear, 20); // half a second: a broken build fails here quickly rather than running out of time
+            if (barTracked) barTracked = await until(clear);
             const where = `${width}px, ${text ? "200%" : "100%"} text, ${colors}, ${fonts} fonts`;
             if (d.documentElement.scrollWidth > w.innerWidth) problems.push(`${where}: the page is wider than the window`);
             selects.filter((select) => select.offsetParent).forEach((select) => {
