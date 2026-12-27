@@ -1,6 +1,6 @@
 # Performance: a long list on a slow phone
 
-The 2027 session will file well over a thousand bills. This file records how the list was measured with 2,000, what changed to keep it responsive, and how to check it again. It covers roadmap task L05.
+The 2027 session will file well over a thousand bills. This file records how the list was measured with 2,000, what changed to keep it responsive, and how to check it again. It covers roadmap task L05. The last section, on fonts, covers L14.
 
 **The goal (L05):** on a recorded, slowed-down device profile with 2,000 bills, at least 95% of 30 filter changes (29 of them) paint within 200 ms, and keyboard users can still reach the last result.
 
@@ -55,3 +55,24 @@ An earlier run of the same version had 30 of 30 in all three rounds, with a 95th
 - **The card design changes.** Measure real card heights again and update the two values in `styles.css`. A browser test fails if a card that isn't drawn yet differs from a typical card by more than 30px, and another compares the loading placeholders.
 - **A filter or sort option is added.** Add it to `interactions()` in `tests/perf_list.py`, keeping 30 changes in total.
 - **Rendering changes**, such as what a card shows or how the list is drawn. Run `python tests/perf_list.py` before and after (`--root` times the older copy) and add the numbers here.
+
+## Fonts: reading without a font service (L14)
+
+Until December 27, 2026, every page asked Google Fonts for its typefaces: first a stylesheet from fonts.googleapis.com, which holds back the first paint, then the font files from fonts.gstatic.com. Now the same files (Google Fonts' Latin and Latin Extended files of Inter, Instrument Serif and JetBrains Mono, downloaded December 27, 2026) are in `fonts/` with their licenses, and `styles.css` names them. A browser fetches a file only when a page uses its characters. While a file loads, or if it fails, the text shows in the reader's own fonts (`font-display: swap`).
+
+**How it was measured:** Edge 159 through the DevTools protocol, with the cache off and the site served from this computer. The font requests were answered at once, held back 3 seconds, or blocked. "First text" is the first contentful paint.
+
+| Page | Fonts | First text before | First text after |
+|---|---|---|---|
+| The list | answered at once | 412 ms | 164 ms |
+| | held back 3 s | 3,220 ms | 136 ms |
+| | blocked | 188 ms | 192 ms |
+| A bill page (HB 1008) | answered at once | 244 ms | 88 ms |
+| | held back 3 s | 3,228 ms | 108 ms |
+| | blocked | 72 ms | 76 ms |
+
+- **Requests:** the list made 4 font requests (100 KB) to two Google hosts, and now makes 3 (99 KB) to this site. A bill page made 3 (69 KB) and now makes 2 (68 KB). No page loads a stylesheet from another site.
+- **Why not the system's fonts:** they would save those 68–99 KB on a first visit, but change how every page looks. The site's own files keep the typography for the same bytes, and a browser keeps them after the first visit.
+- **Checked in Edge:** every filter is the same size, to 0.01 px, as with Google's copies, at four widths, two text sizes and both themes. §, accented names and Latin Extended letters (José Peña, Müller, Łukasz, ő, ğ) come from the site's fonts in all four faces. Tabular figures still line up.
+
+**Re-check when** a typeface or weight changes, or the bills start using letters outside Latin and Latin Extended, such as Greek or Vietnamese. Until such a file is added, those letters show in the reader's own fonts. The browser tests check that every file `styles.css` names is a WOFF2 file on this site, and that About links each license.

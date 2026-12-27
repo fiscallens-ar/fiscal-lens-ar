@@ -222,8 +222,23 @@ async function run() {
     /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{\s*--motion-fast: 0ms;\s*--motion-base: 0ms;\s*--motion-dialog: 0ms;\s*--motion-exit: 0ms;/.test(css));
   ok("the footer links to the About and privacy page", /<a href="\.\/about\.html">About and privacy<\/a>/.test(indexHtml));
   ok("the privacy notice names every storage key and outside host the page uses",
-    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fiscallens-editor-v1", "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com"]
+    ["fiscalscan-theme", "fiscallens-snapshot-v1", "fiscallens-saved-v1", "fiscallens-editor-v1", "static.cloudflareinsights.com"]
       .every((needle) => aboutHtml.includes(needle)), aboutHtml ? "a name is missing" : "about.html not found");
+  {
+    // The typefaces come from the site (L14): no page asks a font service, and every face styles.css names is here.
+    const pages = await Promise.all(["../index.html", "../about.html", "../guide.html", "../404.html", "../bills/HB1008.html", "../published/data/bills.html"].map(fetchText));
+    const files = [...css.matchAll(/url\("(fonts\/[\w-]+\.woff2)"\)/g)].map((match) => match[1]);
+    const woff2 = await Promise.all(files.map(async (file) => {
+      const response = await fetch(`../${file}`, { cache: "no-store" });
+      return response.ok && new Uint8Array(await response.arrayBuffer()).slice(0, 4).join() === "119,79,70,50"; // "wOF2"
+    }));
+    const licenses = await Promise.all(["Inter", "InstrumentSerif", "JetBrainsMono"].map((name) => fetchText(`../fonts/OFL-${name}.txt`)));
+    ok("no page loads a font service's stylesheet; the 8 font files styles.css names are WOFF2 files on this site, with each family's license, which About links (L14)",
+      pages.every((html) => html && !/fonts\.(googleapis|gstatic)\.com/.test(html)) && files.length === 8 && woff2.every(Boolean)
+      && licenses.every((text) => text.includes("SIL Open Font License, Version 1.1"))
+      && ["OFL-Inter.txt", "OFL-InstrumentSerif.txt", "OFL-JetBrainsMono.txt"].every((name) => aboutHtml.includes(`./fonts/${name}`)),
+      `${pages.filter((html) => !html || /fonts\.(googleapis|gstatic)/.test(html)).length} pages with a font service or missing, ${files.length} files, ${woff2.filter(Boolean).length} WOFF2`);
+  }
   {
     const notice = spaces(aboutHtml.replace(/<[^>]+>/g, " "));
     ok("the notice says a typed report is an unsaved draft, a GitHub post is public, an emailed one shows the sender's address and the newsletter hasn't launched (K12)",
@@ -4819,10 +4834,12 @@ async function run() {
 
   /* --- Privacy: what this visit touched ---------------------------------- */
   {
-    const allowedHosts = new Set([w.location.hostname, "fonts.googleapis.com", "fonts.gstatic.com", "static.cloudflareinsights.com", "cloudflareinsights.com"]);
+    const allowedHosts = new Set([w.location.hostname, "static.cloudflareinsights.com", "cloudflareinsights.com"]);
     const hosts = [...new Set(w.performance.getEntriesByType("resource").map((entry) => new URL(entry.name).hostname))];
-    ok("this whole visit (search, calculator, copy, reports) only contacted the hosts the privacy notice lists",
+    ok("this whole visit (search, calculator, copy, reports) only contacted the hosts the privacy notice lists, no font service among them",
       hosts.every((host) => allowedHosts.has(host)), hosts.join(", "));
+    const faces = [...d.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replace(/"/g, ""));
+    ok("...and the page's typefaces came from the site itself (L14)", ["Inter", "Instrument Serif", "JetBrains Mono"].every((family) => faces.includes(family)), faces.join(", "));
     const keys = Object.keys(w.localStorage);
     ok("the only things saved on the device are the theme choice, the copy of the bill list and saved bills",
       keys.every((key) => [SNAPSHOT_KEY, THEME_KEY, SAVED_KEY].includes(key)), keys.join(", "));

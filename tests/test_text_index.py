@@ -69,6 +69,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn('<form class="state-lookup" action="https://arkleg.state.ar.us/Bills/Detail" method="get">', self.page)
         self.assertIn('name="ddBienniumSession" value="2027/2027R"', self.page)
         self.assertNotIn("<script", self.page.lower())
+        self.assertNotRegex(self.page, r"fonts\.(googleapis|gstatic)\.com")  # its typefaces come with ../styles.css (L14)
 
     def test_main_writes_the_page_from_the_data_files(self):
         with tempfile.TemporaryDirectory() as folder:

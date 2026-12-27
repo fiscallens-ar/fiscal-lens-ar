@@ -67,6 +67,7 @@ class BillPageTest(unittest.TestCase):
         self.assertIn("https://arkleg.state.ar.us/Bills/Detail?id=hb1008&chamber=House&ddBienniumSession=2027%2F2027R", head.hrefs)
         self.assertIn("../?bill=HB1008", head.hrefs)  # the app's existing query-string link
         self.assertIn("House: “Read first time", html)
+        self.assertNotRegex(html, r"fonts\.(googleapis|gstatic)\.com")  # its typefaces come with ../styles.css (L14)
 
     def test_two_bills_have_distinct_previews(self):
         other = {**BILL, "bill_id": "SB9", "title": "To create a rural broadband grant", "status": "Passed",

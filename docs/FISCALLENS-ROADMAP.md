@@ -754,6 +754,6 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A changed review, orphan page, missing sitemap entry or broken internal guide anchor fails a fixture. A clean checkout is deterministic under LF and CRLF. The check leaves the worktree unchanged and runs in the shared checks job.
   - **Needs** K07, I06
 
-- [ ] **L14** · #141 · D3 · 6–12k · **Remove the font dependency from first reading**
+- [x] **L14** · #141 · D3 · 6–12k · **Remove the font dependency from first reading**
   - **P2 · M** · Opportunity at index.html:30–33, guide.html, about.html and scripts/build_bill_pages.py. Remote font stylesheets block rendering and add an external request even for one bill. Compare a system fallback with locally hosted licensed subsets. Retain the existing typography where affordable and update About if requests change.
   - **Complete when** Log requests, transfer bytes and first visible text under simulated slow and offline font delivery. No remote CSS is required for reading. Verify both themes, §, accented names, numeric alignment, filter widths and attribution for any bundled fonts.

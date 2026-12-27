@@ -102,9 +102,6 @@ def build(bills, meta):
   <title>Every bill on one page · FiscalLens AR</title>
   <meta name="description" content="Every 2027 Arkansas bill FiscalLens tracks, with its official title, status and official page, on one page that works without JavaScript.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../styles.css">
 </head>
 <body>
