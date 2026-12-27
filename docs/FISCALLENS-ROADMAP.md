@@ -231,7 +231,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Inject conflicting responses before and after a bill switch, reopen the cached view and inspect copied text. No mismatched date, version or act escapes. A matching retry restores all valid fields and preserves a draft.
   - **Needs** C03, A02
 
-- [ ] **C11** · #132 · D3 · 6–12k · **Disclose omissions from long legislative histories**
+- [x] **C11** · #132 · D3 · 6–12k · **Disclose omissions from long legislative histories**
   - **P2 · M** · Risk at scripts/fetch_bills.py:306,365–379,457–554. Caps and malformed entries silently drop earlier activity while README promises every action. Preserve available provider identifiers and counts of omitted rows by kind in detail files. Surface a dated partial-history note and the complete record link.
   - **Complete when** Generate 401 actions, 121 votes and a missing-date item. The newest valid event stays visible, totals reconcile and the reader sees which parts are incomplete. A legacy file with unknown coverage makes no completeness promise. Check size limits and lazy loading.
   - **Needs** C03

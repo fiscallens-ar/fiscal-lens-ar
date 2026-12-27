@@ -3289,6 +3289,15 @@ svg {
   list-style: none;
 }
 
+/* What a long record's detail file leaves out (roadmap C11) */
+.history-partial {
+  margin: 0 0 16px;
+}
+
+.history-partial .history-list {
+  margin: 8px 0;
+}
+
 /* A line down the left joins the dates; each date has a dot. */
 .timeline-day {
   position: relative;

@@ -273,6 +273,18 @@ class ValidateBillsTest(unittest.TestCase):
         self.assertEqual(self.detail_problems(version=2, texts=[text], latest_text=text), ([], []))
         self.assertEqual(self.detail_problems(version=2, latest_text=None), ([], []))
 
+    def test_a_version_3_file_says_what_it_leaves_out(self):
+        self.assertEqual(self.detail_problems(version=3, omitted={}), ([], []))
+        self.assertEqual(self.detail_problems(version=3, omitted={"history": {"older": 1, "unreadable": 2}, "votes": {"older": 1}}), ([], []))
+        votes = [dict(self.DETAIL["votes"][0], id=9)]
+        self.assertEqual(self.detail_problems(version=3, votes=votes), ([], []), "LegiScan's roll call ID is kept")
+        for bad in ([], {"history": 1}, {"history": {}}, {"history": {"older": 0}}, {"history": {"newer": 1}},
+                    {"history": {"older": True}}, {"sponsors": {"older": 1}}):
+            errors, _ = self.detail_problems(version=3, omitted=bad)
+            self.assertTrue(any("omitted must give lists" in message for message in errors), (bad, errors))
+        errors, _ = self.detail_problems(votes=[dict(self.DETAIL["votes"][0], id=0)])
+        self.assertTrue(any("votes[0] id must be a positive whole number" in message for message in errors), errors)
+
     def test_a_held_summary_must_be_pending(self):
         errors, warnings = validate_bills.validate([bill(summary_status="pending", summary_hold="text_versions")])
         self.assertEqual(errors, [])

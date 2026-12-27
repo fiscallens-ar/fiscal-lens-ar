@@ -2860,7 +2860,7 @@ function latestActionRow(bill) {
 /* ------------------------------------------------------------------ *
  * History (roadmap C03)
  *
- * Every action LegiScan reports for the bill, oldest first, with its chamber,
+ * The actions LegiScan reports for the bill, oldest first, with its chamber,
  * a plain line where one is known and the official wording; then roll calls,
  * text versions, amendments and other filed documents. They live in a small
  * file per bill (data/details/<BILL>.json), loaded when the bill is opened, so
@@ -3024,7 +3024,38 @@ function historyMarkup(bill, result) {
   }
   const fetched = fetchedAt ? `, fetched ${fetchedAt}, after the bill's latest change` : "";
   parts.push(`<p class="provenance">From LegiScan's copy of the official record${escapeHtml(fetched)}. Actions on the same day are in the order LegiScan reports them. The official bill page is the record. ${official}</p>`);
-  return parts.join("");
+  const shown = { history: history.length, votes: votes.length, texts: texts.length, amendments: amendments.length, supplements: documents.length };
+  return partialHistoryNote(details.omitted, shown, fetchedAt, official) + parts.join("");
+}
+
+const OMITTED_PARTS = [ // the lists the history shows, and what an unreadable row of each lacked
+  ["history", "Actions", "without a date or wording"],
+  ["votes", "Recorded votes", "without a date or description"],
+  ["texts", "Versions of the bill text", "without a label, date or link"],
+  ["amendments", "Amendments", "without a title"],
+  ["supplements", "Other documents", "without a type or title"],
+];
+
+/**
+ * What a detail file leaves out of LegiScan's record, list by list, with the totals and the date it was fetched
+ * (roadmap C11). Nothing when nothing is left out, or for a file from before the count, which promises nothing.
+ */
+function partialHistoryNote(omitted, shown, fetchedAt, official) {
+  const count = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
+  const items = OMITTED_PARTS.map(([field, label, lacking]) => {
+    const older = count(omitted?.[field]?.older);
+    const unreadable = count(omitted?.[field]?.unreadable);
+    if (!older && !unreadable) return "";
+    const left = [older && `the ${older === 1 ? "oldest one" : `${older} oldest`}, to keep the page quick to load`,
+      unreadable && `${unreadable === 1 ? "one" : unreadable} that came ${lacking}`].filter(Boolean).join(", and ");
+    return `<li>${label}: ${shown[field]} here of the ${shown[field] + older + unreadable} in LegiScan's record. Left out: ${left}.</li>`;
+  }).filter(Boolean);
+  if (items.length === 0) return "";
+  return `<div class="history-partial">
+      <p class="history-status">This history isn't complete. LegiScan's record${fetchedAt ? `, as fetched ${escapeHtml(fetchedAt)},` : ""} has more than FiscalLens keeps:</p>
+      <ul class="history-list">${items.join("\n")}</ul>
+      <p class="history-status">The official bill page has all of it. ${official}</p>
+    </div>`;
 }
 
 /** Actions grouped by date, oldest first; the latest marked. Long histories start with the recent dates. */

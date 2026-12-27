@@ -3492,6 +3492,7 @@ async function run() {
     const held = (answer) => { let release; const reply = new w.Promise((resolve) => { release = () => resolve(jsonResponse(w, answer)); }); return { reply: () => reply, release }; };
     const fetched = {};
     let sb9Fails = true;
+    let longDetails = null; // HB1017's long record (C11), set by the test
     let listData = bare;
     const detailRoute = (id, answer) => () => { fetched[id] = (fetched[id] || 0) + 1; return answer(); };
     mockFetch(w, {
@@ -3506,6 +3507,7 @@ async function run() {
       "details/HB1013.json": detailRoute("HB1013", () => w.Promise.resolve(jsonResponse(w, { ...brief("HB1013", []), bill_id: "HB9999" }))),
       "details/SB9.json": detailRoute("SB9", () => (sb9Fails ? w.Promise.reject(new w.TypeError("Failed to fetch"))
         : w.Promise.resolve(jsonResponse(w, brief("SB9", [{ date: "2026-11-30", action: "Filed", chamber: "Senate" }], { texts: [sb9Text], latest_text: sb9Text }))))),
+      "details/HB1017.json": detailRoute("HB1017", () => w.Promise.resolve(jsonResponse(w, longDetails))),
       "details/": () => w.Promise.resolve(jsonResponse(w, {}, 404)),
     });
     const committeeSelect = $("#committee-filter");
@@ -3721,6 +3723,46 @@ async function run() {
       /^Latest official text: Draft, Nov 30, 2026\. Read it/.test(spaces(latestText?.textContent || "")) && latestText.querySelector("a")?.href === sb9Text.url,
       spaces(latestText?.textContent || ""));
     await closeBill();
+
+    /* What a long record's detail file leaves out (C11): 400 of 402 actions kept, 120 of 121 roll calls */
+    const lastDay = Date.parse(`${byId.HB1017.last_action_date}T12:00:00Z`);
+    const daysBefore = (n) => new Date(lastDay - n * 86400000).toISOString().slice(0, 10);
+    const longHistory = Array.from({ length: 400 }, (_, n) => ({ date: daysBefore(199 - Math.floor(n / 2)), action: n % 2 ? "Notice of hearing filed" : "Placed on the calendar", chamber: "House" }));
+    longHistory[399] = { date: byId.HB1017.last_action_date, action: byId.HB1017.last_action, chamber: "House" };
+    const longVotes = Array.from({ length: 120 }, (_, n) => ({ date: daysBefore(119 - n), description: `Motion ${n + 1}`, chamber: "House", yea: 50, nay: 40, passed: true, id: 2000 + n }));
+    const longRecord = (extra) => ({ ...brief("HB1017", longHistory), fetched: "2026-12-17T18:00:00Z", votes: longVotes, ...extra });
+    longDetails = longRecord({ version: 3, omitted: { history: { older: 1, unreadable: 1 }, votes: { older: 1 } } });
+    ok("a bill's details still wait until it is opened (C11)", !fetched.HB1017);
+    view = await openCard("HB1017");
+    await until(() => !view.querySelector(".history-body[aria-busy]"));
+    const partial = view.querySelector(".history-partial");
+    ok("a history missing older rows, or rows LegiScan sent unreadable, says so first, dated, with totals that add up (C11)",
+      spaces(partial?.textContent || "") === "This history isn't complete. LegiScan's record, as fetched Dec 17, 12:00 PM CST, has more than FiscalLens keeps: "
+        + "Actions: 400 here of the 402 in LegiScan's record. Left out: the oldest one, to keep the page quick to load, and one that came without a date or wording. "
+        + "Recorded votes: 120 here of the 121 in LegiScan's record. Left out: the oldest one, to keep the page quick to load. "
+        + "The official bill page has all of it. See the history on arkleg.state.ar.us ↗ (opens in a new tab)"
+      && view.querySelector(".history-body").firstElementChild === partial && fetched.HB1017 === 1
+      && partial.querySelector("a")?.href === w.safeOfficialUrl(byId.HB1017) && partial.querySelector("a").target === "_blank",
+      spaces(partial?.textContent || ""));
+    const longDaysShown = [...view.querySelectorAll(".timeline-day")].filter((day) => !day.hidden);
+    ok("...the newest action stays in sight, marked Latest, and the other dates wait behind a button",
+      longDaysShown.length === 5 && /^Latest House Filed\./.test(spaces(longDaysShown[4].querySelector(".is-latest")?.textContent || ""))
+      && view.querySelectorAll(".timeline-events li").length === 400 && view.querySelector(".history-subhead + .history-note + .history-list")?.children.length === 120
+      && spaces(view.querySelector("[data-history-earlier]")?.textContent || "") === "Show 195 earlier dates (390 actions)",
+      `${longDaysShown.length} ${spaces(view.querySelector("[data-history-earlier]")?.textContent || "")}`);
+    await closeBill();
+    for (const [what, extra] of [["a file from before the count (version 2)", { version: 2 }], ["one that left nothing out", { version: 3, omitted: {} }],
+      ["one whose count can't be read", { version: 3, omitted: { history: { older: "1", unreadable: -2 }, votes: 5 } }]]) {
+      longDetails = longRecord(extra);
+      w.eval("detailCache.clear()");
+      view = await openCard("HB1017");
+      await until(() => !view.querySelector(".history-body[aria-busy]"));
+      ok(`...${what} shows no such note, and nothing says the history is complete`,
+        !view.querySelector(".history-partial") && view.querySelectorAll(".timeline-events li").length === 400
+        && !/complete|every action|full history|all of it/i.test(view.querySelector(".history").textContent),
+        spaces(view.querySelector(".history").textContent).slice(0, 160));
+      await closeBill();
+    }
 
     // What the page says from the list alone, and what the details could leak into: the contact draft, a report, the law row (C10).
     const listLaw = () => { const row = d.createElement("template"); row.innerHTML = w.lawRow(w.findBill("HB1012")); return spaces(row.content.textContent); };

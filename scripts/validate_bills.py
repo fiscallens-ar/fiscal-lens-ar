@@ -101,7 +101,7 @@ def provenance_problems(bill):
 # Keep these in step with SPONSOR_TYPES, NAME_MAX_LENGTH and DETAIL_VERSION in scripts/fetch_bills.py.
 SPONSOR_TYPES = {"primary", "cosponsor", "joint", "sponsor"}
 NAME_MAX_LENGTH = 160
-DETAIL_VERSIONS = (1, 2)  # version 1 files stay valid until the sync fetches them again
+DETAIL_VERSIONS = (1, 2, 3)  # older files stay valid until the sync fetches them again
 DETAIL_LISTS = ("history", "referrals", "texts", "amendments", "votes", "supplements")
 DETAIL_MAX_BYTES = 512 * 1024
 VOTE_COUNTS = ("yea", "nay", "not_voting", "absent", "total")
@@ -368,6 +368,8 @@ def detail_entry_problems(field, entry):
         problems.append(f"chamber {entry['chamber']!r} must be 'House' or 'Senate'")
     if "url" in entry and not is_allowed_url(entry["url"]):
         problems.append("url must be an https link to arkleg.state.ar.us or legiscan.com")
+    if field in ("amendments", "votes", "supplements") and "id" in entry and not is_positive_id(entry["id"]):
+        problems.append("id must be a positive whole number")
     if field == "history":
         if not is_short_text(entry.get("action"), ACTION_MAX_LENGTH):
             problems.append(f"needs an action of at most {ACTION_MAX_LENGTH} characters")
@@ -426,6 +428,14 @@ def validate_details(details, bills=None):
                 errors.extend(f"{where}: {field}[{index}] {problem}" for problem in detail_entry_problems(field, entry))
                 if field == "votes" and tally_over_total(entry):  # LegiScan's numbers, so a warning: the site shows no tally for it
                     warnings.append(f"{where}: votes[{index}] counts add up to more than its total of {entry['total']}")
+        # What the file leaves out, by list (roadmap C11): absent in older files, which promise nothing either way.
+        omitted = detail.get("omitted", {})
+        if not (isinstance(omitted, dict) and all(
+                field in DETAIL_LISTS and isinstance(counts, dict) and counts
+                and all(reason in ("older", "unreadable") and is_positive_id(count) for reason, count in counts.items())
+                for field, counts in omitted.items())):
+            errors.append(f"{where}: omitted must give lists such as 'history' counts of older and unreadable rows, "
+                          "like {\"history\": {\"older\": 2}}")
         # The newest text version (roadmap A02): one of the listed texts, or null when they can't be put in order.
         latest = detail.get("latest_text")
         if latest is not None and (not isinstance(detail.get("texts"), list) or latest not in detail["texts"]):

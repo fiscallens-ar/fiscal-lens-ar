@@ -69,18 +69,20 @@ Both come from the bill's details, so they cost no extra request, and both are a
 The same LegiScan answer that refreshes a bill's record also writes its details file, which the bill view's History section reads. A reader downloads it only when they open that bill.
 
 ```json
-{ "version": 2, "bill_id": "HB1008", "change_hash": "…", "fetched": "2026-12-17T18:00:00Z",
+{ "version": 3, "bill_id": "HB1008", "change_hash": "…", "fetched": "2026-12-17T18:00:00Z",
   "history": [{ "date": "2026-11-20", "action": "Filed", "chamber": "House" }],
   "referrals": [], "texts": [{ "date": "2026-11-20", "type": "Introduced", "doc_id": 3101, "text_hash": "…", "url": "…" }],
   "latest_text": { "date": "2026-11-20", "type": "Introduced", "doc_id": 3101, "text_hash": "…", "url": "…" },
-  "amendments": [], "votes": [], "supplements": [] }
+  "amendments": [], "votes": [], "supplements": [], "omitted": {} }
 ```
 
-- **What's in it:** every action, oldest first, keeping LegiScan's order within a day; every committee referral; the versions of the bill text; amendments; roll calls with their totals and reported result; and other filed documents, such as fiscal notes.
+- **What's in it:** every readable action, oldest first, keeping LegiScan's order within a day, up to the limits below; every committee referral; the versions of the bill text; amendments; roll calls with their totals and reported result; and other filed documents, such as fiscal notes.
 - **The latest text** is chosen by issue date, then LegiScan's document ID, never by its place in the list. Each version keeps its `doc_id` and `text_hash` (LegiScan's fingerprint of the file). `latest_text` is `null` when the versions can't be put in order (an undated version, a same-day tie without IDs, or one ID on two documents); the bill view then names no latest version and links the official page. Version 1 files have no `latest_text` and stay valid until they're fetched again.
 - **Nothing is reworded.** Actions keep their official wording. A vote keeps its own description ("Third reading and final passage", or an amendment), so a passed amendment vote is never shown as the bill passing.
 - **Links** are kept only if they are https links to arkleg.state.ar.us or legiscan.com.
-- **Size limits:** at most 400 actions, 120 votes, 120 amendments and 60 each of referrals, texts and documents, keeping the newest. The validator refuses a file over 512 KB.
+- **Size limits:** at most 400 actions, 120 votes, 120 amendments and 60 each of referrals, texts and documents, keeping the newest. The validator refuses a file over 512 KB; a file at every limit with realistic wording is far below that (a 400-action, 120-vote test record is about 68 KB).
+- **What's left out (roadmap C11):** `omitted` counts, by list, the older rows past a limit (`older`) and the rows LegiScan sent that couldn't be read, such as an action without a date (`unreadable`): `{"history": {"older": 1, "unreadable": 1}}`, or `{}` when nothing is left out. The bill view then says, above the history, which parts are incomplete, with the totals and the fetch date, and links the official bill page. A file from before version 3 has no `omitted` and the page makes no promise either way.
+- **LegiScan's own IDs:** each vote, amendment and filed document keeps LegiScan's ID for it as `id` (its `roll_call_id`, `amendment_id` or `supplement_id`), as text versions keep `doc_id`.
 - **When it's written:** only when its contents change, so an unchanged bill makes no commit. `change_hash` and `fetched` say which version of the bill it describes and when it was fetched.
 - **Catching up:** a bill whose file is missing, describes an older `change_hash`, or has an older `version` is fetched again from the budget left over after changed bills (the second row of the table above). Raising `DETAIL_VERSION` in `fetch_bills.py` refetches every file once, for a new field.
 - **Committed together:** the workflow commits `data/bills.json` and `data/details/` in the same commit, so the site never has a list without the matching files.
@@ -217,6 +219,7 @@ The list draws 48 cards at a time, with "Show 48 more" and "Show all" below them
 | `?bill=` link | The bill view opens straight away, with placeholders until the data arrives |
 | `?bill=` for a bill that doesn't exist | The bill view closes; a notice says no bill matches |
 | History not in FiscalLens yet (no details file) | "The full history of HB 1008 isn't in FiscalLens yet. It's added at the next data update." and the official link |
+| History with rows left out (`omitted`) | Above it: "This history isn't complete. LegiScan's record, as fetched …, has more than FiscalLens keeps", then each part, such as "Actions: 400 here of the 402 in LegiScan's record. Left out: …", and the official link |
 | History didn't load | The reason, "Try again" and the official link |
 | History from a different update than the list | "Load the latest list" and the official link, instead of a history that might not match |
 

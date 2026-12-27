@@ -498,7 +498,8 @@ class BillDetailsTest(SyncTestCase):
                          [(101, "primary"), (202, "cosponsor"), (303, "cosponsor")])
         self.assertEqual(record["sponsors"], ["Jamie Smith", "Jamie Smith", "Joint Budget Committee"])
         self.assertEqual(record["sponsor_refs"][2], {"id": 303, "name": "Joint Budget Committee", "type": "cosponsor", "committee": True})
-        self.assertEqual((detail["version"], detail["bill_id"], detail["change_hash"]), (2, "HB1", "h-moving"))
+        self.assertEqual((detail["version"], detail["bill_id"], detail["change_hash"]), (3, "HB1", "h-moving"))
+        self.assertEqual(detail["omitted"], {}, "nothing left out of a short record")
         self.assertEqual(detail["fetched"], "2027-01-05T12:00:00Z")
         self.assertNotIn("history", record, "the full history stays out of bills.json")
 
@@ -521,13 +522,14 @@ class BillDetailsTest(SyncTestCase):
         _, detail = self.run_moving_bill()
         self.assertEqual(detail["texts"], [{"date": "2027-01-12", "type": "Introduced", "doc_id": 1,
                                             "url": "https://arkleg.state.ar.us/Bills/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1.pdf"}])
-        self.assertEqual(detail["amendments"], [{"date": "2027-01-30", "title": "House Amendment No. 1", "chamber": "House", "adopted": False}],
+        self.assertEqual(detail["amendments"], [{"date": "2027-01-30", "title": "House Amendment No. 1", "chamber": "House", "adopted": False, "id": 5}],
                          "a javascript: link and another site's link are both dropped")
         self.assertEqual(detail["votes"], [{"date": "2027-02-02", "description": "Third Reading", "chamber": "House", "yea": 90, "nay": 5,
                                             "not_voting": 3, "absent": 2, "total": 100, "passed": True,
-                                            "url": "https://arkleg.state.ar.us/Bills/Votes?id=HB1&rcs=9"}])
+                                            "url": "https://arkleg.state.ar.us/Bills/Votes?id=HB1&rcs=9", "id": 9}])
         self.assertEqual(detail["supplements"][0].get("date"), None, "an impossible date (0000-00-00) is left out")
         self.assertEqual(detail["supplements"][0]["type"], "Fiscal Note")
+        self.assertEqual(detail["supplements"][0]["id"], 7, "LegiScan's own ID for each row is kept (C11)")
 
     def test_what_the_sync_writes_passes_the_publishing_check(self):
         self.run_moving_bill()
@@ -749,6 +751,27 @@ class OddDetailValuesTest(unittest.TestCase):
         self.assertEqual(history, [{"date": "2027-01-12", "action": "Filed", "chamber": "House"},
                                    {"date": "2027-01-13", "action": "Placed on the agenda"}])
         self.assertEqual(fetch_bills.history_entries({"history": {"0": {}}}), [])
+
+    def test_a_long_record_says_what_its_detail_file_leaves_out(self):
+        """Roadmap C11: 401 actions, 121 roll calls and an action without a date."""
+        from datetime import date, timedelta
+        days = [(date(2027, 1, 12) + timedelta(days=n // 2)).isoformat() for n in range(401)]  # two a day
+        history = [{"date": day, "action": f"Action {n}", "chamber": "H"} for n, day in enumerate(days)]
+        history.insert(200, {"date": "0000-00-00", "action": "Placed on the calendar"})
+        votes = [{"roll_call_id": 1000 + n, "date": days[n * 3], "desc": f"Motion {n}", "yea": 50, "nay": 40, "total": 100}
+                 for n in range(121)]
+        bill = {"history": history, "votes": votes, "texts": [{"doc_id": 1, "date": "2027-01-01", "type": "Introduced"}]}
+        details = fetch_bills.bill_details("HB1", bill, "h", "2027-06-01T00:00:00Z")
+        self.assertEqual(details["omitted"], {"history": {"older": 1, "unreadable": 1}, "votes": {"older": 1}})
+        self.assertEqual((len(details["history"]), len(details["votes"])), (400, 120))
+        self.assertEqual(details["history"][-1]["action"], "Action 400", "the newest action stays")
+        self.assertEqual(details["history"][0]["action"], "Action 1", "only the oldest one goes")
+        self.assertEqual((details["votes"][0]["id"], details["votes"][-1]["id"]), (1001, 1120))
+        self.assertEqual(len(details["history"]) + sum(details["omitted"]["history"].values()), len(history), "totals reconcile")
+        text = json.dumps(details, indent=2) + "\n"  # as write_details writes it
+        self.assertLess(len(text.encode("utf-8")), validate_bills.DETAIL_MAX_BYTES)
+        self.assertEqual(validate_bills.validate_details({"HB1": details}), ([], []))
+        self.assertEqual(fetch_bills.omissions({"history": {"0": {}}}, {"history": []}), {}, "an unreadable shape counts nothing")
 
     def test_links_are_official_https_or_nothing(self):
         link = fetch_bills.official_link

@@ -106,7 +106,7 @@ GEMINI_API_URL = (
 DATA_PATH = Path("./data/bills.json")
 META_PATH = Path("./data/meta.json")
 DETAILS_DIR = Path("./data/details")
-DETAIL_VERSION = 2  # raise it when a detail file gains fields: older files are then fetched again
+DETAIL_VERSION = 3  # raise it when a detail file gains fields: older files are then fetched again (3: omitted, row ids)
 
 SESSION_YEAR = 2027
 ARKANSAS_STATE_ID = 4  # LegiScan numbers states alphabetically: AL 1, AK 2, AZ 3, AR 4
@@ -329,6 +329,7 @@ NAME_MAX_LENGTH = 160
 URL_MAX_LENGTH = 500
 SPONSOR_TYPES = {0: "sponsor", 1: "primary", 2: "cosponsor", 3: "joint"}  # LegiScan's sponsor_type_id
 DETAIL_LIMITS = {"history": 400, "referrals": 60, "texts": 60, "amendments": 120, "votes": 120, "supplements": 60}
+ROW_IDS = {"amendments": "amendment_id", "votes": "roll_call_id", "supplements": "supplement_id"}  # LegiScan's own (C11)
 
 
 def clean_text(value, limit=NAME_MAX_LENGTH):
@@ -396,7 +397,7 @@ def listed(bill, field):
 
 
 def history_entries(bill):
-    """Every action, oldest first. Same-day actions keep LegiScan's order (the sort is stable)."""
+    """Every readable action, oldest first. Same-day actions keep LegiScan's order (the sort is stable)."""
     entries = []
     for event in listed(bill, "history"):
         date, action = iso_day(event.get("date")), clean_action(event.get("action"))
@@ -408,7 +409,7 @@ def history_entries(bill):
             entry["chamber"] = chamber
         entries.append(entry)
     entries.sort(key=lambda entry: entry["date"])
-    return entries[-DETAIL_LIMITS["history"]:]
+    return entries
 
 
 def committee_entry(raw):
@@ -439,7 +440,7 @@ def referral_entries(bill):
         date = iso_day(item.get("date"))
         entries.append({"date": date, **entry} if date else entry)
     entries.sort(key=lambda entry: entry.get("date", ""))
-    return entries[-DETAIL_LIMITS["referrals"]:]
+    return entries
 
 
 def current_committee(bill):
@@ -519,6 +520,8 @@ def document_entries(bill, field, label_keys):
             text_hash = str(item.get("text_hash") or "").lower()
             if re.fullmatch(r"[0-9a-f]{32}", text_hash):
                 entry["text_hash"] = text_hash
+        elif whole_number(item.get(ROW_IDS.get(field))):
+            entry["id"] = whole_number(item.get(ROW_IDS[field]))
         # An unlabeled text version stays, shown as unlabeled: it may be the newest (A12).
         if any(key in entry for key in label_keys) or (field == "texts" and entry.keys() & {"date", "doc_id", "url"}):
             entries.append(entry)
@@ -589,26 +592,54 @@ def vote_entries(bill):
         link = official_link(vote)
         if link:
             entry["url"] = link
+        if whole_number(vote.get("roll_call_id")):
+            entry["id"] = whole_number(vote.get("roll_call_id"))
         entries.append(entry)
     entries.sort(key=lambda entry: entry["date"])
-    return entries[-DETAIL_LIMITS["votes"]:]
+    return entries
+
+
+def omissions(bill, rows):
+    """{list: {"older": n, "unreadable": n}}: what a detail file leaves out of LegiScan's record (roadmap C11).
+
+    "older" rows fall past DETAIL_LIMITS, which keeps the newest; "unreadable" ones came without what the page
+    needs, such as an action's date. Empty when nothing is left out. A file from before this field (version 2
+    and older) says nothing either way, so the page promises nothing for it.
+    """
+    omitted = {}
+    for field, entries in rows.items():
+        sent = bill.get(field)
+        counts = {"older": len(entries) - DETAIL_LIMITS[field], "unreadable": (len(sent) if isinstance(sent, list) else 0) - len(entries)}
+        counts = {reason: count for reason, count in counts.items() if count > 0}
+        if counts:
+            omitted[field] = counts
+    return omitted
 
 
 def bill_details(bill_id, bill, change_hash, fetched):
-    """The contents of data/details/<bill_id>.json."""
-    texts = document_entries(bill, "texts", ("type",))
+    """The contents of data/details/<bill_id>.json: each list's newest DETAIL_LIMITS rows, and what that leaves out."""
+    rows = {
+        "history": history_entries(bill),
+        "referrals": referral_entries(bill),
+        "texts": document_entries(bill, "texts", ("type",)),
+        "amendments": document_entries(bill, "amendments", ("title", "description")),
+        "votes": vote_entries(bill),
+        "supplements": document_entries(bill, "supplements", ("type", "title")),
+    }
+    kept = {field: entries[-DETAIL_LIMITS[field]:] for field, entries in rows.items()}
     return {
         "version": DETAIL_VERSION,
         "bill_id": bill_id,
         "change_hash": change_hash,
         "fetched": fetched,
-        "history": history_entries(bill),
-        "referrals": referral_entries(bill),
-        "texts": texts[-DETAIL_LIMITS["texts"]:],
-        "latest_text": latest_text(texts),  # from every version, not only the ones kept (A12)
-        "amendments": document_entries(bill, "amendments", ("title", "description"))[-DETAIL_LIMITS["amendments"]:],
-        "votes": vote_entries(bill),
-        "supplements": document_entries(bill, "supplements", ("type", "title"))[-DETAIL_LIMITS["supplements"]:],
+        "history": kept["history"],
+        "referrals": kept["referrals"],
+        "texts": kept["texts"],
+        "latest_text": latest_text(rows["texts"]),  # from every version, not only the ones kept (A12)
+        "amendments": kept["amendments"],
+        "votes": kept["votes"],
+        "supplements": kept["supplements"],
+        "omitted": omissions(bill, rows),
     }
 
 
