@@ -173,7 +173,7 @@ The list's settings are mirrored into the address as they change (`history.repla
 | `tools` | `calculator` |
 | `summary` | `text` (written from the full bill text), `title` (from the title and short description only), `pending` (none yet, or an update is due). Every bill is exactly one of the three, and the about page counts them from the same list, each count linking here. `reviewed`: the bills a person has checked, as they read now (see `data/reviews.json`), also counted on the about page, at most once per bill |
 | `sort` | `bill` (newest action is the default) |
-| `exact` | `1`: exact words only: no other forms of a word, longer words or other names |
+| `exact` | `1`: exact words only: no other forms of a word, longer words or other names (a bill's listed text words still count, whole) |
 | `q` | the search text, only in links made with "Copy link to this list"; read once on arrival, then removed from the address |
 | `bill` | the open bill |
 

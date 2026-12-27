@@ -393,7 +393,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Repeat at 375×667 and desktop with reset, a shorter list and a miss. The first answer is in view. Saving a bill, incremental typing, opening more results and Back still preserve position. Check reduced motion.
   - **Needs** I04
 
-- [ ] **F11** · #124 · D3 · 6–12k · **Find short-title bills by a verified provision**
+- [x] **F11** · #124 · D3 · 6–12k · **Find short-title bills by a verified provision**
   - **P1 · M** · Observed at app.js:355. Income tax finds HB1033 alone and CPI finds nothing although HB1014 §§2–3 address both. Add a small versioned list of sourced subject phrases for short-title records and expose the matching passage label. Keep these distinct from aliases and optional full-text search.
   - **Complete when** Browser tests find HB1014 by income tax, CPI and standard deduction, link the cited section and avoid matching a rate cut. A changed source removes its phrases. No full-text payload loads and one bill counts once.
   - **Needs** B05

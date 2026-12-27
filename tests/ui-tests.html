@@ -1628,6 +1628,105 @@ async function run() {
     await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'HB1014').what_it_does") === byId.HB1014.what_it_does);
   }
 
+  /* --- F11: a short-title bill found by words its official text uses, and where it says them --- */
+  {
+    const searchBox = $("#search");
+    const url = w.eval("TEXT_SOURCES").HB1014.url;
+    const noteSays = () => {
+      const copy = $("#search-note").cloneNode(true);
+      copy.querySelectorAll("a").forEach((link) => link.replaceWith(link.firstChild.textContent.trim())); // the label, without the new-tab mark
+      return copy.hidden ? "" : spaces(copy.textContent);
+    };
+    const noteLinks = () => [...$("#search-note").querySelectorAll("a")]
+      .map((link) => `${link.firstChild.textContent.trim()} ${link.href.slice(link.href.indexOf("#"))}`).join("|");
+    const official = () => [...$("#search-note").querySelectorAll("a")].every((link) => link.href.startsWith(`${url}#page=`) && link.target === "_blank" && /noopener/.test(link.rel));
+    const textNote = (id) => spaces(cardOf(id)?.querySelector(".text-note")?.textContent);
+    const found = () => JSON.stringify([...cardsShown(d)].sort());
+    const record = w.eval("bills.find((bill) => bill.bill_id === 'HB1014').haystack");
+    ok("HB1014's record has a short title and never says CPI, Consumer Price Index, standard deduction or cost of living (F11)",
+      !["cpi", "consumer price index", "standard deduction", "cost of living"].some((words) => record.includes(` ${words} `)), record);
+    const loaded = [];
+    const watcher = new w.PerformanceObserver((list) => loaded.push(...list.getEntries().map((entry) => entry.name)));
+    watcher.observe({ type: "resource" });
+    type(w, searchBox, "CPI");
+    ok("searching CPI finds HB1014 by its official text, says where on its card and to screen readers, and counts it once",
+      found() === '["HB1014"]' && $("#results-count").textContent === "1 bill found"
+      && textNote("HB1014") === "Its official text says “CPI” (Section 2, page 1)."
+      && cardSays(cardOf("HB1014")).endsWith("Its official text says “CPI” (Section 2, page 1).")
+      && cardOf("HB1014").querySelectorAll("a, button").length === 1, `${found()} ${textNote("HB1014")}`);
+    ok("...and above the list links that section's page of the official PDF, saying AI found the words and no person checked",
+      noteSays() === "Also showing HB 1014, whose official text says “CPI” (Section 2, page 1). AI found those words in the version of the bill its summary was written from; no person has checked them."
+      && noteLinks() === "Section 2, page 1 #page=1" && official(), noteSays());
+    type(w, searchBox, "standard deduction");
+    ok("standard deduction finds HB1014, linking Section 3 on page 2",
+      found() === '["HB1014"]' && noteLinks() === "Section 3, page 2 #page=2"
+      && textNote("HB1014") === "Its official text says “standard deduction” (Section 3, page 2).", `${found()} ${noteLinks()}`);
+    type(w, searchBox, "consumer price index");
+    ok("...and Consumer Price Index, linking both sections that say it, one running onto the next page by its first page",
+      found() === '["HB1014"]' && noteLinks() === "Section 2, pages 1–2 #page=1|Section 3, page 2 #page=2", noteLinks());
+    type(w, searchBox, "income tax");
+    ok("income tax finds HB1014 by its summary, which says it, so with no note, beside HB1033",
+      found() === '["HB1014","HB1033"]' && textNote("HB1014") === "" && noteSays() === "", `${found()} ${noteSays()}`);
+    type(w, searchBox, "cpi income tax");
+    ok("words from the record and the text together find it once, naming only the words its record lacks",
+      found() === '["HB1014"]' && $("#results-count").textContent === "1 bill found" && cardsShown(d).length === 1
+      && noteLinks() === "Section 2, page 1 #page=1" && textNote("HB1014") === "Its official text says “CPI” (Section 2, page 1).", `${found()} ${noteLinks()}`);
+    const misses = ["rate cut", "income tax cut", "income tax rate", "cpi cut", "“deduction standard”", "standard deduc,", "deduc standard"].filter((query) => {
+      type(w, searchBox, query);
+      return cardsShown(d).includes("HB1014");
+    });
+    type(w, searchBox, "“standard deduction”");
+    ok("no rate cut: words neither its text's phrases nor its record have, a quoted phrase out of order, or part of a word no longer being typed, don't find HB1014; in order it does",
+      misses.length === 0 && found() === '["HB1014"]', misses.join());
+    const typing = ["consum", "consumer pri", "standard deduc"].filter((query) => {
+      type(w, searchBox, query);
+      return !cardsShown(d).includes("HB1014") || !/^Its official text says “(Consumer Price Index|standard deduction)”/.test(textNote("HB1014"));
+    });
+    ok("...while the last word is still being typed, it finds HB1014 from that word's start, so the bill doesn't drop out between words",
+      typing.length === 0, typing.join());
+    // Its record says “adjustments” and its text “cost-of-living adjustment”: found both ways, it is still one bill.
+    type(w, searchBox, "adjustment");
+    const once = cardsShown(d).filter((id) => id === "HB1014").length === 1 && w.eval("visibleBills").filter((bill) => bill.bill_id === "HB1014").length === 1;
+    ok("a bill found by another form of a word and by its text's phrase counts once, with the one note for the other form",
+      once && textNote("HB1014") === "" && /another form of “adjustment”/.test(noteSays()) && !noteSays().includes("whose official text"), `${once} ${textNote("HB1014")} ${noteSays()}`);
+    w.eval("setExactOnly(true)");
+    const exactCount = cardsShown(d).length;
+    ok("...and with exact words only, its text's phrase still finds it, now with that note",
+      cardsShown(d).includes("HB1014") && exactCount === 1 && textNote("HB1014") === "Its official text says “cost-of-living adjustment” (Section 2, page 1; Section 3, page 2).", `${exactCount} ${textNote("HB1014")}`);
+    type(w, searchBox, "consum");
+    const byPart = cardsShown(d).includes("HB1014");
+    type(w, searchBox, "CPI");
+    ok("with exact words only, the start of a word no longer finds it, but the exact words of its text still do",
+      !byPart && found() === '["HB1014"]', `${byPart} ${found()}`);
+    w.eval("setExactOnly(false)");
+    await wait(100);
+    loaded.push(...watcher.takeRecords().map((entry) => entry.name));
+    watcher.disconnect();
+    // Analytics beacons may go out (the privacy checks cover those); bill text would come from the site or the Legislature.
+    const fetched = loaded.filter((name) => [w.location.hostname, "arkleg.state.ar.us"].includes(new URL(name).hostname));
+    ok("...and none of these searches fetched a file: no PDF, no full text", fetched.length === 0, fetched.join(", "));
+    const reload = async (changes, ready) => {
+      mockFetch(w, {
+        "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1014" ? { ...bill, ...changes } : bill)))),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      });
+      w.loadBills();
+      await until(() => ready(w.eval("bills.find((bill) => bill.bill_id === 'HB1014')") || {}));
+    };
+    const rewritten = "Would remove limits on adjustments for inflation for residents.";
+    await reload({ what_it_does: rewritten }, (bill) => bill.what_it_does === rewritten);
+    type(w, searchBox, "income tax");
+    ok("a summary rewritten from the same text without “income tax” still finds HB1014 by its text",
+      found() === '["HB1014","HB1033"]' && textNote("HB1014") === "Its official text says “income tax” (Section 2, page 1; Section 3, page 2).", textNote("HB1014"));
+    await reload({ summary_text_id: 9999999 }, (bill) => bill.summary_text_id === 9999999);
+    type(w, searchBox, "CPI");
+    ok("a new text removes the phrases: CPI finds nothing", cardsShown(d).length === 0 && noteSays() === "", found());
+    type(w, searchBox, "");
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'HB1014').summary_text_id") === byId.HB1014.summary_text_id);
+  }
+
   /* --- Bills with the same official title (HB1022 and HB1024) --------------- */
   {
     const twin = cardOf("HB1022");

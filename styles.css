@@ -2955,7 +2955,8 @@ svg {
   -webkit-box-orient: vertical;
 }
 
-.alias-note {
+.alias-note,
+.text-note {
   margin: -8px 0 16px;
   color: var(--navy);
   font-size: .75rem;

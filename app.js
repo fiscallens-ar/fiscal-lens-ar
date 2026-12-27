@@ -52,6 +52,8 @@ let savedStorage = "ok";
 let aliasMatches = new Map();
 /** Bills found only through another form of a word typed (F09): bill_id -> [{ typed, word, prefix }], one per word. */
 let formMatches = new Map();
+/** Bills found only through words of their official text (F11): bill_id -> the TEXT_SOURCES phrases that found them. */
+let textMatches = new Map();
 /** Set while a history.back() from closing a bill is on its way (see the History section). */
 let historyBackPending = false;
 /** data/meta.json: when the sync bot last checked LegiScan successfully. Null if unknown. */
@@ -1626,6 +1628,23 @@ function interpretQuery(raw) {
   };
 }
 
+/**
+ * The phrases of a bill's official text (TEXT_SOURCES) that find it when its record doesn't (F11): every term is
+ * in the record or, as whole words, in one of those phrases, and at least one only in a phrase. Null otherwise.
+ * As in otherForms, the last word may still be being typed, so it can start a word, unless exact words only.
+ */
+function textPhrases(bill, search) {
+  const used = new Set();
+  for (const [index, term] of search.terms.entries()) {
+    if (bill.haystack.includes(` ${term} `)) continue;
+    const end = search.typing && !exactOnly && index === search.terms.length - 1 ? "" : " ";
+    const phrase = bill.textSources.phrases.find(([words]) => ` ${foldText(words)} `.includes(` ${term}${end}`));
+    if (!phrase) return null;
+    used.add(phrase);
+  }
+  return used.size > 0 ? [...used] : null;
+}
+
 /** Every term appears in the bill as whole words, in any order: never inside a word, so "rent" doesn't find "current" (F09). */
 function hasAllTerms(bill, terms) {
   return terms.length > 0 && terms.every((term) => bill.haystack.includes(` ${term} `));
@@ -1706,7 +1725,8 @@ let cardCache = new WeakMap(); // bill -> { key, card }
 
 function cardFor(bill) {
   const alias = aliasMatches.get(bill.bill_id);
-  const key = `${savedBills.has(bill.bill_id) ? `saved:${changeSinceSaved(bill)}|${summaryRewritten(bill)}` : ""}|${alias ? `${alias.typed}|${alias.other}` : ""}`;
+  const key = `${savedBills.has(bill.bill_id) ? `saved:${changeSinceSaved(bill)}|${summaryRewritten(bill)}` : ""}|${alias ? `${alias.typed}|${alias.other}` : ""}`
+    + `|${textMatches.get(bill.bill_id)?.map(([words]) => words).join("|") ?? ""}`;
   const cached = cardCache.get(bill);
   if (cached?.key === key) return cached.card;
   const card = createBillCard(bill);
@@ -1794,7 +1814,14 @@ function renderBills({ handoff = false } = {}) {
       aliasMatches.set(bill.bill_id, variant);
     }
   }));
-  const queryMatches = bills.filter((bill) => literal.has(bill) || (!exactOnly && formMatches.has(bill.bill_id)) || aliasMatches.has(bill.bill_id));
+  const found = (bill) => literal.has(bill) || (!exactOnly && formMatches.has(bill.bill_id)) || aliasMatches.has(bill.bill_id);
+  // Bills whose official text says what was searched, in words their record doesn't use (F11).
+  textMatches = new Map();
+  bills.forEach((bill) => {
+    const phrases = bill.textSources?.phrases && !found(bill) ? textPhrases(bill, search) : null;
+    if (phrases) textMatches.set(bill.bill_id, phrases);
+  });
+  const queryMatches = bills.filter((bill) => found(bill) || textMatches.has(bill.bill_id));
   const linkMatches = queryMatches.filter(passesFilters);
   linkBillCount = linkMatches.length;
   visibleBills = savedOnly ? linkMatches.filter((bill) => savedBills.has(bill.bill_id)) : linkMatches;
@@ -1893,6 +1920,13 @@ function renderSearchNote(search) {
     })).values()];
     const names = used.map((variant) => `“${escapeHtml(variant.other)}”, another name for “${escapeHtml(variant.typed)}”`).join("; or ");
     parts.push(`Also showing ${byAlias.length} ${byAlias.length === 1 ? "bill that says" : "bills that say"} ${names}.`);
+  }
+  const byText = visibleBills.filter((bill) => textMatches.has(bill.bill_id));
+  if (byText.length > 0) {
+    const each = byText.map((bill) => `${billRef(bill.displayId)}, whose official text says ${textMatches.get(bill.bill_id)
+      .map(([words, pointers]) => `“${escapeHtml(words)}” (${pointerLinks(bill.textSources, pointers)})`).join(" and ")}`);
+    parts.push(`Also showing ${each.join("; and ")}. AI found those words in the ${byText.length === 1
+      ? "version of the bill its summary was" : "versions of the bills their summaries were"} written from; no person has checked them.`);
   }
   if (byForm.length > 0 || byAlias.length > 0) {
     parts.push('<button type="button" class="link-button" data-exact="on">Show exact words only</button>');
@@ -2099,6 +2133,8 @@ function createBillCard(bill) {
   const change = saved ? changeSinceSaved(bill) : "";
   const rewritten = saved && summaryRewritten(bill);
   const alias = aliasMatches.get(bill.bill_id);
+  const text = textMatches.get(bill.bill_id);
+  const textSays = text ? `Its official text says ${text.map(([words, pointers]) => `“${words}” (${pointers.map(pointerText).join("; ")})`).join(" and ")}.` : "";
   const about = [
     `${statusLabel(bill.status)}.`,
     action ? `Latest action: ${action}` : "",
@@ -2106,6 +2142,7 @@ function createBillCard(bill) {
     bill.summaryPending ? "Summary pending." : "",
     saved ? `Saved.${change ? ` New since you saved it: ${change}` : ""}${rewritten ? " Its summary was rewritten since then." : ""}` : "",
     alias ? `Found because it says “${alias.other}”, another name for “${alias.typed}”.` : "",
+    textSays,
   ].filter(Boolean).join(" ");
   const aboutId = `card-about-${bill.bill_id}`;
 
@@ -2121,6 +2158,7 @@ function createBillCard(bill) {
     ${titleAddsToHeadline(bill) ? `<p class="legal-title">${escapeHtml(bill.title)}</p>` : ""}
     ${twins ? `<p class="twin-note">Same official title as ${escapeHtml(twins)}. FiscalLens hasn't compared their texts.</p>` : ""}
     ${alias ? `<p class="alias-note">Says “${escapeHtml(alias.other)}”, another name for “${escapeHtml(alias.typed)}”.</p>` : ""}
+    ${textSays ? `<p class="text-note">${escapeHtml(textSays)}</p>` : ""}
     <div class="card-footer">
       <span class="category-pill">${escapeHtml(categoryLabel(bill.category))}</span>
       ${bill.calculator ? '<span class="calc-chip">Calculator</span>' : ""}
@@ -4120,6 +4158,10 @@ document.addEventListener("pointerdown", (event) => {
  *     says it and the page it's on. The PDF's pages are its printed pages.
  *  3. Add an entry below, and a check to tests/ui-tests.html.
  * Each pointer is [label, first page, last page if it runs on].
+ *
+ * phrases (roadmap F11): words a reader might search that a short-title
+ * record doesn't use, each where this text says it word for word. A search
+ * finds the bill by them only while the entry's version is the current one.
  * ------------------------------------------------------------------ */
 const TEXT_SOURCES = {
   HB1014: {
@@ -4130,6 +4172,13 @@ const TEXT_SOURCES = {
     sentences: [
       ["Would remove limits on income tax adjustments for inflation for residents.", [["Section 2", 1, 2], ["Section 3", 2]]],
       ["Sections 2 and 3 take effect for tax years beginning on or after January 1, 2027.", [["Section 4", 2]]],
+    ],
+    phrases: [
+      ["income tax", [["Section 2", 1], ["Section 3", 2]]],
+      ["CPI", [["Section 2", 1]]],
+      ["Consumer Price Index", [["Section 2", 1, 2], ["Section 3", 2]]],
+      ["cost-of-living adjustment", [["Section 2", 1], ["Section 3", 2]]],
+      ["standard deduction", [["Section 3", 2]]],
     ],
   },
   SB9: {
@@ -4164,13 +4213,18 @@ const TEXT_SOURCES = {
   },
 };
 
+/** "Section 2, pages 1–2": a TEXT_SOURCES pointer in words. */
+const pointerText = ([label, first, last]) => `${label}, ${last ? `pages ${first}–${last}` : `page ${first}`}`;
+/** Each pointer as a link to its first page of the official PDF. */
+const pointerLinks = (sources, pointers) => pointers.map((pointer) => documentLink(`${sources.url}#page=${pointer[1]}`, escapeHtml(pointerText(pointer)))).join(";").trim();
+
 /** The summary as a paragraph, each sourced sentence followed by links to its pages, then which text they're in. */
 function sourcedSummary(bill) {
   const sources = bill.textSources;
   let html = escapeHtml(bill.what_it_does || "No summary is available for this bill yet.");
   let linked = false;
   for (const [sentence, pointers] of sources?.sentences ?? []) {
-    const links = pointers.map(([label, first, last]) => documentLink(`${sources.url}#page=${first}`, escapeHtml(`${label}, ${last ? `pages ${first}–${last}` : `page ${first}`}`))).join(";").trim();
+    const links = pointerLinks(sources, pointers);
     html = html.replace(escapeHtml(sentence), (said) => { linked = true; return `${said} <span class="summary-source">(${links})</span>`; });
   }
   return `<p>${html}</p>${linked ? `<p class="source-note">Section and page links go to ${escapeHtml(sources.textVersion)}, the text this summary was written from. AI matched them to it; no person has checked them.</p>` : ""}`;
