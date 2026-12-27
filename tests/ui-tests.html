@@ -199,6 +199,9 @@ async function run() {
   /** Waits for rendered frames. The page's clock is virtual, so a wait() can end before a frame comes, and with it
       the work the page does in one: layout change events, and putting the list back after a bill closes. */
   const frames = async (count = 2) => { for (let i = 0; i < count; i++) await new Promise((resolve) => w.requestAnimationFrame(() => resolve())); };
+  /** Waits `ms` of real time. Virtual time stands still while a request is out, but layout, painting and the site's
+   * ResizeObservers go on in real time, so this lets them catch up however far timers have run ahead. */
+  const realWait = (ms = 50) => fetch(`/pause?ms=${ms}`);
   /** Whether any of the element shows on screen, outside the sticky search bar (J11). */
   const inSight = (element) => {
     if (!element?.getBoundingClientRect) return false;
@@ -1250,7 +1253,7 @@ async function run() {
     });
     const theme = d.documentElement.dataset.theme;
     const problems = [];
-    let barTracked = true; // once the padding has missed the bar, later sizes skip the wait, so a broken build fails in seconds
+    const clear = () => parseFloat(w.getComputedStyle(d.documentElement).scrollPaddingTop) >= $(".control-bar").offsetHeight;
     let checked = 0;
     for (const [width, height] of [[320, 568], [800, 900], [1024, 900], [1400, 900]]) {
       frame.style.width = `${width}px`;
@@ -1264,9 +1267,9 @@ async function run() {
             const drawer = w.matchMedia("(max-width: 768px), (max-height: 500px)").matches;
             if (drawer) $("#filter-toggle").click();
             await wait(60);
-            // The bar's new height reaches the scroll padding at the next frame, as a browser lays out before painting.
-            const clear = () => parseFloat(w.getComputedStyle(d.documentElement).scrollPaddingTop) >= $(".control-bar").offsetHeight;
-            if (barTracked) barTracked = await until(clear);
+            // Measured as the page's ResizeObserver does, at once: this harness's virtual time can hold the frame's
+            // rendering, and so the observer, back for seconds. The observer itself is checked below.
+            w.eval("syncControlBarHeight()");
             const where = `${width}px, ${text ? "200%" : "100%"} text, ${colors}, ${fonts} fonts`;
             if (d.documentElement.scrollWidth > w.innerWidth) problems.push(`${where}: the page is wider than the window`);
             selects.filter((select) => select.offsetParent).forEach((select) => {
@@ -1279,7 +1282,7 @@ async function run() {
             });
             const heading = $(".ledger-heading h1").getBoundingClientRect(), count = $("#results-count").getBoundingClientRect();
             if (overlap(heading, count) || count.right > w.innerWidth + 0.5) problems.push(`${where}: the count overlaps the heading or runs off the screen`);
-            if (!clear()) problems.push(`${where}: focus can scroll under the control bar`);
+            if (!clear()) problems.push(`${where}: focus can scroll under the control bar (${w.getComputedStyle(d.documentElement).scrollPaddingTop} of padding, a ${$(".control-bar").offsetHeight}px bar, --control-bar-height ${d.documentElement.style.getPropertyValue("--control-bar-height") || "unset"})`);
             if (drawer) w.eval("setFilterDrawer(false, { returnFocus: false })");
           }
         }
@@ -1288,6 +1291,15 @@ async function run() {
     systemFonts(false);
     ok("at 320, 800, 1024 and 1400 pixels, 100% and 200% text, both themes and system fonts, every filter shows its whole choice (a committee's longest name too) and stays on screen, the count stays clear of the heading, and focus can't scroll under the control bar (J13)",
       problems.length === 0 && checked >= 32 * 6, `${checked} checked; ${problems.slice(0, 4).join("; ")}`);
+    // On its own, the ResizeObserver puts a changed bar's height into the padding: given a stale height and a new
+    // size, it has ten seconds of real time for the frame to lay out.
+    d.documentElement.style.setProperty("--control-bar-height", "1px");
+    frame.style.width = "800px";
+    d.documentElement.style.fontSize = "";
+    let waits = 0;
+    for (; !clear() && waits < 200; waits++) await realWait(50);
+    ok("the bar's height reaches the scroll padding on its own when the bar changes size (J13)", clear(),
+      `${w.getComputedStyle(d.documentElement).scrollPaddingTop} of padding for a ${$(".control-bar").offsetHeight}px bar after ${waits} waits`);
     selects.forEach((select, n) => { select.value = chosen[n]; });
     w.eval("bills.slice(0, j13Saved.length).forEach((bill, n) => { [bill.committeeInfo, bill.committeeKey] = j13Saved[n]; }); buildCommitteeFilter(); delete window.j13Saved;");
     d.documentElement.dataset.theme = theme;

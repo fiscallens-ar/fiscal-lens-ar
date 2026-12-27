@@ -78,6 +78,13 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             if blocked.group(2).rsplit("/", 1)[-1] == blocked.group(1):
                 return self.send_error(404)
             self.path = self.path[len(f"/without/{blocked.group(1)}"):]
+        # /pause?ms=N: answers after N real milliseconds (at most 1000). Virtual time stands still while a request is
+        # out, so a test can let layout and ResizeObservers, which run in real time, catch up with its timers (J13).
+        if self.path.startswith("/pause?ms="):
+            time.sleep(min(int(self.path[len("/pause?ms="):] or 0), 1000) / 1000)
+            self.send_response(204)
+            self.end_headers()
+            return
         # /slow/...: the same site with its list held back 1.5 seconds, as on a slow connection (L11).
         if self.path.startswith("/slow/"):
             self.path = self.path[len("/slow"):]
