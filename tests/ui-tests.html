@@ -3829,6 +3829,11 @@ async function run() {
     ok("a new search starts again from the first batch", cardsShown(d).length === 48 && !more.hidden);
 
     let blob = null;
+    let csvText = "";
+    const PageBlob = w.Blob;
+    // Reading a Blob back takes real time, while the runner's virtual clock runs on: once it used up the whole budget
+    // and the page never finished. So the text is taken as the page hands it over.
+    w.Blob = class extends PageBlob { constructor(parts, options) { super(parts, options); csvText = parts.join(""); } };
     const createUrl = w.URL.createObjectURL;
     const revokeUrl = w.URL.revokeObjectURL;
     w.URL.createObjectURL = (value) => { blob = value; return "blob:fiscallens-test"; };
@@ -3837,7 +3842,8 @@ async function run() {
     w.addEventListener("click", stopDownload, true);
     $("#download-csv").click();
     await until(() => blob !== null);
-    const csvLines = (await blob.text()).split("\r\n").filter(Boolean);
+    w.Blob = PageBlob;
+    const csvLines = csvText.split("\r\n").filter(Boolean);
     w.removeEventListener("click", stopDownload, true);
     w.URL.createObjectURL = createUrl;
     w.URL.revokeObjectURL = revokeUrl;
