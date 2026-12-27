@@ -388,12 +388,14 @@ function applySnapshot(data, meta, source) {
       const sponsorRefs = readSponsorRefs(bill.sponsor_refs);
       const committee = readCommittee(bill.committee);
       const calculatorOff = calculatorOffReason(bill, meta?.session?.id);
+      const sources = TEXT_SOURCES[bill.bill_id];
       return {
         ...bill,
         displayId,
         headline: getPlainHeadline(bill),
         calculator: calculatorOff ? null : VERIFIED_CALCULATORS[bill.bill_id] ?? null,
         calculatorOff,
+        textSources: sources && !textChangedReason(sources, bill, meta?.session?.id) ? sources : null,
         summaryPending: bill.summary_status === "pending",
         summaryHold: bill.summary_hold === "text_versions",
         actNumber: Number.isInteger(bill.act_number) && bill.act_number > 0 ? bill.act_number : null,
@@ -2429,7 +2431,7 @@ function billViewMarkup(bill) {
           ? `${detailSection("What it does", bill.summaryHold
             ? "Summary on hold. Until FiscalLens can tell which version of the text is current, the official bill page has every version."
             : "An updated summary is pending. Until FiscalLens writes it, the official bill page has the current text.", "", "wide", "summary-heading")}${earlierSummary(bill)}`
-          : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide", "summary-heading")}
+          : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide", "summary-heading", sourcedSummary(bill))}
       ${bill.summaryPending ? "" : `<div class="support-critics">
         ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
@@ -3070,8 +3072,8 @@ async function refreshForHistory(billId) {
   jumpTo("history-heading");
 }
 
-function detailSection(title, text, note = "", modifier = "", headingId = "") {
-  return `<section class="detail-section${modifier ? ` detail-section--${modifier}` : ""}"><h3${headingId ? ` id="${headingId}" tabindex="-1"` : ""}>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p>${
+function detailSection(title, text, note = "", modifier = "", headingId = "", body = `<p>${escapeHtml(text)}</p>`) {
+  return `<section class="detail-section${modifier ? ` detail-section--${modifier}` : ""}"><h3${headingId ? ` id="${headingId}" tabindex="-1"` : ""}>${escapeHtml(title)}</h3>${body}${
     note ? `<p class="provenance">${escapeHtml(note)}</p>` : ""
   }</section>`;
 }
@@ -4103,6 +4105,78 @@ document.addEventListener("pointerdown", (event) => {
 }, { passive: true }));
 
 /* ------------------------------------------------------------------ *
+ * Where the bill says it (roadmap B05)
+ *
+ * The section and page of the official text behind each sentence of a
+ * summary, read in one version of the bill: its LegiScan document ID, in that
+ * session (the calculators' rule). A pointer shows only while its sentence is
+ * in the summary word for word and the summary was written from that very
+ * document, so a new text or a rewritten sentence withdraws it.
+ *
+ * To add a bill:
+ *  1. Download the PDF its latest_text points to and check its MD5 is that
+ *     record's text_hash: then it's the text the summary was written from.
+ *  2. For each sentence of what_it_does, note the section (and subsection) that
+ *     says it and the page it's on. The PDF's pages are its printed pages.
+ *  3. Add an entry below, and a check to tests/ui-tests.html.
+ * Each pointer is [label, first page, last page if it runs on].
+ * ------------------------------------------------------------------ */
+const TEXT_SOURCES = {
+  HB1014: {
+    session: 2284,
+    textId: 3467938,
+    textVersion: "the bill as filed on December 1, 2026",
+    url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1014.pdf",
+    sentences: [
+      ["Would remove limits on income tax adjustments for inflation for residents.", [["Section 2", 1, 2], ["Section 3", 2]]],
+      ["Sections 2 and 3 take effect for tax years beginning on or after January 1, 2027.", [["Section 4", 2]]],
+    ],
+  },
+  SB9: {
+    session: 2284,
+    textId: 3467101,
+    textVersion: "the bill as filed on November 20, 2026",
+    url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB9.pdf",
+    sentences: [
+      ["Would end a state healthcare program and move participants into regular Medicaid coverage.", [["Section 2", 2], ["Section 5", 3, 24]]],
+      ["All program enrollees will transfer to the traditional Arkansas Medicaid program on January 1, 2028.", [["Section 2(a)(3)", 2]]],
+    ],
+  },
+  SB11: {
+    session: 2284,
+    textId: 3468476,
+    textVersion: "the bill as filed on December 2, 2026",
+    url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FSB11.pdf",
+    sentences: [
+      ["Would require data centers and cryptocurrency mining operations to cover their full energy costs.", [["Section 2", 2]]],
+      ["It prohibits electric utilities from passing facility upgrade and electricity costs on to other retail customers.", [["Section 2, subsection (b)(1)", 2]]],
+    ],
+  },
+  HB1018: {
+    session: 2284,
+    textId: 3469386,
+    textVersion: "the bill as filed on December 7, 2026",
+    url: "https://arkleg.state.ar.us/Home/FTPDocument?path=%2FBills%2F2027R%2FPublic%2FHB1018.pdf",
+    sentences: [
+      ["Would ban schools from serving certain foods to students during the normal school day.", [["Section 1, subsection (c)", 2]]],
+      ["This ban applies to foods produced after January 1, 2028, that contain specific additives like potassium bromate and certain food dyes.", [["Section 1, subsections (b)(2) and (c)", 2]]],
+    ],
+  },
+};
+
+/** The summary as a paragraph, each sourced sentence followed by links to its pages, then which text they're in. */
+function sourcedSummary(bill) {
+  const sources = bill.textSources;
+  let html = escapeHtml(bill.what_it_does || "No summary is available for this bill yet.");
+  let linked = false;
+  for (const [sentence, pointers] of sources?.sentences ?? []) {
+    const links = pointers.map(([label, first, last]) => documentLink(`${sources.url}#page=${first}`, escapeHtml(`${label}, ${last ? `pages ${first}–${last}` : `page ${first}`}`))).join(";").trim();
+    html = html.replace(escapeHtml(sentence), (said) => { linked = true; return `${said} <span class="summary-source">(${links})</span>`; });
+  }
+  return `<p>${html}</p>${linked ? `<p class="source-note">Section and page links go to ${escapeHtml(sources.textVersion)}, the text this summary was written from. AI matched them to it; no person has checked them.</p>` : ""}`;
+}
+
+/* ------------------------------------------------------------------ *
  * Calculators
  *
  * ACCURACY RULE: a calculator appears on a bill only if that bill is listed in
@@ -4158,11 +4232,15 @@ const VERIFIED_CALCULATORS = {
  */
 function calculatorOffReason(bill, sessionId) {
   const calculator = VERIFIED_CALCULATORS[bill.bill_id];
-  if (!calculator) return "";
-  if (sessionId !== calculator.session) return "this list isn't from the session it was checked in";
+  return calculator ? textChangedReason(calculator, bill, sessionId) : "";
+}
+
+/** Why a bill's record no longer has the text an entry (a calculator, or summary sources) was read against, or "". */
+function textChangedReason(entry, bill, sessionId) {
+  if (sessionId !== entry.session) return "this list isn't from the session it was checked in";
   if (bill.stale_since) return "this bill's record couldn't be refreshed at the latest check";
   if (bill.summary_status === "pending") return "the bill has changed since, and FiscalLens hasn't confirmed its current text";
-  if (bill.summary_text_id !== calculator.textId) {
+  if (bill.summary_text_id !== entry.textId) {
     return bill.summary_text_id ? "the bill's text has changed since" : "FiscalLens has no record of which text version is current";
   }
   return "";

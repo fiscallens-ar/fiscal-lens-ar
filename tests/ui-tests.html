@@ -1569,6 +1569,65 @@ async function run() {
     await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'HB1008').last_action") === byId.HB1008.last_action);
   }
 
+  /* --- B05: each summary sentence says where the bill says it, in the text the summary was written from --- */
+  {
+    const sources = w.eval("TEXT_SOURCES");
+    const unmatched = (list) => Object.entries(sources).flatMap(([id, entry]) => {
+      const bill = list.find((each) => each.bill_id === id);
+      return entry.sentences.filter(([sentence]) => !bill || bill.summary_text_id !== entry.textId || !bill.what_it_does?.includes(sentence)).map(() => id);
+    });
+    ok("every sourced sentence is in its bill's summary word for word, written from the text it was read in (B05)",
+      unmatched(data).length === 0 && Object.values(sources).every((entry) => entry.session === meta.session.id), unmatched(data).join());
+    const gone = [...new Set(unmatched(published))];
+    if (gone.length) results.push(`NOTE the published summaries of ${gone.join(", ")} no longer match TEXT_SOURCES, so the live site withdraws those links`);
+    const look = async (id) => {
+      const view = await openCard(id);
+      const links = [...view.querySelectorAll("#summary-heading + p .summary-source a")];
+      const seen = {
+        pointers: links.map((link) => `${link.firstChild.textContent.trim()} ${link.href.slice(link.href.indexOf("#"))}`).join("|"),
+        said: spaces(view.querySelector("#summary-heading + p")?.textContent),
+        note: spaces(view.querySelector("#summary-heading ~ .source-note")?.textContent),
+        provenance: spaces(view.querySelector("#summary-heading ~ .provenance")?.textContent),
+        official: links.every((link) => link.href.startsWith(`${sources[id]?.url}#page=`) && link.target === "_blank" && /noopener/.test(link.rel)),
+      };
+      await closeBill();
+      return seen;
+    };
+    let seen = await look("HB1014");
+    ok("HB1014: each summary sentence ends with the section and page that say it, each opening that page of the official PDF",
+      seen.pointers === "Section 2, pages 1–2 #page=1|Section 3, page 2 #page=2|Section 4, page 2 #page=2" && seen.official
+      && seen.said.includes("residents. (Section 2, pages 1–2") && seen.said.includes("January 1, 2027. (Section 4, page 2"), seen.pointers);
+    ok("...and says which text they're in, that it's the one the summary was written from, and that no person checked them",
+      seen.note === "Section and page links go to the bill as filed on December 1, 2026, the text this summary was written from. AI matched them to it; no person has checked them."
+      && seen.provenance.startsWith("Written by AI from the bill's full text"), seen.note);
+    seen = await look("SB9");
+    ok("SB9 too: its sections and pages, a long section by its first page",
+      seen.pointers === "Section 2, page 2 #page=2|Section 5, pages 3–24 #page=3|Section 2(a)(3), page 2 #page=2" && seen.official
+      && seen.note.includes("the bill as filed on November 20, 2026"), seen.pointers);
+    seen = await look("HB1008");
+    ok("a bill without sourced sentences shows no links and no note about them", seen.pointers === "" && seen.note === "");
+    const tryHB1014 = async (changes, ready) => {
+      mockFetch(w, {
+        "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1014" ? { ...bill, ...changes } : bill)))),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      });
+      w.loadBills();
+      await until(() => ready(w.eval("bills.find((bill) => bill.bill_id === 'HB1014')") || {}));
+      return look("HB1014");
+    };
+    seen = await tryHB1014({ summary_text_id: 9999999 }, (bill) => bill.summary_text_id === 9999999);
+    ok("a new text withdraws every link and the note", seen.pointers === "" && seen.note === "", seen.pointers);
+    const first = sources.HB1014.sentences[0][0];
+    seen = await tryHB1014({ what_it_does: `${first} It would also change something else.` }, (bill) => bill.what_it_does.endsWith("something else."));
+    ok("a rewritten sentence loses its link; a sentence still there word for word keeps its own",
+      seen.pointers === "Section 2, pages 1–2 #page=1|Section 3, page 2 #page=2" && seen.note !== "", seen.pointers);
+    seen = await tryHB1014({ what_it_does: "Would change how income tax works." }, (bill) => bill.what_it_does === "Would change how income tax works.");
+    ok("...and with every sentence rewritten, no links and no note about them", seen.pointers === "" && seen.note === "", seen.note);
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'HB1014').what_it_does") === byId.HB1014.what_it_does);
+  }
+
   /* --- Bills with the same official title (HB1022 and HB1024) --------------- */
   {
     const twin = cardOf("HB1022");
@@ -2096,12 +2155,13 @@ async function run() {
     void d.documentElement.offsetWidth; // lays the page out at the new size now, which fires its resize and layout change events
     await frames(3);
     if (!resized) {
-      // Headless Edge has given a frame resized from script no resize event, and no layout change event with it:
-      // that's the browser, not the page. Resize once more instead of failing on it.
-      results.push("NOTE the widened frame got no resize event; widening it 1px more");
-      frame.style.width = "1281px";
-      void d.documentElement.offsetWidth;
-      await frames(3);
+      // Headless Edge sometimes gives a frame resized from script no resize event, and so no layout change event either
+      // (up to 3 runs in 4 here, wherever the frame sits). Hand the page the event the browser owed it, matching the
+      // page's own query asked afresh, so this still checks what the page does with it.
+      const query = w.eval("mobileQuery");
+      const matches = w.matchMedia(query.media).matches;
+      results.push(`NOTE the widened frame got no resize event; sent its layout change event by hand (matches ${matches})`);
+      query.dispatchEvent(new w.MediaQueryListEvent("change", { media: query.media, matches }));
     }
     await until(() => !isOpen());
     ok("widened to the desktop layout, the drawer's open state goes: no scrim, Filters reads as closed",

@@ -150,7 +150,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Test a multi-year change, a conditional start and a measure without a clear date. No pending measure reads as already in force.
   - **Needs** A03, A05
 
-- [ ] **B05** · #13 · D3 · 6–12k · **Link each summary section to the evidence**
+- [x] **B05** · #13 · D3 · 6–12k · **Link each summary section to the evidence**
   - Provide a document version, section number and page reference beside each explanation. Keep the existing official overview link for procedural details.
   - **Complete when** On two bills a reader can get to the right passage in one click or use printed page and section labels if PDF page anchors fail.
   - **Needs** A02
