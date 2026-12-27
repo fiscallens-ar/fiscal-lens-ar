@@ -3048,7 +3048,9 @@ async function run() {
 
     const nativeFetch = w.fetch;
     mockFetch(w, {
-      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1008" ? { ...bill, status: "Engrossed" } : bill)))),
+      // Moved since it was saved, and its record not refreshed at the last check: saved, changed and stale at once (J14).
+      "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (bill.bill_id === "HB1008"
+        ? { ...bill, status: "Engrossed", stale_since: "2027-01-06T12:00:00Z", stale_reason: "failed" } : bill)))),
       "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
     });
     w.loadBills();
@@ -3059,6 +3061,29 @@ async function run() {
     ok("...and in the bill view, with a way to mark it as seen",
       /^New since you saved HB 1008: Status changed from Introduced to Engrossed\. Mark as seen$/.test(spaces(view.querySelector(".saved-change")?.textContent)),
       spaces(view.querySelector(".saved-change")?.textContent));
+    // J14: the page's own print rules (display: none in @media print), applied to this saved, changed, stale bill.
+    const paperRules = [...d.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }) // a font host's sheet can't be read
+      .filter((rule) => rule.media?.mediaText === "print").flatMap((rule) => [...rule.cssRules]).filter((rule) => rule.style?.display === "none");
+    const offPaper = (element) => paperRules.some((rule) => element.closest(rule.selectorText));
+    const onPaper = (selector, root = view) => [...root.querySelectorAll(selector)].filter((element) => !offPaper(element)).length;
+    const probe = d.createElement("p");
+    probe.className = "editor-check";
+    view.append(probe);
+    ok("on paper, the bill leaves out what this device knows about the reader: the note of what changed since saving, Mark as seen, Save and editor checks (J14)",
+      paperRules.length > 0 && !!view.querySelector(".saved-change") && onPaper(".saved-change, [data-mark-seen], [data-save-bill], .editor-check") === 0,
+      onPaper(".saved-change, [data-mark-seen], [data-save-bill], .editor-check"));
+    probe.remove();
+    const stale = [...view.querySelectorAll(".record-notice")].find((notice) => /couldn't refresh this bill's record/.test(notice.textContent));
+    ok("...and keeps the public record: the stale-record warning, status, official link, check date and where the bill lives online",
+      !!stale && !offPaper(stale) && onPaper(".status-badge") > 0 && onPaper('a[data-source-kind="bill_page"]') > 0
+      && /Data checked/.test(view.querySelector(".print-source")?.textContent ?? "") && !offPaper(view.querySelector(".print-source")), stale?.textContent);
+    await closeBill();
+    const savedCard = cardOf("HB1008");
+    ok("...and a printed list leaves out each card's Saved and New marks and its Details cue, keeping its number, status, date and headline",
+      ["saved-chip", "new-chip", "card-cta"].every((name) => savedCard.querySelector(`.${name}`) && offPaper(savedCard.querySelector(`.${name}`)))
+      && [".bill-id", ".status-badge", ".card-date", ".card-headline"].every((selector) => !offPaper(savedCard.querySelector(selector))),
+      [...savedCard.querySelectorAll("*")].filter((element) => !offPaper(element) && element.children.length === 0).map((element) => element.className).join());
+    view = await openCard("HB1008");
     view.querySelector("[data-mark-seen]").click();
     ok("'Mark as seen' clears it, here and on the card",
       !view.querySelector(".saved-change") && !cardOf("HB1008")?.querySelector('.new-chip')

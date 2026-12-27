@@ -614,7 +614,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Check 320, 800, 1024 and 1400 CSS pixels, 100% and 200% text, both themes and system fonts. Assert element bounds and readable selected values in addition to page width. At 320×568 keyboard users can reach the ends of both previews.
   - **Needs** J04
 
-- [ ] **J14** · #136 · D2 · 3–6k · **Keep private reading state off printed sheets**
+- [x] **J14** · #136 · D2 · 3–6k · **Keep private reading state off printed sheets**
   - **P2 · S** · Observed under print media in styles.css:3862–3954. List print retains Saved and Details controls. A changed brief includes Mark as seen. Suppress device-specific badges, unread markers and controls in paper output while retaining official record warnings.
   - **Complete when** Inspect list and detail PDFs for a saved, changed and stale bill. Private state, controls, wage and drafts are absent. Public source, status, check date and stale warning survive. Check a two-page brief for clipping.
   - **Needs** J01, I01

@@ -4130,6 +4130,17 @@ svg {
     display: none !important;
   }
 
+  /* What this device knows about the reader stays off paper (roadmap J14): saved and unread marks, the note of
+     what changed since saving and its button, editor mode, and the card's "Details" cue. Official warnings print. */
+  .saved-chip,
+  .new-chip,
+  .card-cta,
+  .saved-change,
+  .editor-bar,
+  .editor-check {
+    display: none !important;
+  }
+
   /* Paper gets the whole history, including the dates folded away on screen. */
   .timeline .timeline-day[hidden] {
     display: block !important;
