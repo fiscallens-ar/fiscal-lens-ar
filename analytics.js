@@ -2,7 +2,7 @@
  * Privacy-first impact events.
  *
  * FiscalLens measures whether it is useful, not how many people it can count:
- * five named events, each with a few non-personal fields. Search text, wages,
+ * seven named events, each with a few non-personal fields. Search text, wages,
  * hours and anything typed into a report are never sent.
  *
  *   bill_opened     a bill's detail view opened        bill_id, category, source
@@ -10,7 +10,11 @@
  *                                                      bill_id, calculator, field
  *   link_copied     "Copy link" succeeded              bill_id, category
  *   source_clicked  an official arkleg link was opened bill_id, kind
- *   feedback_sent   a problem report was posted/emailed/copied bill_id, kind, method
+ *   report_draft_opened  a problem report opened as a GitHub issue or an email
+ *                   draft; whether it was then sent can't be seen  bill_id, kind, method
+ *   report_copied   a problem report's text was copied           bill_id, kind
+ *   report_copy_failed  copying it failed; the reader is asked to select it
+ *                                                      bill_id, kind
  *
  * Where events go: to a cookie-free analytics script that supports custom
  * events, if the page loads one (Umami's `umami.track` or Plausible's
@@ -28,7 +32,8 @@
 (function () {
   "use strict";
 
-  const EVENTS = new Set(["bill_opened", "calc_used", "link_copied", "source_clicked", "feedback_sent"]);
+  const EVENTS = new Set(["bill_opened", "calc_used", "link_copied", "source_clicked", "report_draft_opened", "report_copied",
+    "report_copy_failed"]);
   const FIELDS = new Set(["bill_id", "category", "source", "calculator", "field", "kind", "method"]);
   const recent = [];
 
@@ -55,7 +60,7 @@
 
   /**
    * Records one event. Returns true only if a provider accepted it.
-   * Unknown event names are refused, so a typo can't invent a sixth metric.
+   * Unknown event names are refused, so a typo can't invent a new metric.
    */
   function track(name, data) {
     if (!EVENTS.has(name)) return false;

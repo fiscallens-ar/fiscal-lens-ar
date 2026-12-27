@@ -4750,9 +4750,11 @@ async function run() {
     const post = view.querySelector(".report-post");
     ok("posting opens a prefilled public GitHub issue",
       post.href.startsWith("https://github.com/fiscallens-ar/fiscal-lens-ar/issues/new?title=") && post.target === "_blank");
+    const handed = []; // K15: a stand-in provider gets what a real one would
+    w.umami = { track: (name, payload) => { handed.push([name, payload]); } };
     post.click();
-    ok("feedback_sent is recorded with the part of the page and how it was sent, not the text",
-      JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "github" }));
+    ok("opening the GitHub draft records report_draft_opened with the part of the page and where it opened, not the text (K15)",
+      JSON.stringify(eventsOf(w, "report_draft_opened").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "github" }));
     // K03: the same report by email, for readers without a GitHub account.
     const email = view.querySelector(".report-email");
     const mail = new URL(email.href);
@@ -4760,8 +4762,8 @@ async function run() {
       mail.protocol === "mailto:" && mail.pathname === "ricefarmer1113@gmail.com"
       && `${mail.searchParams.get("subject")}\n\n${mail.searchParams.get("body")}` === reportText, email.href);
     email.click();
-    ok("...and that is recorded as feedback_sent (method 'email')",
-      JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "email" }));
+    ok("...and opening the email draft is recorded as report_draft_opened (method 'email')",
+      JSON.stringify(eventsOf(w, "report_draft_opened").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator", method: "email" }));
     const lines = reportText.split("\n").slice(2, 8).map((line) => line.split(":")[0]);
     const pageLink = reportText.match(/^FiscalLens page: (.+)$/m)?.[1] || "";
     ok("a report holds only the bill, the part of the page, its two public links, the check time and the text version: no search or saved bills",
@@ -4776,9 +4778,29 @@ async function run() {
       versioned.includes("Bill text version: Introduced of 2026-12-08, LegiScan document 3051234")
       && unversioned.includes("Bill text version: not in FiscalLens's record yet"), `${versioned} | ${unversioned}`);
     view.querySelector(".report-copy").click();
-    await until(() => eventsOf(w, "feedback_sent").at(-1)?.data.method === "copy");
-    ok("copying the report copies exactly the preview and records feedback_sent (method 'copy')",
-      copied === reportText && view.querySelector(".report-copy").textContent === "Report copied");
+    await until(() => eventsOf(w, "report_copied").length > 0);
+    ok("copying the report copies exactly the preview and records report_copied (K15)",
+      copied === reportText && view.querySelector(".report-copy").textContent === "Report copied"
+      && JSON.stringify(eventsOf(w, "report_copied").at(-1)?.data) === JSON.stringify({ bill_id: "HB1008", kind: "calculator" }));
+    const reportCopies = eventsOf(w, "report_copied").length;
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: () => w.Promise.reject(new w.Error("denied")) } });
+    d.execCommand = () => false;
+    view.querySelector(".report-copy").click();
+    await until(() => eventsOf(w, "report_copy_failed").length > 0);
+    delete d.execCommand;
+    Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: workingClipboard });
+    ok("...and a copy that fails records report_copy_failed instead, never a copy (K15)",
+      view.querySelector(".report-copy").textContent === "Couldn't copy: select the text and copy it"
+      && eventsOf(w, "report_copy_failed").length === 1 && eventsOf(w, "report_copied").length === reportCopies);
+    delete w.umami;
+    const quiet = w.navigator.globalPrivacyControl === true || w.navigator.doNotTrack === "1";
+    const reportsHanded = handed.filter(([name]) => name.startsWith("report_"));
+    ok(quiet ? "this browser asks not to be tracked, so the report actions reach no provider (K15)"
+      : "a provider gets the two drafts, the copy and the failed copy under names that claim no delivery, and never the words typed into the report (K15)",
+    JSON.stringify(reportsHanded.map(([name, payload]) => `${name}:${payload.method || ""}`))
+      === JSON.stringify(quiet ? [] : ["report_draft_opened:github", "report_draft_opened:email", "report_copied:", "report_copy_failed:"])
+      && !JSON.stringify([handed, w.FiscalLensAnalytics.recent]).includes("weekly figure")
+      && !w.FiscalLensAnalytics.events.some((name) => /sent|deliver/.test(name)), JSON.stringify(reportsHanded));
     view.querySelector("#report-details").dispatchEvent(new w.Event("input", { bubbles: true }));
     ok("editing after a preview hides it, so what is posted always matches what was shown", preview.hidden);
 
@@ -4791,17 +4813,17 @@ async function run() {
 
     type(w, $("#search"), "HB 9999");
     $('#empty-state [data-report-missing="HB9999"]').click();
-    ok("reporting a missing bill records feedback_sent (kind missing_bill)",
-      JSON.stringify(eventsOf(w, "feedback_sent").at(-1)?.data) === JSON.stringify({ bill_id: "HB9999", kind: "missing_bill", method: "github" }));
+    ok("reporting a missing bill records report_draft_opened (kind missing_bill)",
+      JSON.stringify(eventsOf(w, "report_draft_opened").at(-1)?.data) === JSON.stringify({ bill_id: "HB9999", kind: "missing_bill", method: "github" }));
     type(w, $("#search"), "");
     w.removeEventListener("click", blockNavigation);
   }
 
-  /* --- Analytics: five events, a few plain fields, and it can never break the page --- */
+  /* --- Analytics: seven events, a few plain fields, and it can never break the page --- */
   {
     const analytics = w.FiscalLensAnalytics;
     const allowedFields = ["bill_id", "category", "source", "calculator", "field", "kind", "method"];
-    ok("there are exactly five events", analytics.events.join() === "bill_opened,calc_used,link_copied,source_clicked,feedback_sent");
+    ok("there are exactly seven events", analytics.events.join() === "bill_opened,calc_used,link_copied,source_clicked,report_draft_opened,report_copied,report_copy_failed");
     ok("everything recorded in this visit used only those events and fields",
       analytics.recent.length > 0 && analytics.recent.every((event) => analytics.events.includes(event.name)
         && Object.keys(event.data).every((key) => allowedFields.includes(key))));
@@ -4811,7 +4833,8 @@ async function run() {
     const last = analytics.recent.at(-1).data;
     ok("unknown fields are dropped and long values cut to 64 characters",
       !("wage" in last) && last.bill_id.length === 64 && last.source === "list");
-    ok("with no provider on the page (today), tracking sends nothing", analytics.track("bill_opened", { bill_id: "HB1008" }) === false);
+    ok("with no provider on the page (today), tracking sends nothing, report events included",
+      analytics.track("bill_opened", { bill_id: "HB1008" }) === false && analytics.track("report_draft_opened", { bill_id: "HB1008", kind: "summary", method: "email" }) === false);
     const optedOut = w.navigator.globalPrivacyControl === true || w.navigator.doNotTrack === "1";
     const sent = [];
     w.umami = { track: (name, payload) => { sent.push([name, payload]); } };
@@ -4822,8 +4845,9 @@ async function run() {
       : accepted === true && sent.length === 1 && sent[0][0] === "link_copied" && sent[0][1].bill_id === "HB1008");
     Object.defineProperty(w.navigator, "globalPrivacyControl", { configurable: true, value: true });
     sent.length = 0;
-    ok("Global Privacy Control stops sending, even with a provider loaded",
-      analytics.track("link_copied", { bill_id: "HB1008" }) === false && sent.length === 0);
+    ok("Global Privacy Control stops sending, even with a provider loaded, report events included",
+      analytics.track("link_copied", { bill_id: "HB1008" }) === false && analytics.track("report_copied", { bill_id: "HB1008", kind: "summary" }) === false
+      && sent.length === 0);
     delete w.navigator.globalPrivacyControl;
     w.umami = { track: () => { throw new Error("blocked"); } };
     let threw = false;

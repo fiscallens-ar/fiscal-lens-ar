@@ -227,7 +227,7 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save b
 
 ## 3. Usage events (privacy-first)
 
-`analytics.js` defines exactly five events. Each carries a few short labels, never what a person typed.
+`analytics.js` defines exactly seven events. Each carries a few short labels, never what a person typed.
 
 | Event | When | Fields |
 |---|---|---|
@@ -235,12 +235,14 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save b
 | `calc_used` | The calculator changed. Recorded once after a 1.2 s pause, or when the view closes. | `bill_id`, `calculator`, `field` (which input, not its value) |
 | `link_copied` | "Copy link" worked | `bill_id`, `category` |
 | `source_clicked` | An official link was opened | `bill_id`, `kind` (`bill_page` or `bill_text`) |
-| `feedback_sent` | A problem report was posted, emailed or copied | `bill_id`, `kind`, `method` (`github`, `email` or `copy`) |
+| `report_draft_opened` | A problem report opened as a prefilled GitHub issue or email. Whether it was then sent can't be seen, so this counts drafts, not reports. | `bill_id`, `kind`, `method` (`github` or `email`) |
+| `report_copied` | A problem report's text was copied | `bill_id`, `kind` |
+| `report_copy_failed` | Copying it failed, and the button asked the reader to select the text | `bill_id`, `kind` |
 
 **Never sent:** search text, wages, hours, report text, or anything else a person typed.
 
 **Guards built into the code:**
-- **Fixed names.** An unknown event name is refused, so a typo can't create a sixth metric.
+- **Fixed names.** An unknown event name is refused, so a typo can't create a new metric.
 - **Fixed fields.** Unknown fields are dropped, and values are cut to 64 characters.
 - **Do Not Track and Global Privacy Control.** With either on, nothing is handed to a provider.
 - **Providers can't break the page.** A provider that is blocked, missing or throws an error is ignored silently.

@@ -2066,7 +2066,7 @@ emptyState.addEventListener("click", (event) => {
     return;
   }
   const missing = event.target.closest("[data-report-missing]");
-  if (missing) trackEvent("feedback_sent", { bill_id: missing.dataset.reportMissing, kind: "missing_bill", method: "github" });
+  if (missing) trackEvent("report_draft_opened", { bill_id: missing.dataset.reportMissing, kind: "missing_bill", method: "github" });
 });
 
 /**
@@ -3409,11 +3409,12 @@ modalContent.addEventListener("click", (event) => {
     return;
   }
   if (event.target.closest(".report-post")) {
-    trackEvent("feedback_sent", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "github" });
+    // Only the draft is seen opening, not whether it is sent (roadmap K15).
+    trackEvent("report_draft_opened", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "github" });
     return;
   }
   if (event.target.closest(".report-email")) {
-    trackEvent("feedback_sent", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "email" });
+    trackEvent("report_draft_opened", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "email" });
     return;
   }
   const copyContact = event.target.closest(".contact-copy");
@@ -3428,7 +3429,7 @@ modalContent.addEventListener("click", (event) => {
     const text = modalContent.querySelector(".report-text")?.textContent || "";
     copyText(text).then((copied) => {
       flashButton(copyReport, copied ? "Report copied" : "Couldn't copy: select the text and copy it");
-      if (copied) trackEvent("feedback_sent", { bill_id: bill.bill_id, kind: reportKindChosen(), method: "copy" });
+      trackEvent(copied ? "report_copied" : "report_copy_failed", { bill_id: bill.bill_id, kind: reportKindChosen() });
     });
   }
 });

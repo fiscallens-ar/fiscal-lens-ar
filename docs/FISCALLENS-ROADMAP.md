@@ -687,7 +687,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Generate short, long, identical-title and character-escaping fixtures. Each preview opens with distinguishing context and ends at a word boundary without breaking entities. No canonical changes. Inspect generated markup without claiming a ranking improvement.
   - **Needs** K07
 
-- [ ] **K15** · #143 · D2 · 3–6k · **Count report actions accurately without adding tracking**
+- [x] **K15** · #143 · D2 · 3–6k · **Count report actions accurately without adding tracking**
   - **P3 · S** · Observed at analytics.js and app.js report handlers. feedback_sent is triggered by opening a draft or copying text. Distinguish the observable action from delivery in event names, tests and docs/DATA-AND-ANALYTICS.md. Keep providers optional and payloads bounded.
   - **Complete when** With stub providers verify draft, email and copy events make no delivery claim, failed copy is distinct and typed details never enter payloads. Confirm opt-out and missing-provider behavior without configuring a service.
   - **Needs** K03
