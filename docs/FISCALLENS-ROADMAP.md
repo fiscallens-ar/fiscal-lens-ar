@@ -342,7 +342,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Inspect the top example and calculator together. Readers can tell whose cost is shown, why 6.2% plus 1.45% is illustrative and why 2028 could differ. $3,900 gross remains separate from the $298.35 employer illustration. No take-home estimate.
   - **Needs** E01
 
-- [ ] **E12** · #133 · D2 · 3–6k · **Keep slider and typed schedules consistent**
+- [x] **E12** · #133 · D2 · 3–6k · **Keep slider and typed schedules consistent**
   - **P2 · S** · Observed at app.js:3730–3763,3845–3871. $14.99 and 30.5 hours appear as 15 and 31 on ranges. Zero hours appears as 10. Align allowed values or mark preset controls as separate shortcuts. Offer decimal hours input and expose the actual selection to assistive technology.
   - **Complete when** Test zero, fractional, minimum and maximum fields with keyboard, pointer, blur, reset and bill switching. Range text and displayed result never imply different schedules. Keep the E04 physical-device check separate.
   - **Needs** E03

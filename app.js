@@ -4488,9 +4488,12 @@ function renderMinWageCalculator(bill, mountElement) {
   const state = calculatorState.min_wage;
   const defaults = CALCULATOR_DEFAULTS.min_wage;
   const FLOOR = calc.newMinimum;
-  const WAGE_RANGE = { min: calc.currentMinimum, max: 20 };
-  const HOURS_RANGE = { min: 10, max: 40 };
-  const sliderValue = (raw, field, range, fallback) => clamp(readAmount(raw, field).value ?? fallback, range.min, range.max);
+  // The sliders span every amount the estimate tells apart: it counts at most 80 hours, and any wage from the new
+  // minimum up gives $0. Drags and keys move by `step`; the inputs' own step is a cent or a hundredth of an hour,
+  // the units the estimate uses, so a typed $14.99 or 30.5 hours sits exactly where it is (E12).
+  const WAGE_RANGE = { min: 0, max: 20, step: 0.25 };
+  const HOURS_RANGE = { min: 0, max: 80, step: 1 };
+  const sliderValue = (raw, field, range) => clamp((readAmount(raw, field).hundredths ?? Number(defaults[field]) * 100) / 100, range.min, range.max);
 
   mountElement.innerHTML = `
     <section class="calculator">
@@ -4507,8 +4510,8 @@ function renderMinWageCalculator(bill, mountElement) {
             <input id="current-wage" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
               aria-describedby="current-wage-error" value="${escapeAttribute(state.wage)}">
           </div>
-          <input id="current-wage-range" type="range" min="${WAGE_RANGE.min}" max="${WAGE_RANGE.max}" step="0.25"
-            value="${sliderValue(state.wage, "wage", WAGE_RANGE, WAGE_RANGE.min)}" aria-label="Current hourly wage slider">
+          <input id="current-wage-range" type="range" min="${WAGE_RANGE.min}" max="${WAGE_RANGE.max}" step="0.01"
+            value="${sliderValue(state.wage, "wage", WAGE_RANGE)}" aria-label="Current hourly wage slider">
         </div>
         <p class="calc-error" id="current-wage-error" hidden></p>
       </div>
@@ -4516,11 +4519,11 @@ function renderMinWageCalculator(bill, mountElement) {
         <label for="hours-worked">Hours worked per week</label>
         <div class="calc-control">
           <div class="calc-affix calc-affix--plain">
-            <input id="hours-worked" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
+            <input id="hours-worked" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
               aria-describedby="hours-worked-error" value="${escapeAttribute(state.hours)}">
           </div>
-          <input id="hours-worked-range" type="range" min="${HOURS_RANGE.min}" max="${HOURS_RANGE.max}" step="1"
-            value="${sliderValue(state.hours, "hours", HOURS_RANGE, HOURS_RANGE.max)}" aria-label="Hours worked per week slider">
+          <input id="hours-worked-range" type="range" min="${HOURS_RANGE.min}" max="${HOURS_RANGE.max}" step="0.01"
+            value="${sliderValue(state.hours, "hours", HOURS_RANGE)}" aria-label="Hours worked per week slider">
         </div>
         <p class="calc-error" id="hours-worked-error" hidden></p>
       </div>
@@ -4569,6 +4572,9 @@ function renderMinWageCalculator(bill, mountElement) {
     // show once tidied, so what's on screen always matches what was calculated.
     const wage = typedWage.value === undefined ? null : typedWage.hundredths / 100;
     const hours = typedHours.value === undefined ? null : typedHours.hundredths / 100;
+    // A slider says what the estimate uses, not where its thumb is: past 80 hours, or above $20, the thumb waits at the end.
+    wageRange.setAttribute("aria-valuetext", wage === null ? "Not set" : `${money(wage)} an hour`);
+    hoursRange.setAttribute("aria-valuetext", hours === null ? "Not set" : `${hours} hours a week${hours > 80 ? ", counted as 80" : ""}`);
 
     if (wage === null || hours === null) {
       ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].forEach((id) => out(id, EMPTY_RESULT));
@@ -4602,20 +4608,39 @@ function renderMinWageCalculator(bill, mountElement) {
   };
 
   // Text field -> slider (never the reverse while typing, so the cursor isn't hijacked).
-  const bindPair = (textInput, rangeInput, key, formatOnBlur) => {
+  const bindPair = (textInput, rangeInput, key, range, formatOnBlur) => {
     textInput.addEventListener("input", () => {
       state[key] = textInput.value;
-      const { value } = readAmount(textInput.value, key);
-      if (value !== undefined) rangeInput.value = String(clamp(value, Number(rangeInput.min), Number(rangeInput.max)));
+      const { hundredths } = readAmount(textInput.value, key);
+      if (hundredths !== undefined) rangeInput.value = String(clamp(hundredths / 100, range.min, range.max));
       update();
       noteCalculatorUse(bill, key);
     });
     // Slider -> text field: safe, because focus is on the slider, not the text.
-    rangeInput.addEventListener("input", () => {
+    const fromSlider = (value) => {
+      rangeInput.value = String(clamp(value, range.min, range.max));
       textInput.value = formatOnBlur(Number(rangeInput.value));
       state[key] = textInput.value;
       update();
       noteCalculatorUse(bill, key);
+    };
+    // A drag goes to the step nearest the pointer. Anything else, a key or a screen reader's swipe, nudges the slider
+    // by its own tiny step, so it goes on one whole step that way: from a typed $14.99, Up is $15.00 and Down $14.75.
+    // The text field still holds where the slider was.
+    let dragging = false;
+    rangeInput.addEventListener("pointerdown", () => {
+      dragging = true;
+      const done = () => { dragging = false; };
+      addEventListener("pointerup", done, { once: true });
+      addEventListener("pointercancel", done, { once: true });
+    });
+    rangeInput.addEventListener("input", () => {
+      const at = Number(rangeInput.value) / range.step;
+      const typed = readAmount(textInput.value, key).hundredths;
+      const was = typed === undefined ? at : clamp(typed / 100, range.min, range.max) / range.step;
+      const next = dragging || at === was ? Math.round(at)
+        : at > was ? Math.max(Math.round(at), Math.floor(was + 1e-9) + 1) : Math.min(Math.round(at), Math.ceil(was - 1e-9) - 1);
+      fromSlider(next * range.step);
     });
     // Tidy formatting only once the user is done, and only for valid values, then
     // recalculate from exactly what the field now shows.
@@ -4628,15 +4653,15 @@ function renderMinWageCalculator(bill, mountElement) {
     });
   };
 
-  bindPair(wageText, wageRange, "wage", (value) => value.toFixed(2));
-  bindPair(hoursText, hoursRange, "hours", (value) => String(value));
+  bindPair(wageText, wageRange, "wage", WAGE_RANGE, (value) => value.toFixed(2));
+  bindPair(hoursText, hoursRange, "hours", HOURS_RANGE, (value) => String(value));
 
   mountElement.querySelector(".calc-reset").addEventListener("click", () => {
     Object.assign(state, defaults);
     wageText.value = defaults.wage;
     hoursText.value = defaults.hours;
-    wageRange.value = String(sliderValue(defaults.wage, "wage", WAGE_RANGE, WAGE_RANGE.min));
-    hoursRange.value = String(sliderValue(defaults.hours, "hours", HOURS_RANGE, HOURS_RANGE.max));
+    wageRange.value = String(sliderValue(defaults.wage, "wage", WAGE_RANGE));
+    hoursRange.value = String(sliderValue(defaults.hours, "hours", HOURS_RANGE));
     update();
     noteCalculatorUse(bill, "reset");
   });

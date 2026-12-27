@@ -663,6 +663,81 @@ async function run() {
   cardOf("HB1008").click();
   await wait(40);
   ok("calculator keeps typed values after reopening", content.querySelector("#hours-worked").value === "20");
+
+  /* --- E12: a slider and its field always describe the same week ------------------- */
+  {
+    const field = { wage: content.querySelector("#current-wage"), hours: content.querySelector("#hours-worked") };
+    const slider = { wage: content.querySelector("#current-wage-range"), hours: content.querySelector("#hours-worked-range") };
+    const said = (name) => slider[name].getAttribute("aria-valuetext");
+    // What the browser does for a key or a screen reader's swipe: moves the slider by its own step (or, for Page Up,
+    // a tenth of its length), then fires input. A drag sets the value under the pointer between pointerdown and pointerup.
+    const move = (name, value) => { slider[name].value = String(value); slider[name].dispatchEvent(new w.Event("input", { bubbles: true })); };
+    const nudge = (name, by) => move(name, Number(slider[name].value) + by);
+    const both = () => `${field.wage.value} ${slider.wage.value} "${said("wage")}" / ${field.hours.value} ${slider.hours.value} "${said("hours")}" / ${out("weekly-change")}`;
+    type(w, field.wage, "14.99");
+    type(w, field.hours, "30.5");
+    ok("a typed $14.99 and 30.5 hours sit exactly there on the sliders, which say so to screen readers (E12)",
+      slider.wage.value === "14.99" && slider.hours.value === "30.5" && said("wage") === "$14.99 an hour" && said("hours") === "30.5 hours a week"
+      && out("weekly-change") === "$0.31", both());
+    nudge("wage", 0.01);
+    ok("from $14.99, Up on the slider (a cent, its own step) goes on to the next quarter, $15.00, and the field follows",
+      field.wage.value === "15.00" && slider.wage.value === "15", both());
+    nudge("wage", -0.01);
+    nudge("wage", -0.01);
+    nudge("hours", -0.01);
+    ok("...Down twice is $14.50, and from 30.5 hours Down is 30, so a key or a swipe never sticks", field.wage.value === "14.50"
+      && field.hours.value === "30" && slider.hours.value === "30" && said("hours") === "30 hours a week", both());
+    nudge("hours", 8);
+    move("wage", 0);
+    ok("Page Up adds a tenth of the slider, 8 hours, and Home takes the wage to $0.00, which the estimate uses: $15.00 x 38",
+      field.hours.value === "38" && field.wage.value === "0.00" && slider.wage.value === "0" && said("wage") === "$0.00 an hour" && out("weekly-change") === "$570.00", both());
+    move("wage", 20);
+    ok("End is $20.00, and $0.00 a week", field.wage.value === "20.00" && out("weekly-change") === "$0.00", both());
+    slider.wage.dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
+    move("wage", 13.37);
+    move("wage", 13.3);
+    ok("a drag goes to the quarter nearest the pointer: $13.37, then $13.30, are both $13.25, so the thumb doesn't run ahead",
+      field.wage.value === "13.25" && slider.wage.value === "13.25", both());
+    slider.wage.dispatchEvent(new w.PointerEvent("pointerup", { bubbles: true }));
+    slider.hours.dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
+    move("hours", 37.6);
+    w.dispatchEvent(new w.PointerEvent("pointerup")); // let go off the slider
+    ok("...and to the nearest whole hour: 37.6 is 38", field.hours.value === "38" && slider.hours.value === "38", both());
+    nudge("wage", 0.01);
+    nudge("hours", 0.01);
+    ok("once let go, even off the slider, a nudge moves a whole step again", field.wage.value === "13.50" && field.hours.value === "39", both());
+    type(w, field.hours, "0");
+    ok("zero hours sits at the slider's start, not at 10, and gives $0.00", slider.hours.value === "0" && said("hours") === "0 hours a week" && out("weekly-change") === "$0.00", both());
+    type(w, field.wage, "11");
+    type(w, field.hours, "168");
+    ok("168 hours, a whole week, waits at 80, the most the estimate counts, and the slider says so",
+      slider.hours.value === "80" && said("hours") === "168 hours a week, counted as 80" && out("weekly-change") === "$320.00"
+      && /capped at 80/.test(content.querySelector("#wage-note").textContent), both());
+    type(w, field.wage, "1000");
+    ok("$1,000 an hour waits at $20 and gives $0.00, as $20 does", slider.wage.value === "20" && said("wage") === "$1,000.00 an hour" && out("weekly-change") === "$0.00", both());
+    type(w, field.wage, "12.5o");
+    ok("a field that isn't a number yet: the slider says not set, as the result shows none", said("wage") === "Not set" && out("weekly-change") === "—", both());
+    type(w, field.wage, "11");
+    type(w, field.hours, "30.255");
+    field.hours.dispatchEvent(new w.Event("blur"));
+    ok("30.255 hours tidies to 30.26 on leaving the field, and the slider is on 30.26 too", field.hours.value === "30.26" && slider.hours.value === "30.26" && said("hours") === "30.26 hours a week", both());
+    ok("the hours field asks phones for a keypad with a decimal point", field.hours.inputMode === "decimal");
+    type(w, field.hours, "30.5");
+    d.querySelector("#modal-close").click();
+    await wait(60);
+    cardOf("HB1014").click();
+    await wait(40);
+    d.querySelector("#modal-close").click();
+    await wait(60);
+    cardOf("HB1008").click();
+    await wait(40);
+    const again = content.querySelector("#hours-worked-range");
+    ok("after another bill, 30.5 hours is still 30.5 on the slider", content.querySelector("#hours-worked").value === "30.5" && again.value === "30.5"
+      && again.getAttribute("aria-valuetext") === "30.5 hours a week", `${content.querySelector("#hours-worked").value} ${again.value}`);
+    content.querySelector(".calc-reset").click();
+    ok("Reset puts both sliders back on $11.00 and 40 hours, and says so", content.querySelector("#current-wage-range").value === "11" && again.value === "40"
+      && content.querySelector("#current-wage-range").getAttribute("aria-valuetext") === "$11.00 an hour" && again.getAttribute("aria-valuetext") === "40 hours a week");
+  }
   d.querySelector("#modal-close").click();
   await wait(60);
 
