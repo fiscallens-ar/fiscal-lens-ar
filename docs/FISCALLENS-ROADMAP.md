@@ -403,7 +403,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Test SB14, SB 14, SB1, delayed, overdue, unavailable and newly arrived fixtures. A local exact hit supersedes yesterday’s gap, a filtered-out hit keeps its filter recovery and similar numbers cannot impersonate a missing ID.
   - **Needs** A07, F08
 
-- [ ] **F13** · #137 · D2 · 3–6k · **Give first-time readers a useful starting point**
+- [x] **F13** · #137 · D2 · 3–6k · **Give first-time readers a useful starting point**
   - **P2 · S** · Opportunity at index.html topbar and ledger heading. At 320×640 the inactive Sunday Brief is prominent, the guide is below the list and no bill is visible initially. Put a short independent-project and AI scope line with guide, results jump and calculator discovery near search. Use existing filters, keeping stale warnings visible.
   - **Complete when** At 320px keyboard and touch users can reach the first answer directly, identify the session and open the guide. A calculator shortcut follows the available count and disappears at zero. The prelaunch notice remains reachable without suggesting signup.
 

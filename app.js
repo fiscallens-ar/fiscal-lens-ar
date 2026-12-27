@@ -145,6 +145,8 @@ const dataNoticeRetry = document.querySelector("#data-notice-retry");
 
 const controlBar = document.querySelector(".control-bar");
 const listSection = grid.closest("section");
+const calculatorShortcut = document.querySelector("#calculator-shortcut");
+const jumpToBills = document.querySelector("#jump-to-bills");
 const filterToggle = document.querySelector("#filter-toggle");
 const filterCount = document.querySelector("#filter-count");
 const filterPanel = document.querySelector("#filter-panel");
@@ -1852,6 +1854,11 @@ function renderBills({ handoff = false } = {}) {
   resultsCount.textContent = reviewStatus || (savedOnly
     ? `${shown} saved ${count === 1 ? "bill" : "bills"}`
     : `${shown} ${count === 1 ? "bill" : "bills"} found`);
+  // A first visit's calculator shortcut (F13) counts the bills whose calculator is available now; with none, or with
+  // the filter already on, it goes.
+  const calculators = bills.filter((bill) => bill.calculator).length;
+  calculatorShortcut.hidden = calculators === 0 || calculatorFilter.value !== "All";
+  calculatorShortcut.textContent = calculators === 1 ? "Show the bill with a calculator" : `Show the ${calculators} bills with a calculator`;
   renderSearchNote(search);
   renderEmptyState(search, queryMatches);
   renderSavedNote();
@@ -3999,6 +4006,19 @@ searchInput.addEventListener("keydown", (event) => {
     renderBills();
     revealResults();
   });
+});
+// A first visit's ways in (F13): the list's own calculator filter, and a jump that lands on the first bill, below
+// the search bar, with focus on it, so the next Tab goes on through the list.
+calculatorShortcut.addEventListener("click", () => {
+  calculatorFilter.value = "Calculator";
+  calculatorFilter.dispatchEvent(new Event("change"));
+});
+jumpToBills.addEventListener("click", (event) => {
+  const first = grid.querySelector(".card-open");
+  if (!first) return; // no list yet: the link's own jump goes to the list's place
+  event.preventDefault();
+  window.scrollTo(0, window.scrollY + grid.getBoundingClientRect().top - controlBar.offsetHeight - 8);
+  first.focus({ preventScroll: true });
 });
 // Keep focus in the field while pressing Clear, so it doesn't collapse mid-click.
 clearSearch.addEventListener("mousedown", (event) => event.preventDefault());

@@ -2699,6 +2699,33 @@ svg {
   background: var(--navy-tint);
 }
 
+/* ---- A first visit's bearings (roadmap F13) ---------------------------------
+   Under the index heading, before the session: who runs the list and what AI wrote, then three ways in. */
+.first-visit {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+
+.first-visit p {
+  max-width: 72ch;
+  margin: 0;
+}
+
+.first-visit p + p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-top: 4px;
+}
+
+.first-visit-ways a {
+  display: inline-flex;
+  min-height: 24px; /* the same tap target as the link buttons beside them */
+  align-items: center;
+}
+
 /* ---- Session dates (roadmap C02) -------------------------------------------
    One line on where the session stands, with the official dates folded away. */
 .session-banner {
@@ -3775,9 +3802,13 @@ svg {
     width: calc(100% - 28px);
   }
 
+  /* Quiet on a phone (roadmap F13): the brief it announces is still to come, so the list gets the first look. */
   .newsletter-trigger {
     min-height: 36px;
-    padding: 0 12px;
+    border-color: transparent;
+    padding: 0 8px;
+    background: transparent;
+    color: var(--muted);
     font-size: .75rem;
   }
 

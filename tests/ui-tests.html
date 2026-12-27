@@ -741,6 +741,56 @@ async function run() {
   d.querySelector("#modal-close").click();
   await wait(60);
 
+  /* --- F13: a first visit's bearings, on a 320 x 640 screen ---------------------- */
+  {
+    frame.style.width = "320px";
+    frame.style.height = "640px";
+    await wait(60);
+    w.scrollTo(0, 0);
+    await wait(30);
+    const bearings = $(".first-visit");
+    const ways = [...bearings.querySelectorAll("a, button")];
+    const onFirstScreen = (element) => !!element && boxOf(element).top >= 0 && boxOf(element).bottom <= w.innerHeight;
+    ok("a first visit reads who runs the list and what AI wrote, by the search, with the guide on the first screen (F13)",
+      spaces(bearings.querySelector("p").textContent) === "An independent project, not part of the Arkansas Legislature. AI writes the plain-English summaries, and each bill links its official record."
+      && ways[0].getAttribute("href") === "./guide.html" && ways[0].textContent === "How Arkansas bills work" && onFirstScreen(ways[0])
+      && boxOf(bearings).top > boxOf($(".ledger-heading h1")).bottom && boxOf(bearings).bottom < boxOf($("#session-banner")).top,
+      JSON.stringify(boxOf(ways[0])));
+    ok("...and which session this is, on the same screen", /96th General Assembly/.test($("#session-banner").textContent) && boxOf($("#session-banner")).top < w.innerHeight - 40,
+      `${boxOf($("#session-banner")).top} of ${w.innerHeight}`);
+    const brief = $("#newsletter-trigger");
+    ok("the Sunday Brief's button is quiet on a phone: no box, muted text, and still there",
+      w.getComputedStyle(brief).backgroundColor === "rgba(0, 0, 0, 0)" && w.getComputedStyle(brief).borderTopColor === "rgba(0, 0, 0, 0)"
+      && w.getComputedStyle(brief).color === w.getComputedStyle(bearings).color && onFirstScreen(brief), w.getComputedStyle(brief).backgroundColor);
+    const jump = $("#jump-to-bills");
+    jump.focus();
+    jump.click();
+    await wait(30);
+    const firstCard = d.querySelector("#bill-grid .bill-card");
+    ok("'Go to the bills' lands on the first bill, below the search bar, with focus on it for the next Tab",
+      d.activeElement === firstCard?.querySelector(".card-open") && boxOf(firstCard).top >= boxOf($(".control-bar")).bottom - 1 && onFirstScreen(firstCard.querySelector(".bill-id"))
+      && !new URL(w.location).hash, `${d.activeElement?.className} ${boxOf(firstCard).top} ${boxOf($(".control-bar")).bottom}`);
+    w.scrollTo(0, 0);
+    await wait(30);
+    const shortcut = $("#calculator-shortcut");
+    const withCalculator = data.filter((bill) => w.eval(`bills.find((each) => each.bill_id === ${JSON.stringify(bill.bill_id)})?.calculator`)).map((bill) => bill.bill_id);
+    ok("the calculator shortcut counts the bills with a calculator now, here one, and says what it does",
+      !shortcut.hidden && withCalculator.join() === "HB1008" && shortcut.textContent === "Show the bill with a calculator" && onFirstScreen(shortcut), `${shortcut.textContent} ${withCalculator}`);
+    shortcut.click();
+    await until(() => cardsShown(d).join() === "HB1008");
+    ok("...and uses the list's own calculator filter, in the address too, brings that bill into sight, then steps aside while it's on",
+      $("#calculator-filter").value === "Calculator" && new URL(w.location).searchParams.get("tools") === "calculator" && inSight(cardOf("HB1008"))
+      && shortcut.hidden, `${w.location.search} ${JSON.stringify(boxOf(cardOf("HB1008")))}`);
+    change($("#calculator-filter"), "All");
+    await until(() => allListed());
+    ok("...and comes back when the filter is off", !shortcut.hidden);
+    frame.style.width = "";
+    frame.style.height = "";
+    await wait(60);
+    w.scrollTo(0, 0);
+    await wait(30);
+  }
+
   /* --- Get updates: honest, collects nothing ----------------------- */
   const trigger = d.querySelector("#newsletter-trigger");
   const panel = d.querySelector("#newsletter");
@@ -1630,6 +1680,7 @@ async function run() {
       return seen;
     };
     const amended = await tryHB1008({ summary_text_id: 9999999 }, (bill) => bill.summary_text_id === 9999999);
+    ok("with no calculator available, the first-visit shortcut to one goes (F13)", $("#calculator-shortcut").hidden);
     ok("an amended text switches the calculator off, takes it out of the calculator filter and says why",
       amended.filtered === "" && !amended.calculator && /Not worked out yet/.test(amended.soWhat)
       && /^The calculator for HB 1008 is off\. A person checked it against the bill as filed on November 20, 2026, but the bill's text has changed since\./.test(amended.off), amended.off);
