@@ -749,7 +749,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** With a fixed clock test slight and large future skew, wrong year, invalid cadence, pending and stale count mismatches, valid no-change and recovery. Broken data cannot look fresh or close an alert. Mock the issue API.
   - **Needs** A08, L02
 
-- [ ] **L13** · #140 · D3 · 6–12k · **Verify generated files on ordinary changes too**
+- [x] **L13** · #140 · D3 · 6–12k · **Verify generated files on ordinary changes too**
   - **P2 · M** · Preventive. Current outputs match, but .github/workflows/checks.yml validates JSON without rebuilding generated content. Rebuild static bills, plain index, feed and sitemap in a temporary directory and compare normalized files, IDs and local anchors. Report the generator to rerun. Do not contact the state in CI.
   - **Complete when** A changed review, orphan page, missing sitemap entry or broken internal guide anchor fails a fixture. A clean checkout is deterministic under LF and CRLF. The check leaves the worktree unchanged and runs in the shared checks job.
   - **Needs** K07, I06

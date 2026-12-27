@@ -39,6 +39,11 @@ jobs:
       - name: Validate bill data
         run: python scripts/validate_bills.py data/bills.json --meta data/meta.json --details data/details
 
+      # The plain list, the feed, the bill pages and the sitemap are built from the data. A commit that changes one
+      # without the other (a template, a review, the data by hand) fails here, naming the generator to rerun (L13).
+      - name: Generated pages match their data
+        run: python scripts/check_generated.py
+
       - name: Python unit tests
         run: python -m unittest discover -s tests -v
 
