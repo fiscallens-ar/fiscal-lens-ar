@@ -3249,6 +3249,105 @@ async function run() {
   }
   localStorage.removeItem(SAVED_KEY);
 
+  /* --- Two tabs, one saved list (I11) ------------------------------------------------- */
+  {
+    w.eval("loadSavedBills(); updateViewSwitch(); renderBills();"); // from what's stored now: nothing
+    const openTab = (src) => new Promise((resolve) => {
+      const box = document.createElement("iframe");
+      box.style.cssText = "position:absolute;left:-9999px;width:390px;height:844px;border:0";
+      box.addEventListener("load", () => resolve(box), { once: true });
+      box.src = src;
+      document.body.appendChild(box);
+    });
+    const tab = await openTab("../index.html");
+    const b = tab.contentWindow;
+    await until(() => b.eval("listReady && bills.length > 0"));
+    const toggleIn = (win, id) => win.eval(`toggleSaved(bills.find((bill) => bill.bill_id === ${JSON.stringify(id)}))`); // what Save and Remove call
+    const savedIn = (win) => win.eval("[...savedBills.keys()].sort().join()");
+    const count = (win) => win.document.querySelector("#saved-count").textContent;
+    const stored = () => JSON.parse(localStorage.getItem(SAVED_KEY) ?? '{"bills":{}}').bills;
+    toggleIn(b, "HB1008");
+    await until(() => savedIn(w) === "HB1008");
+    let view = await openCard("SB9");
+    view.querySelector("[data-save-bill]").click();
+    await closeBill();
+    await until(() => savedIn(b) === "HB1008,SB9");
+    ok("two tabs save different bills, and each tab's list and count show both (I11)",
+      Object.keys(stored()).sort().join() === "HB1008,SB9" && count(w) === "2" && count(b) === "2" && !$("#view-switch").hidden, `${savedIn(w)} / ${savedIn(b)}`);
+    toggleIn(b, "HB1008");
+    await until(() => savedIn(w) === "SB9");
+    ok("...removing one in the other tab takes it off this tab's card and count too",
+      count(w) === "1" && !cardOf("HB1008").querySelector(".saved-chip") && !!cardOf("SB9").querySelector(".saved-chip"), savedIn(w));
+
+    // The test page writes as another tab would, and this tab acts in the same moment, before it hears of it.
+    localStorage.removeItem(SAVED_KEY);
+    toggleIn(w, "HB1014");
+    ok("a save in a tab that hasn't yet heard of a clear in another keeps the clear: only the new bill is stored",
+      Object.keys(stored()).join() === "HB1014", Object.keys(stored()).join());
+    await until(() => savedIn(w) === "HB1014" && savedIn(b) === "HB1014");
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ session: "2027R", bills: { HB1014: { ...stored().HB1014, status: "Prefiled" } } }));
+    toggleIn(w, "HB1018");
+    ok("...and doesn't write back its own copy of another bill, so a change the other tab hasn't seen stays unread",
+      stored().HB1014?.status === "Prefiled" && !!stored().HB1018, JSON.stringify(stored().HB1014));
+    await until(() => w.eval("savedBills.get('HB1014')?.status") === "Prefiled");
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ session: "2027R", bills: { ...stored(),
+      SB11: { savedAt: 1, status: "Prefiled", lastActionDate: "", lastAction: "", summary: "", textId: "" } } }));
+    toggleIn(w, "SB11");
+    ok("...and Save, pressed on a bill another tab saved a moment ago, keeps that tab's copy, so what moved since then still shows",
+      stored().SB11?.savedAt === 1 && stored().SB11.status === "Prefiled", JSON.stringify(stored().SB11));
+    await until(() => savedIn(w) === "HB1014,HB1018,SB11" && savedIn(b) === "HB1014,HB1018,SB11");
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ session: "2027R", bills: { HB1018: stored().HB1018 } }));
+    w.eval("markSeen(bills.find((bill) => bill.bill_id === 'HB1014'))");
+    ok("...and Mark as seen on a bill another tab just removed doesn't bring it back", Object.keys(stored()).join() === "HB1018", Object.keys(stored()).join());
+
+    const about = await openTab("../about.html");
+    const aboutSays = () => spaces(about.contentDocument.querySelector("#storage-status").textContent);
+    await until(() => savedIn(w) === "HB1018");
+    ok("About, opened in a third tab, lists the saved bills", /your saved bills/.test(aboutSays()), aboutSays());
+    about.contentDocument.querySelector("#clear-storage").click();
+    await until(() => savedIn(w) === "" && savedIn(b) === "");
+    ok("...and its Clear empties both tabs: their lists, counts, Saved switches and the cards' Saved marks",
+      count(w) === "0" && count(b) === "0" && $("#view-switch").hidden && b.document.querySelector("#view-switch").hidden
+      && !cardOf("HB1018").querySelector(".saved-chip"), `${count(w)} ${count(b)}`);
+    toggleIn(b, "SB9");
+    await until(() => /your saved bills/.test(aboutSays()));
+    ok("...and About follows a save made after it opened", /your saved bills/.test(aboutSays()) && !about.contentDocument.querySelector("#clear-storage").disabled, aboutSays());
+    toggleIn(b, "SB9");
+    await until(() => savedIn(w) === "");
+
+    // Storage that reads but refuses writes (full, or an old private mode): nothing to re-read the tab's own bills from.
+    const storage = w.Storage.prototype;
+    const working = { setItem: storage.setItem, removeItem: storage.removeItem };
+    const full = () => { throw new w.DOMException("The quota has been exceeded.", "QuotaExceededError"); };
+    Object.assign(storage, { setItem: full, removeItem: full });
+    toggleIn(w, "HB1008");
+    toggleIn(w, "SB9");
+    ok("...and when storage reads but won't take writes, this tab keeps every bill it saved, with the warning",
+      savedIn(w) === "HB1008,SB9" && count(w) === "2" && /blocking storage/.test(w.document.querySelector("#saved-note").textContent), savedIn(w));
+    Object.assign(storage, working);
+    toggleIn(w, "HB1008");
+    toggleIn(w, "SB9");
+    await until(() => savedIn(w) === "" && localStorage.getItem(SAVED_KEY) === null);
+
+    // A saved bill's details arriving note its text version: a write too, so it mustn't bring back a list another tab cleared.
+    const busy = () => w.eval("historyBody('SB9')").hasAttribute("aria-busy");
+    view = await openCard("SB9");
+    await until(() => !busy());
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ session: "2027R", bills: {
+      SB9: { savedAt: 1, status: "Prefiled", lastActionDate: "", lastAction: "", summary: "", textId: "" } } }));
+    await until(() => w.eval("savedBills.get('SB9')?.textId") === "");
+    localStorage.removeItem(SAVED_KEY);
+    w.eval("loadHistory(displayedBill)"); // its details are loaded already, so they arrive before this tab hears of the clear
+    await until(() => !busy());
+    ok("...and noting a saved bill's text version as its details arrive doesn't bring back a list another tab cleared",
+      localStorage.getItem(SAVED_KEY) === null, localStorage.getItem(SAVED_KEY));
+    await closeBill();
+    await until(() => savedIn(w) === "" && savedIn(b) === "");
+    about.remove();
+    tab.remove();
+    localStorage.removeItem(SAVED_KEY);
+  }
+
   /* --- What changed since the last visit, and why (I02) ------------------------------ */
   {
     w = await loadSite("../index.html");

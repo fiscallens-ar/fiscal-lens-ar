@@ -359,6 +359,7 @@
       });
 
       describe();
+      window.addEventListener("storage", describe); // a bill saved, or everything cleared, in another tab (roadmap I11)
     })();
 
     /* Count from the bill list, even if the separate review file is slow or unavailable (K06, K11). */

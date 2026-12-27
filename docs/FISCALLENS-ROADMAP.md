@@ -546,7 +546,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Parse generated Atom for duplicate IDs, a lone amendment, disputed ordering, mismatched details and two real same-day actions. No invented first filing, no dropped confirmed amendment, stable IDs after reordering and no duplicate entries on repeat runs.
   - **Needs** I06, A12
 
-- [ ] **I11** · #138 · D3 · 6–12k · **Respect saved-list changes in other tabs**
+- [x] **I11** · #138 · D3 · 6–12k · **Respect saved-list changes in other tabs**
   - **P2 · M** · Risk at app.js:2889–2932 and about.html storage controls. Each tab rewrites its entire saved map. An older open bill can restore cleared records. Reconcile storage events and re-read before writing. Keep blocked-storage behavior local.
   - **Complete when** Use two tabs to save different bills, remove one, then clear from About. Counts and visible controls converge. A later save cannot resurrect old selections or mark a change read. Simulate denied storage and keep the tab warning.
   - **Needs** I01

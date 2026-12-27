@@ -2936,8 +2936,10 @@ async function loadHistory(bill) {
   const saved = savedBills.get(bill.bill_id);
   const textId = String(loadedLatestText(bill, details)?.doc_id ?? "");
   if (saved && textId && !saved.textId) {
-    savedBills.set(bill.bill_id, { ...saved, textId });
-    persistSavedBills();
+    changeSavedBills(() => {
+      const stored = savedBills.get(bill.bill_id);
+      if (stored && !stored.textId) savedBills.set(bill.bill_id, { ...stored, textId });
+    });
   } else if (saved && textId && textId !== saved.textId) {
     modalContent.querySelector(".saved-change")?.remove();
     modalContent.querySelector(".modal-header")?.insertAdjacentHTML("afterend", savedChangeNotice(bill));
@@ -3488,6 +3490,17 @@ function loadSavedBills() {
   savedBills = next;
 }
 
+/**
+ * Changes the saved bills from what's stored right now, so a save, a "Mark as seen" or a text version noted here
+ * never undoes what another tab or About's Clear did a moment ago, before this tab heard of it (roadmap I11). Once
+ * storage has refused this tab it keeps its own list, since what's stored lacks the bills it couldn't write.
+ */
+function changeSavedBills(change) {
+  if (savedStorage !== "blocked") loadSavedBills();
+  change();
+  persistSavedBills();
+}
+
 function persistSavedBills() {
   try {
     if (savedBills.size === 0) localStorage.removeItem(SAVED_KEY);
@@ -3554,11 +3567,12 @@ function summaryRewritten(bill) {
 }
 
 function markSeen(bill) {
-  const saved = savedBills.get(bill.bill_id);
-  if (!saved) return;
-  const now = savedSnapshotOf(bill);
-  savedBills.set(bill.bill_id, { ...saved, ...now, textId: now.textId || saved.textId, summary: now.summary || saved.summary });
-  persistSavedBills();
+  changeSavedBills(() => {
+    const saved = savedBills.get(bill.bill_id);
+    if (!saved) return; // removed in another tab meanwhile
+    const now = savedSnapshotOf(bill);
+    savedBills.set(bill.bill_id, { ...saved, ...now, textId: now.textId || saved.textId, summary: now.summary || saved.summary });
+  });
 }
 
 function announceSave(message) {
@@ -3568,10 +3582,12 @@ function announceSave(message) {
 
 /** Save or remove the open bill, then bring the button, the warning, the list and the switch up to date. */
 function toggleSaved(bill) {
-  const wasSaved = savedBills.has(bill.bill_id);
-  if (wasSaved) savedBills.delete(bill.bill_id);
-  else savedBills.set(bill.bill_id, { savedAt: Date.now(), ...savedSnapshotOf(bill) });
-  persistSavedBills();
+  const wasSaved = savedBills.has(bill.bill_id); // what the button said when pressed
+  changeSavedBills(() => {
+    if (wasSaved) savedBills.delete(bill.bill_id);
+    // Saved meanwhile in another tab: keep that copy, so what moved since then still shows as new.
+    else if (!savedBills.has(bill.bill_id)) savedBills.set(bill.bill_id, { savedAt: Date.now(), ...savedSnapshotOf(bill) });
+  });
   syncSaveButton();
   if (wasSaved) modalContent.querySelector(".saved-change")?.remove();
   announceSave(wasSaved
