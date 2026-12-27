@@ -1955,6 +1955,10 @@ main {
   line-height: 1.6;
 }
 
+.not-found .button-primary + p {
+  margin-top: 24px;
+}
+
 /* ---------------------------------------------------------------------------
    Interaction polish: interface chrome behaves like an app, not a document.
    Controls, labels, badges and headings can't be drag-highlighted; reading

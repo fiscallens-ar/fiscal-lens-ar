@@ -7,9 +7,10 @@
   <title>Page not found · FiscalLens AR</title>
   <script>
     // GitHub Pages serves this file at whatever address was missing, for example
-    // /fiscal-lens-ar/some/old/link, so relative links would point at the wrong
-    // folder. A <base> set to the site's root fixes every link below it. Without
-    // JavaScript the page still reads fine; it just loses its styles.
+    // /fiscal-lens-ar/some/old/link, so relative addresses would point at the wrong
+    // folder. Its links are full addresses, so they reach real pages from any
+    // depth with scripts off too (roadmap J12). A <base> set to the site's root
+    // fixes the styles and icon below; without JavaScript the page loses only those.
     (function () {
       var root = location.pathname.indexOf("/fiscal-lens-ar/") === 0 ? "/fiscal-lens-ar/" : "/";
       var base = document.createElement("base");
@@ -31,7 +32,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./" aria-label="FiscalLens AR home">
+      <a class="brand" href="https://fiscallens-ar.github.io/fiscal-lens-ar/" aria-label="FiscalLens AR home">
         <span class="brand-mark">AR</span>
         <span>FiscalLens</span>
       </a>
@@ -42,7 +43,8 @@
     <p class="section-kicker">Error 404</p>
     <h1>This page isn't here</h1>
     <p>The link may have a typo, or the page may have moved. Every bill is on the home page, where you can search by bill number or keyword.</p>
-    <a class="button-primary" href="./">Go to the bill list</a>
+    <a class="button-primary" href="https://fiscallens-ar.github.io/fiscal-lens-ar/">Go to the bill list</a>
+    <p>Or read <a href="https://fiscallens-ar.github.io/fiscal-lens-ar/guide.html">how Arkansas bills work</a>, or the <a href="https://fiscallens-ar.github.io/fiscal-lens-ar/data/bills.html">plain list of every bill</a>, which works without JavaScript.</p>
   </main>
 
   <footer class="site-footer">
@@ -55,8 +57,8 @@
     <p class="footer-about">
       FiscalLens AR is an independent project. It is not part of, or affiliated with, the Arkansas General Assembly or any state agency.
       It's built and run for free by one person, with no ads, no political affiliation and no stake in any bill.
-      <a href="./guide.html">How Arkansas bills work</a> ·
-      <a href="./about.html">About and privacy</a> ·
+      <a href="https://fiscallens-ar.github.io/fiscal-lens-ar/guide.html">How Arkansas bills work</a> ·
+      <a href="https://fiscallens-ar.github.io/fiscal-lens-ar/about.html">About and privacy</a> ·
       <a href="https://github.com/fiscallens-ar/fiscal-lens-ar" target="_blank" rel="noopener noreferrer">Source code on GitHub&nbsp;<span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
     </p>
   </footer>

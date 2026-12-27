@@ -604,7 +604,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Check deep link, filtered-out bill, removal in Saved, Next across a batch, Escape, Close and Back. The active element intersects the unobscured viewport, Tab proceeds logically and a normal list visit keeps its original scroll.
   - **Needs** I04
 
-- [ ] **J12** · #134 · D2 · 3–6k · **Recover nested missing links without JavaScript**
+- [x] **J12** · #134 · D2 · 3–6k · **Recover nested missing links without JavaScript**
   - **P2 · S** · Observed at 404.html:8–17,34–45. With scripts disabled, /fiscal-lens-ar/some/missing/link resolves both recovery links to another missing directory. Provide a subpath-safe no-script route to the list, guide and plain index. Keep the noindex directive.
   - **Complete when** Serve the custom 404 at two nested depths under the production path and at the site root. Activate recovery links with scripts off and on. Each reaches a real page and no loop occurs.
   - **Needs** J08
