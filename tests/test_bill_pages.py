@@ -1,6 +1,7 @@
 """Tests for scripts/build_bill_pages.py (roadmap K07): static pages a crawler reads without JavaScript."""
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -59,7 +60,7 @@ class BillPageTest(unittest.TestCase):
         html = pages.page(BILL)
         head = read(html)
         self.assertEqual(head.scripts, 0)
-        self.assertEqual(head.title, "HB 1008: To amend the sales tax on groceries · FiscalLens AR")
+        self.assertEqual(head.title, "HB 1008 (Arkansas, 2027): To amend the sales tax on groceries · FiscalLens AR")
         self.assertIn("Introduced", head.meta["description"])
         self.assertIn(day_text("2026-12-01"), head.meta["description"])
         self.assertEqual(head.links["canonical"], pages.SITE + "bills/HB1008.html")
@@ -76,6 +77,37 @@ class BillPageTest(unittest.TestCase):
         self.assertNotEqual(first.meta["description"], second.meta["description"])
         self.assertNotEqual(first.meta["og:title"], second.meta["og:title"])
         self.assertTrue(second.meta["description"].startswith("SB 9 in the 2027 Arkansas regular session: Passed"))
+
+    def test_previews_lead_with_the_bill_and_a_short_official_subject(self):
+        # Roadmap K14: short, long, identical and escaped titles, as link and search previews show them.
+        clauses = ("To Create The Jacksyn Act; To Establish Youth Firework Protection Measures In This State; To Increase "
+                   "The Age To Purchase Fireworks; And To Require Adult Supervision Of Minors Using Fireworks.")
+        one_clause = ("To Amend The Law Regarding The Rights Of Property Owners' Associations And Homeowners' Associations "
+                      "In Relation To The Sale Of Tax-delinquent Land.")
+        marks = 'To Rename "Big" & <Small> Things & Others Across The State For Fairness & Clarity & Responsibility In Records'
+        for bill_id, title, subject in [
+            ("HB1008", BILL["title"], BILL["title"]),
+            ("HB1006", clauses, "To Create The Jacksyn Act; To Establish Youth Firework Protection Measures In This State"),
+            ("HB1004", one_clause, "To Amend The Law Regarding The Rights Of Property Owners' Associations And Homeowners'…"),
+            ("SB9", marks, 'To Rename "Big" & <Small> Things & Others Across The State For Fairness & Clarity…'),
+        ]:
+            with self.subTest(bill_id):
+                html = pages.page({**BILL, "bill_id": bill_id, "title": title})
+                head, shown = read(html), pages.BILL_ID.sub(r"\1 \2", bill_id)
+                self.assertEqual(head.meta["og:title"], f"{shown} (Arkansas, 2027): {subject}")
+                self.assertEqual(head.title, f"{shown} (Arkansas, 2027): {subject} · FiscalLens AR")
+                self.assertLessEqual(len(subject), 90)
+                if subject.endswith("…"):  # cut where a word ends, never inside one
+                    self.assertTrue(title.startswith(subject[:-1]) and title[len(subject) - 1] in " ;,&")
+                self.assertTrue(head.meta["description"].startswith(f"{shown} in the 2027 Arkansas regular session: "))
+                self.assertEqual(head.links["canonical"], f"{pages.SITE}bills/{bill_id}.html")  # no canonical changes
+                self.assertIn(f'<p class="about-lead">{pages.text(title)}</p>', html)  # the full legal title stays
+                start = html.index("<head>")
+                self.assertEqual(re.findall(r"&(?!(?:amp|lt|gt|quot|#x27);)", html[start:html.index("</head>")]), [])
+        same = [read(pages.page({**BILL, "bill_id": bill_id, "title": clauses})) for bill_id in ("HB1006", "HB1007")]
+        for key in ("og:title", "description"):
+            self.assertNotEqual(same[0].meta[key], same[1].meta[key])
+        self.assertNotEqual(same[0].title, same[1].title)
 
     def test_an_act_number_is_in_the_preview_and_the_status_line(self):
         html = pages.page({**BILL, "status": "Passed", "act_number": 12})

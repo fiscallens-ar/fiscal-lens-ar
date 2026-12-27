@@ -4953,8 +4953,8 @@ async function run() {
       read.every((page) => page.opened && page.site.endsWith("/fiscal-lens-ar/") && page.link === new URL(`bills/${page.id}.html`, page.site).href && !new URL(page.link).search && !new URL(page.link).hash),
       read.map((page) => `${page.opened} ${page.link}`).join(" | "));
     ok("K13: read with no scripts, each page's title, canonical address and preview name its own bill, and the two pages differ in each",
-      read.every((page) => page.scripts === 0 && page.title.startsWith(`${shown(page.id)}: `)
-        && page.canonical.endsWith(`/bills/${page.id}.html`) && page.ogUrl === page.canonical && page.ogTitle.startsWith(`${shown(page.id)}: `)
+      read.every((page) => page.scripts === 0 && page.title.startsWith(`${shown(page.id)} (Arkansas, 2027): `)
+        && page.canonical.endsWith(`/bills/${page.id}.html`) && page.ogUrl === page.canonical && page.ogTitle.startsWith(`${shown(page.id)} (Arkansas, 2027): `)
         && page.description.startsWith(`${shown(page.id)} in the 2027 Arkansas regular session`) && page.ogDescription === page.description)
       && ["title", "canonical", "ogTitle", "description"].every((key) => read[0][key] !== read[1][key]),
       read.map((page) => `${page.scripts} scripts, ${page.title} | ${page.canonical} | ${page.ogTitle}`).join(" || "));

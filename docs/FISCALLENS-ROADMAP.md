@@ -682,7 +682,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Fetch two copied public summary URLs with scripts disabled. Titles, canonical and preview metadata identify different bills. Each opens the matching interactive view in one action. Direct links still work and neither route carries searches or calculator state.
   - **Needs** K07
 
-- [ ] **K14** · #142 · D2 · 3–6k · **Make long official titles useful in search previews**
+- [x] **K14** · #142 · D2 · 3–6k · **Make long official titles useful in search previews**
   - **P3 · S** · Opportunity at scripts/build_bill_pages.py:52–56,84–94. Half of 50 titles exceed 140 characters. Put ID, state, session and a concise neutral subject first in preview fields. Preserve full legal titles in the body and avoid unsourced AI headlines.
   - **Complete when** Generate short, long, identical-title and character-escaping fixtures. Each preview opens with distinguishing context and ends at a word boundary without breaking entities. No canonical changes. Inspect generated markup without claiming a ranking improvement.
   - **Needs** K07

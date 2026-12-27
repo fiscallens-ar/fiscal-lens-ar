@@ -59,10 +59,26 @@ def act_text(bill):
     return f", Act {act} of 2027" if isinstance(act, int) and not isinstance(act, bool) and act > 0 else ""
 
 
+def clip(value, limit):
+    """`value`, or as much of it as fits in `limit` characters, cut at a word and ended with "…"."""
+    return value if len(value) <= limit else value[:limit].rsplit(" ", 1)[0][:limit - 1].rstrip(" ,;:&") + "…"
+
+
+def subject(title, limit=90):
+    """A short subject for link and search previews (roadmap K14), from the official title, never an AI headline.
+    Arkansas titles run "To ...; To ...; And To ...", so it keeps the leading clauses that fit, or cuts the first."""
+    clauses = [clause.strip() for clause in title.strip().rstrip(".").split(";")]
+    short = clauses[0]
+    for clause in clauses[1:]:
+        if len(short) + 2 + len(clause) > limit:
+            break
+        short += "; " + clause
+    return clip(short, limit)
+
+
 def description(bill, shown):
     when = f", last action {day_text(bill['last_action_date'])}" if is_day(bill.get("last_action_date")) else ""
-    full = f"{shown} in the 2027 Arkansas regular session: {status_text(bill.get('status'))}{act_text(bill)}{when}. {bill.get('title') or ''}".strip()
-    return full if len(full) <= 300 else full[:297].rsplit(" ", 1)[0] + "…"
+    return clip(f"{shown} in the 2027 Arkansas regular session: {status_text(bill.get('status'))}{act_text(bill)}{when}. {bill.get('title') or ''}".strip(), 300)
 
 
 def summary_note(bill, review=None, kind=None):
@@ -80,6 +96,7 @@ def page(bill, review=None, kind=None):
     bill_id = bill["bill_id"]
     shown = BILL_ID.sub(r"\1 \2", bill_id)
     title = str(bill.get("title") or shown)
+    preview = f"{shown} (Arkansas, 2027): {subject(title)}"  # which bill first, then what it does; the full title is below
     canonical = f"{SITE}bills/{bill_id}.html"
     about = description(bill, shown)
     when = f" · last action {text(day_text(bill['last_action_date']))}" if is_day(bill.get("last_action_date")) else ""
@@ -102,12 +119,12 @@ def page(bill, review=None, kind=None):
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{text(shown)}: {text(title)} · FiscalLens AR</title>
+  <title>{text(preview)} · FiscalLens AR</title>
   <meta name="description" content="{attr(about)}">
   <link rel="canonical" href="{attr(canonical)}">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="FiscalLens AR">
-  <meta property="og:title" content="{attr(f'{shown}: {title}')}">
+  <meta property="og:title" content="{attr(preview)}">
   <meta property="og:description" content="{attr(about)}">
   <meta property="og:url" content="{attr(canonical)}">
   <meta property="og:image" content="{SITE}og-image.png">
