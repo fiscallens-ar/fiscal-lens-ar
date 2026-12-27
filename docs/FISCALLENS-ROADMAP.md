@@ -172,12 +172,12 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Search, dialog, print, CSV and regenerated pages no longer repeat unsupported timing. Run an unchanged sync and a model retry with an immediate-effect claim, plus a legitimate emergency-title control. Confirm no invented date or new human credit.
   - **Needs** L09
 
-- [ ] **B10** · #120 · D3 · 6–12k · **Explain definitions that change the scope of a proposal**
+- [x] **B10** · #120 · D3 · 6–12k · **Explain definitions that change the scope of a proposal**
   - **P1 · M** · Opportunity in HB1018. The broad school-food summary omits how the proposal defines the term. Link its definition, parent-provided food exception and conditions to [§1, pp. 1–2](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/HB1018.pdf#page=2). Use a bill-specific note and one sourced boundary example, separate from the procedural glossary.
   - **Complete when** Show the definition, a case outside the rule and an unresolved case without classifying brands. Browser and fixture checks reach the provision from the term, retain the legal wording and withdraw the note on a version change.
   - **Needs** B05
 
-- [ ] **B11** · #121 · D3 · 6–12k · **Expose conflicting dates for the same transition**
+- [x] **B11** · #121 · D3 · 6–12k · **Expose conflicting dates for the same transition**
   - **P1 · M** · Opportunity in [SB9 §2, p. 2](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/SB9.pdf#page=2). Subsections (a)–(c) use different years for termination, transfer and waiver language. Attach a provision-by-provision discrepancy note to the summary and print brief. Quote dates with their own events and flag what cannot be resolved from the text.
   - **Complete when** A reader can locate the 2027 termination, January 2028 transfer and December 2028 wording separately. Fixture tests keep the discrepancy through reordering and retire it on amendment. No prediction about individual benefits or assumption of a drafting error.
   - **Needs** B05
@@ -277,12 +277,12 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Each sample state returns the correct IDs. A failed lookup cannot enter the checked-without-report group.
   - **Needs** D03
 
-- [ ] **D09** · #122 · D3 · 6–12k · **Explain private utility cost shifts without predicting bills**
+- [x] **D09** · #122 · D3 · 6–12k · **Explain private utility cost shifts without predicting bills**
   - **P1 · M** · Opportunity in data/bills.json SB11 and app.js soWhat. The summary compresses cost allocation into one general claim. Use [SB11 §2, pp. 2–3](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/SB11.pdf#page=2) to distinguish incremental and embedded cost, who could pay, and discretion over credits. Separate this evidence from state-budget reports.
   - **Complete when** Test the sourced example on a phone and in print. The record distinguishes operator, utility, other customers and regulator, shows what is conditional and offers no household savings figure. A text mismatch suppresses the example.
   - **Needs** B05
 
-- [ ] **D10** · #123 · D3 · 6–12k · **Distinguish tax indexing from a change in tax rates**
+- [x] **D10** · #123 · D3 · 6–12k · **Distinguish tax indexing from a change in tax rates**
   - **P1 · M** · Opportunity at about.html:107 and HB1014. Its explanation reports missing details. Walk through [HB1014 §§2–4](https://arkleg.state.ar.us/Home/FTPDocument?path=/Bills/2027R/Public/HB1014.pdf#page=2) with the proposed index, cap, effective tax year and separate treatment of tables and deduction. Link plain definitions of deduction, rate and tax owed from the brief.
   - **Complete when** Trace each assertion to marked language in the filed version. A text-first example distinguishes inflation adjustment from a new rate, explains the no-increase case and gives no personal saving. Check mobile anchors, print and changed-version suppression. Keep HB1014 out of the calculator registry.
   - **Needs** B05

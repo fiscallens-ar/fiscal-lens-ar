@@ -2470,6 +2470,7 @@ function billViewMarkup(bill) {
             ? "Summary on hold. Until FiscalLens can tell which version of the text is current, the official bill page has every version."
             : "An updated summary is pending. Until FiscalLens writes it, the official bill page has the current text.", "", "wide", "summary-heading")}${earlierSummary(bill)}`
           : detailSection("What it does", bill.what_it_does || "No summary is available for this bill yet.", summaryProvenance(bill), "wide", "summary-heading", sourcedSummary(bill))}
+      ${readingNote(bill)}
       ${bill.summaryPending ? "" : `<div class="support-critics">
         ${detailSection("Possible arguments for", bill.supporters_argue || "Not available.", "", "", "arguments-heading")}
         ${detailSection("Possible concerns", bill.critics_argue || "Not available.")}
@@ -2508,6 +2509,7 @@ function earlierSummary(bill) {
 function contentsNav(bill, withoutArguments) {
   const items = [
     ["summary-heading", "Summary"],
+    bill.textSources?.note ? ["reading-heading", "In the text"] : null,
     withoutArguments ? null : ["arguments-heading", "Arguments"],
     bill.calculator ? ["calculator-heading", "Calculator"] : null,
     ["record-heading", "Status and sources"],
@@ -4162,6 +4164,13 @@ document.addEventListener("pointerdown", (event) => {
  * phrases (roadmap F11): words a reader might search that a short-title
  * record doesn't use, each where this text says it word for word. A search
  * finds the bill by them only while the entry's version is the current one.
+ *
+ * note (roadmap B10, B11, D09, D10): what the text says on one question a
+ * summary can't carry, point by point, each point with its section and page.
+ * Words in “curly quotes” are the text's own, word for word; the note says
+ * where the text is silent, and never guesses past it (no predictions, no
+ * personal figures, no claim of a drafting error). It shows under the summary
+ * while the entry's version is the current one, and goes with it.
  * ------------------------------------------------------------------ */
 const TEXT_SOURCES = {
   HB1014: {
@@ -4180,6 +4189,19 @@ const TEXT_SOURCES = {
       ["cost-of-living adjustment", [["Section 2", 1], ["Section 3", 2]]],
       ["standard deduction", [["Section 3", 2]]],
     ],
+    note: {
+      heading: "Inflation indexing, not a new tax rate",
+      lead: "The bill changes how two parts of the state income tax keep up with prices each year. It doesn't change any tax rate.",
+      points: [
+        ["The tax tables: the tables that determine how much individual income tax is due are adjusted each year by a cost-of-living adjustment, “the percentage, if any, by which the CPI for the current calendar year exceeds the CPI for the preceding calendar year”. The bill strikes the limit “not to exceed three percent (3%)”.", [["Section 2", 1]]],
+        ["The standard deduction: its yearly increase uses the same kind of adjustment, rounded to the nearest ten dollars, and loses the same 3% limit.", [["Section 3", 2]]],
+        ["The index: for both, “Consumer Price Index” would mean the one for “the West South Central division of the South region” instead of the one for “All Urban Consumers”, still published by the United States Department of Labor.", [["Section 2", 2], ["Section 3", 2]]],
+        ["When prices don't rise: the adjustment is the rise “if any”, and the text keeps the rule that, if the index doesn't go up, “the standard deduction shall not be adjusted under this subsection for that year”.", [["Section 2", 1], ["Section 3", 2]]],
+        ["When: Sections 2 and 3 apply “for tax years beginning on or after January 1, 2027”.", [["Section 4", 2]]],
+        ["An example: if the index rose 4% in a year, today's limit would hold the adjustment to 3%; under the bill it would be the full 4%. The rates stay as they are; what changes is how much the tables and the deduction are adjusted. FiscalLens doesn't estimate what this would mean for anyone's taxes.", [["Section 2", 1], ["Section 3", 2]]],
+      ],
+      words: [["deduction", "./guide.html#deduction"], ["tax rate", "./guide.html#tax-rate"], ["tax owed", "./guide.html#tax-owed"], ["indexing", "./guide.html#indexing"]],
+    },
   },
   SB9: {
     session: 2284,
@@ -4190,6 +4212,16 @@ const TEXT_SOURCES = {
       ["Would end a state healthcare program and move participants into regular Medicaid coverage.", [["Section 2", 2], ["Section 5", 3, 24]]],
       ["All program enrollees will transfer to the traditional Arkansas Medicaid program on January 1, 2028.", [["Section 2(a)(3)", 2]]],
     ],
+    note: {
+      heading: "The dates in Section 2",
+      points: [
+        ["Termination: people enrolled are to be told that the program “ended on December 31, 2027”, and the department may stop new enrollment before “the termination date of December 31, 2027”.", [["Section 2(a)(1)–(2) and (b)", 2]]],
+        ["Transfer: everyone enrolled, and “any person who enrolled in the Arkansas Health and Opportunity for Me Program after December 31, 2027”, moves to traditional Arkansas Medicaid coverage “on January 1, 2028”.", [["Section 2(a)(3)", 2]]],
+        ["Federal approval: on the act's effective date, the department must submit “any Medicaid state plan amendments and federal waivers necessary to eliminate the eligibility in the Arkansas Health and Opportunity for Me Program after December 31, 2028”.", [["Section 2(c)", 2]]],
+        ["Past expenses: the section doesn't stop payment of expenses “incurred before December 31, 2027”.", [["Section 2(d)", 2]]],
+        ["Not settled by the text: subsection (c) names December 31, 2028, a year after the termination date in subsections (a) and (b), and subsection (a)(3) speaks of people enrolling after the date the program is said to have ended. The bill doesn't say how these dates fit together. FiscalLens doesn't guess which one would govern, or what it would mean for anyone's coverage.", [["Section 2", 2]]],
+      ],
+    },
   },
   SB11: {
     session: 2284,
@@ -4200,6 +4232,19 @@ const TEXT_SOURCES = {
       ["Would require data centers and cryptocurrency mining operations to cover their full energy costs.", [["Section 2", 2]]],
       ["It prohibits electric utilities from passing facility upgrade and electricity costs on to other retail customers.", [["Section 2, subsection (b)(1)", 2]]],
     ],
+    note: {
+      heading: "Who pays for serving a data center, under Section 2",
+      lead: "The bill calls a data center or a similar site a “computational load site”. This note is about how an electric utility shares its costs among its customers, not about the state budget.",
+      points: [
+        ["Incremental cost: “Retail incremental cost” is “a reasonable assessment of costs that are avoided if a specific computational load owner or a computational load operator had not been served by an electric utility”, including all costs to build, own and run power generation or storage and to provide transmission and distribution service for the site.", [["Section 2, subsection (a)(5)", 2]]],
+        ["Embedded cost: “Retail embedded cost” is “the average cost of retail service reflected in the rates otherwise in effect for the customer class” the site is in. The rules that follow use the incremental cost; the section doesn't use the embedded cost again.", [["Section 2, subsection (a)(4)", 2]]],
+        ["The data center's owner or operator: its rate, charge or agreement must be designed to recover “the full retail incremental cost of the electric utility” from it, and recovery continues if it ends its contract or stops buying power before that cost is fully recovered.", [["Section 2, subsection (b)(3)", 3]]],
+        ["The electric utility: before building or upgrading a generation, transmission or distribution facility needed to serve the site, it must require “reasonable financial assurances or contributions sufficient to cover the expected cost” from the owner or operator. Assurances or contributions provided for the same site or upgrade are credited.", [["Section 2, subsection (b)(4)", 3]]],
+        ["Other customers: “Any portion of the retail incremental cost shall not be allocated to, or recovered in the rates of,” a retail customer other than the site's owner or operator.", [["Section 2, subsection (b)(1)", 2]]],
+        ["The Public Service Commission: the bill doesn't limit its power to recover from the owner or operator amounts above the incremental cost, or to credit other customers “as a rebate or a reduction” to the costs their rates are based on. So credits are allowed, not required.", [["Section 2, subsection (b)(2)", 2, 3]]],
+        ["An example from the text: a power line built to serve a data center is part of the incremental cost, so the data center pays for it and it can't go into other customers' rates. Whether other customers would get a credit is up to the Commission. The bill gives no dollar figures, and FiscalLens doesn't estimate anyone's power bill.", [["Section 2, subsections (a)(5)(B), (b)(1) and (b)(2)", 2, 3]]],
+      ],
+    },
   },
   HB1018: {
     session: 2284,
@@ -4210,6 +4255,17 @@ const TEXT_SOURCES = {
       ["Would ban schools from serving certain foods to students during the normal school day.", [["Section 1, subsection (c)", 2]]],
       ["This ban applies to foods produced after January 1, 2028, that contain specific additives like potassium bromate and certain food dyes.", [["Section 1, subsections (b)(2) and (c)", 2]]],
     ],
+    note: {
+      heading: "What the bill counts as “ultra-processed food”",
+      points: [
+        ["The bill defines “ultra-processed food” as “a food or beverage that contains one (1) or more of the following ingredients”: potassium bromate, propylparaben, titanium dioxide, yellow dye 5, yellow dye 6, blue dye 1, blue dye 2, green dye 3, red dye 3 or red dye 40.", [["Section 1, subsection (b)(2)", 2]]],
+        ["So the ten ingredients alone decide it, not how processed a food is: a food or drink with none of them is outside the ban, however it was made.", [["Section 1, subsection (b)(2)", 2]]],
+        ["The ban: a school “shall not serve or sell on the school campus during the normal school day” such food “that is produced after January 1, 2028”. “School” means a public school district, an open-enrollment public charter school or a private school.", [["Section 1, subsections (b)(1) and (c)", 2]]],
+        ["Also outside it: the bill doesn't stop “a parent, legal guardian, or person standing in loco parentis to a student” from providing such food to their own child during the school day.", [["Section 1, subsection (d)", 2]]],
+        ["When it ends: “Upon the enactment of federal legislation concerning ultra-processed food, this section shall cease to be effective.” The bill doesn't say what such a law would have to do.", [["Section 1, subsection (f)", 2]]],
+        ["Not settled by the text: the rule is on what a school serves or sells, and the bill doesn't say whether that includes sales on campus by others, such as a parent group's bake sale during the school day. The Department of Education may write rules to carry out the section.", [["Section 1, subsections (c)–(e)", 2]]],
+      ],
+    },
   },
 };
 
@@ -4217,6 +4273,21 @@ const TEXT_SOURCES = {
 const pointerText = ([label, first, last]) => `${label}, ${last ? `pages ${first}–${last}` : `page ${first}`}`;
 /** Each pointer as a link to its first page of the official PDF. */
 const pointerLinks = (sources, pointers) => pointers.map((pointer) => documentLink(`${sources.url}#page=${pointer[1]}`, escapeHtml(pointerText(pointer)))).join(";").trim();
+
+/** A bill's note on reading its text (TEXT_SOURCES note): under the summary, a point per line, each with its section and page. */
+function readingNote(bill) {
+  const sources = bill.textSources;
+  const note = sources?.note;
+  if (!note) return "";
+  const words = note.words
+    ? ` What these words mean: ${note.words.map(([label, href]) => `<a href="${escapeAttribute(href)}">${escapeHtml(label)}</a>`).join(", ")}.` : "";
+  return `<section class="detail-section detail-section--wide reading-note">
+      <h3 id="reading-heading" tabindex="-1">${escapeHtml(note.heading)}</h3>
+      ${note.lead ? `<p>${escapeHtml(note.lead)}</p>` : ""}
+      <ul>${note.points.map(([text, pointers]) => `<li>${escapeHtml(text)} <span class="summary-source">(${pointerLinks(sources, pointers)})</span></li>`).join("")}</ul>
+      <p class="source-note">From ${escapeHtml(sources.textVersion)}, the text the summary was written from. AI wrote this note from it; no person has checked it.${words}</p>
+    </section>`;
+}
 
 /** The summary as a paragraph, each sourced sentence followed by links to its pages, then which text they're in. */
 function sourcedSummary(bill) {

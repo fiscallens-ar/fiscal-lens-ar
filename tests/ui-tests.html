@@ -1727,6 +1727,118 @@ async function run() {
     await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'HB1014').summary_text_id") === byId.HB1014.summary_text_id);
   }
 
+  /* --- B10, B11, D09, D10: a note on reading the text, a point per line, each with its section and page --- */
+  {
+    const sources = w.eval("TEXT_SOURCES");
+    const read = async (id) => {
+      const view = await openCard(id);
+      const note = view.querySelector(".reading-note");
+      const seen = {
+        heading: spaces(note?.querySelector("h3")?.textContent),
+        lead: spaces(note?.querySelector("h3 + p")?.textContent),
+        points: [...(note?.querySelectorAll("li") ?? [])].map((li) => ({
+          text: spaces(li.firstChild.textContent),
+          links: [...li.querySelectorAll("a")].map((link) => `${link.firstChild.textContent.trim()} ${link.href.slice(link.href.indexOf("#"))}`).join("|"),
+        })),
+        footer: spaces(note?.querySelector(".source-note")?.textContent),
+        words: [...(note?.querySelectorAll(".source-note a") ?? [])].map((link) => link.getAttribute("href")),
+        official: [...(note?.querySelectorAll("li a") ?? [])].every((link) => link.href.startsWith(`${sources[id]?.url}#page=`) && link.target === "_blank" && /noopener/.test(link.rel)),
+        afterSummary: !!note?.previousElementSibling?.querySelector("#summary-heading"),
+        jump: [...view.querySelectorAll(".bill-contents [data-jump-to]")].map((button) => button.textContent).join("|"),
+      };
+      await closeBill();
+      return seen;
+    };
+    const point = (seen, words) => seen.points.find((each) => each.text.includes(words));
+    const said = (seen) => seen.points.map((each) => each.text).join(" ");
+    const footer = (version) => `From the bill as filed on ${version}, the text the summary was written from. AI wrote this note from it; no person has checked it.`;
+
+    let seen = await read("HB1018");
+    const term = point(seen, "defines “ultra-processed food”");
+    ok("HB1018: under its summary, a note on what the bill counts as “ultra-processed food”, reached from the term with its legal wording kept (B10)",
+      seen.heading === "What the bill counts as “ultra-processed food”" && seen.afterSummary && seen.official && seen.jump.includes("Summary|In the text|")
+      && term?.text.includes("“a food or beverage that contains one (1) or more of the following ingredients”")
+      && term?.links === "Section 1, subsection (b)(2), page 2 #page=2" && seen.footer === footer("December 7, 2026"), JSON.stringify(term));
+    ok("...with a case outside the rule, its own subsection linked, and a case the text doesn't settle",
+      /^Also outside it: .*“a parent, legal guardian, or person standing in loco parentis to a student”/.test(point(seen, "Also outside it")?.text ?? "")
+      && point(seen, "Also outside it").links === "Section 1, subsection (d), page 2 #page=2"
+      && /^Not settled by the text: /.test(point(seen, "Not settled")?.text ?? ""), seen.points.map((each) => each.text.slice(0, 30)).join(" | "));
+
+    seen = await read("SB9");
+    const dates = [["ended on December 31, 2027”", "Section 2(a)(1)–(2) and (b), page 2 #page=2"], ["on January 1, 2028”", "Section 2(a)(3), page 2 #page=2"],
+      ["after December 31, 2028”", "Section 2(c), page 2 #page=2"]];
+    const located = dates.map(([words]) => seen.points.findIndex((each) => each.text.includes(words)));
+    ok("SB9: the 2027 termination, the January 2028 transfer and the December 2028 wording each in its own point, quoted with its own subsection (B11)",
+      seen.heading === "The dates in Section 2" && new Set(located).size === 3 && !located.includes(-1)
+      && dates.every(([, link], index) => seen.points[located[index]].links === link) && seen.footer === footer("November 20, 2026"), located.join());
+    ok("...and says what the text doesn't settle, without guessing which date governs, predicting coverage or calling either a mistake",
+      /^Not settled by the text: subsection \(c\) names December 31, 2028, a year after the termination date/.test(point(seen, "Not settled")?.text ?? "")
+      && !/\b(error|mistake|typo|will lose|will keep|will be covered)\b/i.test(said(seen)), point(seen, "Not settled")?.text);
+
+    seen = await read("SB11");
+    const parties = ["The data center's owner or operator:", "The electric utility:", "Other customers:", "The Public Service Commission:"];
+    ok("SB11: who pays, telling apart the operator, the utility, other customers and the regulator, each with its subsection (D09)",
+      seen.heading === "Who pays for serving a data center, under Section 2" && seen.official && seen.footer === footer("December 2, 2026")
+      && parties.every((party) => seen.points.some((each) => each.text.startsWith(party) && each.links !== "")), seen.points.map((each) => each.text.slice(0, 30)).join(" | "));
+    ok("...incremental and embedded cost each defined in the bill's words, credits allowed but not required, no dollar figure, and apart from the state budget",
+      point(seen, "Incremental cost:")?.links === "Section 2, subsection (a)(5), page 2 #page=2" && point(seen, "Embedded cost:")?.links === "Section 2, subsection (a)(4), page 2 #page=2"
+      && /allowed, not required/.test(point(seen, "The Public Service Commission")?.text ?? "") && !/\$\s?\d/.test(said(seen))
+      && /not about the state budget\.$/.test(seen.lead), seen.lead);
+
+    const guide = new DOMParser().parseFromString(await fetchText("../guide.html"), "text/html");
+    seen = await read("HB1014");
+    ok("HB1014: indexing told apart from a rate change: the struck cap, the new index, the deduction, the no-increase rule and the tax year, each with its section (D10)",
+      seen.heading === "Inflation indexing, not a new tax rate" && /It doesn't change any tax rate\.$/.test(seen.lead) && seen.official
+      && point(seen, "“not to exceed three percent (3%)”")?.links === "Section 2, page 1 #page=1"
+      && point(seen, "“the West South Central division of the South region”")?.links === "Section 2, page 2 #page=2|Section 3, page 2 #page=2"
+      && point(seen, "“the standard deduction shall not be adjusted under this subsection for that year”")?.links === "Section 2, page 1 #page=1|Section 3, page 2 #page=2"
+      && point(seen, "“for tax years beginning on or after January 1, 2027”")?.links === "Section 4, page 2 #page=2", JSON.stringify(seen.points.map((each) => each.links)));
+    ok("...with an example in percentages, no personal saving, and the guide's plain meanings of deduction, tax rate, tax owed and indexing",
+      /^An example: if the index rose 4% in a year/.test(point(seen, "An example")?.text ?? "") && !/\$\s?\d/.test(said(seen))
+      && JSON.stringify(seen.words) === '["./guide.html#deduction","./guide.html#tax-rate","./guide.html#tax-owed","./guide.html#indexing"]'
+      && seen.words.every((href) => guide.getElementById(href.split("#")[1])?.matches("dl.glossary dt")), seen.words.join());
+    ok("...and HB1014 stays out of the calculator registry", !("HB1014" in w.eval("VERIFIED_CALCULATORS")));
+
+    const view = await openCard("HB1014");
+    const heading = view.querySelector("#reading-heading");
+    const inView = () => { const box = heading.getBoundingClientRect(); return box.top >= 0 && box.bottom <= w.innerHeight; };
+    const startedOut = !inView();
+    // Headless virtual time runs no smooth scrolling, so this takes the instant path, the one less motion gets.
+    d.documentElement.style.setProperty("--motion-base", "0ms");
+    view.querySelector('.bill-contents [data-jump-to="reading-heading"]').click();
+    await frames(2);
+    ok("on a phone, 'In the text' moves keyboard focus to the note's heading, scrolled from below the screen into view",
+      startedOut && d.activeElement === heading && inView(), `${startedOut} ${d.activeElement?.id} ${Math.round(heading.getBoundingClientRect().top)}`);
+    d.documentElement.style.removeProperty("--motion-base");
+    await closeBill();
+    seen = await read("HB1008");
+    ok("a bill without a note shows none and offers none in its Jump to list", seen.heading === "" && !seen.jump.includes("In the text"), seen.jump);
+
+    const reload = async (change, ready) => {
+      mockFetch(w, {
+        "bills.json": () => w.Promise.resolve(jsonResponse(w, data.map((bill) => (sources[bill.bill_id]?.note ? { ...bill, ...change(bill) } : bill)))),
+        "meta.json": () => w.Promise.resolve(jsonResponse(w, freshMeta)),
+      });
+      w.loadBills();
+      await until(() => ready(w.eval("bills.find((bill) => bill.bill_id === 'SB9')") || {}));
+    };
+    const [first, second] = sources.SB9.sentences.map(([sentence]) => sentence);
+    await reload((bill) => (bill.bill_id === "SB9" ? { what_it_does: `${second} ${first}` } : {}), (bill) => bill.what_it_does?.startsWith(second));
+    seen = await read("SB9");
+    ok("SB9's note stays when its summary's sentences are reordered, since it rests on the text, not the summary's wording",
+      seen.heading === "The dates in Section 2" && seen.points.length === 5, seen.points.length);
+    await reload(() => ({ summary_text_id: 9999999 }), (bill) => bill.summary_text_id === 9999999);
+    const withdrawn = [];
+    for (const id of ["HB1018", "SB9", "SB11", "HB1014"]) {
+      seen = await read(id);
+      if (seen.heading || seen.jump.includes("In the text")) withdrawn.push(id);
+    }
+    ok("...and a new text withdraws each bill's note, and its place in the Jump to list", withdrawn.length === 0, withdrawn.join());
+    w.fetch = realFetch;
+    w.loadBills();
+    await until(() => allListed() && w.eval("bills.find((bill) => bill.bill_id === 'SB9').summary_text_id") === byId.SB9.summary_text_id);
+  }
+
   /* --- Bills with the same official title (HB1022 and HB1024) --------------- */
   {
     const twin = cardOf("HB1022");
@@ -2290,7 +2402,7 @@ async function run() {
       jumps.map((button) => Math.round(boxOf(button).height)).join());
     await closeBill();
     view = await openCard("HB1014");
-    ok("a bill without a calculator has no Calculator stop", jumpStops(view) === "summary-heading,arguments-heading,record-heading,history-heading", jumpStops(view));
+    ok("a bill without a calculator has no Calculator stop", jumpStops(view) === "summary-heading,reading-heading,arguments-heading,record-heading,history-heading", jumpStops(view));
     await closeBill();
 
     const order = cardsShown(d);

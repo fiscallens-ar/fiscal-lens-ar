@@ -12,8 +12,8 @@ Live site: https://fiscallens-ar.github.io/fiscal-lens-ar/
 - **Keep or share a list.** Filters and sort stay in the address, so a reload or a bookmark keeps them. "Copy link to this list" adds the search too.
 - **Save bills on this device**, with no account and nothing sent. A saved bill that moved since it was saved says so.
 - **Download the list as a spreadsheet file (CSV)**, with official links and when the data was checked.
-- **Read a bill:** a plain-English summary; who gains and who pays, where FiscalLens has checked; the official record (type, sponsors, status, latest action and the committee it's in now, each explained); and its history: every action by date, recorded votes, versions of the text, amendments and filed documents. A "Jump to" list moves through the parts. Previous and Next (or the ← and → keys) page through the list, and the browser's Back and Forward buttons work as expected. Printing gives a short brief with the official link.
-- **Learn how it works:** `guide.html` covers the 2027 session, how a bill moves, the kinds of measures and a glossary of Arkansas legislative terms.
+- **Read a bill:** a plain-English summary, where some bills' sentences link the section and page that say them; for HB 1014, HB 1018, SB 9 and SB 11, a note under it that goes through the text on one question point by point (indexing, a definition, conflicting dates, who pays), quoting the text and linking each point's section; who gains and who pays, where FiscalLens has checked; the official record (type, sponsors, status, latest action and the committee it's in now, each explained); and its history: every action by date, recorded votes, versions of the text, amendments and filed documents. A "Jump to" list moves through the parts. Previous and Next (or the ← and → keys) page through the list, and the browser's Back and Forward buttons work as expected. Printing gives a short brief with the official link.
+- **Learn how it works:** `guide.html` covers the 2027 session, how a bill moves, the kinds of measures, a glossary of Arkansas legislative terms and plain meanings of a few words in tax bills.
 
 ## How it works
 
@@ -96,6 +96,7 @@ Calculators are educational estimates, not official fiscal projections, and the 
 
 - **Summaries are AI-generated.** They're written from the bill's full text when every page can be read (`scripts/bill_text.py`), and otherwise from its title and short description only. Every summary says which on the page.
 - **The "possible arguments" are AI-written** illustrations, not statements by real people or groups.
+- **Section links and notes on the text are AI-written too.** Each is pinned to the text version it was read in (`TEXT_SOURCES` in `app.js`) and disappears when the bill has a new text; no person has checked them, and each says so.
 - **A person's check is recorded per bill.** Open the site with `?editor=1` (once; `?editor=0` or "Leave editor mode" turns it off). Open each bill the bar offers, check its topic, summary and possible arguments against the official bill page, tick the box under them, then press "Record … on GitHub" and submit the issue it opens. The "Record summary checks" workflow records each ticked bill that still reads as it did when ticked, answers and closes the issue, and republishes the site. From a terminal, `python scripts/record_reviews.py HB1008` (or `--all`) does the same. The site then says the person who runs FiscalLens checked it, and when, until the bot rewrites any of those parts.
 - **Fiscal impact isn't checked against official fiscal impact statements yet.**
 

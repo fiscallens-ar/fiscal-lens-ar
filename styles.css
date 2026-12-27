@@ -1289,6 +1289,23 @@ main {
   line-height: 1.55;
 }
 
+/* A note on reading a bill's text (roadmap B10, B11, D09, D10): a point per line, each ending with its section and page. */
+.reading-note ul {
+  display: grid;
+  gap: 8px;
+  max-width: 68ch;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: .875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.reading-note p + ul {
+  margin-top: 8px;
+}
+
 .support-critics {
   display: grid;
   grid-column: 1 / -1;
