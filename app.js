@@ -3224,6 +3224,14 @@ function shareUrlFor(bill) {
 }
 
 /**
+ * The link Copy link gives: the bill's own page, bills/HB1008.html beside this one (so the GitHub Pages folder
+ * stays), whose title and preview name the bill, and whose first link opens it here (roadmap K13).
+ */
+function summaryPageUrl(bill) {
+  return new URL(`bills/${encodeURIComponent(bill.bill_id)}.html`, window.location.href).href;
+}
+
+/**
  * Closes the bill view. `history`: "auto" goes Back if the bill has its own
  * history entry (opened from the list), otherwise removes ?bill= in place;
  * "replace" always removes it in place; "none" leaves the address alone (the
@@ -3452,7 +3460,7 @@ async function copyText(text) {
 }
 
 async function copyBillLink(button, bill) {
-  const copied = await copyText(shareUrlFor(bill));
+  const copied = await copyText(summaryPageUrl(bill));
   if (currentModalBillId !== bill.bill_id) return; // the visitor moved on to another bill
   const label = copied ? "Link copied" : "Couldn't copy. Copy the address bar instead.";
   button.dataset.state = copied ? "copied" : "failed";

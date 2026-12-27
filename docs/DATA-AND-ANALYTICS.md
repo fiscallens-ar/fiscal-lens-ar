@@ -223,7 +223,7 @@ The list draws 48 cards at a time, with "Show 48 more" and "Show all" below them
 | History didn't load | The reason, "Try again" and the official link |
 | History from a different update than the list | "Load the latest list" and the official link, instead of a history that might not match |
 
-Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save bill", "Print" and "Data checked … ". Printing hides the page's controls and adds the official link, this page's link and the data's check time, on a white page in either theme.
+Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save bill", "Print" and "Data checked … ". "Copy link" gives the bill's own page, `bills/<BILL>.html` (roadmap K13): its title and link preview name the bill, it reads without JavaScript, and its first link opens the bill here with `?bill=`. The `?bill=` address itself still opens the bill directly, and it's the link a report or a printout carries. Printing hides the page's controls and adds the official link, this page's link and the data's check time, on a white page in either theme.
 
 ## 3. Usage events (privacy-first)
 

@@ -85,6 +85,9 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
+        # /fiscal-lens-ar/...: the site in a folder, as GitHub Pages serves it, so links must keep the folder (K13).
+        if self.path.startswith("/fiscal-lens-ar/"):
+            self.path = self.path[len("/fiscal-lens-ar"):]
         # /slow/...: the same site with its list held back 1.5 seconds, as on a slow connection (L11).
         if self.path.startswith("/slow/"):
             self.path = self.path[len("/slow"):]

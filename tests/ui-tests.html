@@ -4673,8 +4673,8 @@ async function run() {
     const copyButton = view.querySelector("[data-copy-link]");
     copyButton.click();
     await until(() => copyButton.dataset.state === "copied");
-    ok("Copy link copies this bill's address with only ?bill=HB1008 (no search text or calculator values)",
-      copied !== null && new URL(copied).search === "?bill=HB1008" && new URL(copied).hash === "", copied);
+    ok("Copy link copies this bill's own page, bills/HB1008.html beside the site's page, with no search text or calculator values (K13)",
+      copied === new URL("bills/HB1008.html", w.location.href).href && new URL(copied).search === "" && new URL(copied).hash === "", copied);
     ok("the button confirms it on screen and to screen readers",
       copyButton.textContent.includes("Link copied") && view.querySelector("[data-copy-status]").textContent === "Link copied");
     ok("link_copied is recorded with the bill and its topic",
@@ -4890,6 +4890,63 @@ async function run() {
     delete w.doNotTrack;
     w.fetch = pageFetch;
     delete w.umami;
+  }
+
+  /* --- K13: Copy link gives the bill's own page, which previews that bill and opens it here --- */
+  {
+    const shown = (id) => id.replace(/^([A-Z]+)(\d+)$/, "$1 $2");
+    const copiedPages = [];
+    for (const id of ["HB1008", "SB10"]) {
+      // In a folder, as GitHub Pages serves the site: a direct link with a search and a filter, then a wage
+      // typed. The copied link must keep the folder and none of the rest.
+      w = await loadSite(`../fiscal-lens-ar/index.html?bill=${id}&q=wage&status=Introduced`);
+      d = w.document;
+      let clip = "";
+      Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { clip = text; return w.Promise.resolve(); } } });
+      await until(() => $("#bill-modal").open && !!$("#modal-content [data-copy-link]") && w.eval("bills.length") > 0);
+      const view = $("#modal-content");
+      const wageBox = view.querySelector("#current-wage");
+      if (wageBox) type(w, wageBox, "15");
+      view.querySelector("[data-copy-link]").click();
+      await until(() => clip !== "");
+      const direct = new URL(w.location.href);
+      direct.search = `?bill=${id}`;
+      direct.hash = "";
+      copiedPages.push({ id, link: clip, opened: currentBill() === id, direct: direct.href,
+        print: spaces(view.querySelector(".print-source")?.textContent || ""), site: new URL("./", w.location.href).href });
+    }
+    // DOMParser runs no scripts, so this reads each page as a crawler or a link preview does.
+    const read = await Promise.all(copiedPages.map(async (page) => {
+      const doc = new DOMParser().parseFromString(await fetchText(page.link), "text/html");
+      const meta = (selector) => doc.querySelector(selector)?.getAttribute("content") || "";
+      const open = doc.querySelector('main a[href*="?bill="]');
+      return { ...page, scripts: doc.querySelectorAll("script").length, title: doc.title,
+        canonical: doc.querySelector('link[rel="canonical"]')?.getAttribute("href") || "",
+        ogUrl: meta('meta[property="og:url"]'), ogTitle: meta('meta[property="og:title"]'),
+        ogDescription: meta('meta[property="og:description"]'), description: meta('meta[name="description"]'),
+        open: open ? new URL(open.getAttribute("href"), page.link).href : "", openText: spaces(open?.textContent || "") };
+    }));
+    ok("K13: opened by a direct link carrying a search and a filter, with a wage typed, each bill's Copy link gives its own page in the site's folder, fiscal-lens-ar/bills/HB1008.html and fiscal-lens-ar/bills/SB10.html, with no search, filter or wage",
+      read.every((page) => page.opened && page.site.endsWith("/fiscal-lens-ar/") && page.link === new URL(`bills/${page.id}.html`, page.site).href && !new URL(page.link).search && !new URL(page.link).hash),
+      read.map((page) => `${page.opened} ${page.link}`).join(" | "));
+    ok("K13: read with no scripts, each page's title, canonical address and preview name its own bill, and the two pages differ in each",
+      read.every((page) => page.scripts === 0 && page.title.startsWith(`${shown(page.id)}: `)
+        && page.canonical.endsWith(`/bills/${page.id}.html`) && page.ogUrl === page.canonical && page.ogTitle.startsWith(`${shown(page.id)}: `)
+        && page.description.startsWith(`${shown(page.id)} in the 2027 Arkansas regular session`) && page.ogDescription === page.description)
+      && ["title", "canonical", "ogTitle", "description"].every((key) => read[0][key] !== read[1][key]),
+      read.map((page) => `${page.scripts} scripts, ${page.title} | ${page.canonical} | ${page.ogTitle}`).join(" || "));
+    ok("K13: each page's first link opens that bill here, ?bill= and nothing else, in the site's own folder",
+      read.every((page) => page.open === new URL(`?bill=${page.id}`, page.site).href && page.openText === `Open ${shown(page.id)} in FiscalLens`),
+      read.map((page) => `${page.open} "${page.openText}"`).join(" | "));
+    ok("K13: print keeps this view's direct link, ?bill= alone, as its one FiscalLens link",
+      read.every((page) => page.print.includes(`On FiscalLens AR: ${page.direct}`) && page.print.split("FiscalLens AR:").length === 2),
+      read.map((page) => page.print).join(" | "));
+    w = await loadSite(read[1].open || "../index.html"); // no link: the check below fails rather than the run
+    d = w.document;
+    await until(() => $("#bill-modal").open && currentBill() === "SB10" && w.eval("bills.length") > 0);
+    ok("K13: following SB 10's link opens SB 10 here, with no search and nothing else in the address",
+      $("#bill-modal").open && currentBill() === "SB10" && w.location.search === "?bill=SB10" && $("#search").value === "",
+      `${w.location.search} "${$("#search").value}"`);
   }
 
   ok("no JavaScript errors on the page", pageErrors.length === 0, pageErrors.join("; "));

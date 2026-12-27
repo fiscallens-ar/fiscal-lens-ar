@@ -677,7 +677,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Preview without sending. Inspect mailto, issue URL, clipboard, CSV, requests and storage using synthetic data with opt-out on and off. Text names the sender-address consequence and distinguishes public posts, local drafts and the unlaunched newsletter. No report or wage in event data.
   - **Needs** K03, K05
 
-- [ ] **K13** · #139 · D3 · 6–12k · **Share bill-specific previews through canonical pages**
+- [x] **K13** · #139 · D3 · 6–12k · **Share bill-specific previews through canonical pages**
   - **P2 · M** · Observed at app.js:2647 and index.html:18–30. Copy link emits a query with generic home metadata despite dedicated bill pages. Offer a clearly named permanent summary link alongside the direct interactive route. Retain legacy navigation and the GitHub Pages subpath. Keep print and report links unambiguous.
   - **Complete when** Fetch two copied public summary URLs with scripts disabled. Titles, canonical and preview metadata identify different bills. Each opens the matching interactive view in one action. Direct links still work and neither route carries searches or calculator state.
   - **Needs** K07
