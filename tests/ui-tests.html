@@ -3450,8 +3450,9 @@ async function run() {
       onPaper(".saved-change, [data-mark-seen], [data-save-bill], .editor-check"));
     probe.remove();
     const stale = [...view.querySelectorAll(".record-notice")].find((notice) => /couldn't refresh this bill's record/.test(notice.textContent));
-    ok("...and keeps the public record: the stale-record warning, status, official link, check date and where the bill lives online",
+    ok("...and keeps the public record: the stale-record warning, status, official link, check date, where the bill lives online and its citation, without the button that copies it",
       !!stale && !offPaper(stale) && onPaper(".status-badge") > 0 && onPaper('a[data-source-kind="bill_page"]') > 0
+      && !offPaper(view.querySelector(".citation-text")) && offPaper(view.querySelector(".citation-copy"))
       && /Data checked/.test(view.querySelector(".print-source")?.textContent ?? "") && !offPaper(view.querySelector(".print-source")), stale?.textContent);
     await closeBill();
     const savedCard = cardOf("HB1008");
