@@ -1,7 +1,7 @@
 {
   "version": 1,
   "session": "2027R",
-  "checked": "2026-12-27T22:14:48Z",
+  "checked": "2026-12-28T22:26:28Z",
   "kinds": [
     "HB",
     "SB",
@@ -15,7 +15,7 @@
     "SMR"
   ],
   "status": "ok",
-  "attempted": "2026-12-27T22:14:48Z",
+  "attempted": "2026-12-28T22:26:28Z",
   "lag_hours": 48,
   "counts": {
     "HB": {
