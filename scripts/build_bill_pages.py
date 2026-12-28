@@ -129,6 +129,7 @@ def page(bill, review=None, kind=None):
   <meta property="og:url" content="{attr(canonical)}">
   <meta property="og:image" content="{SITE}og-image.png">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="stylesheet" href="../styles.css">
 </head>
 <body>
