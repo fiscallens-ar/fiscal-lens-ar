@@ -344,6 +344,29 @@ async function run() {
     }
     ok(`math: every cent from $11.00 to $15.00 by every quarter hour from 0 to 80 matches a BigInt reference to the cent (${checked.toLocaleString("en-US")} cases)`,
       mismatches.length === 0 && checked === 401 * 321, mismatches.join(" | "));
+    /* E05: the working, worked by hand. $3.95 x 20.5 = $80.975; x 52 = $4,210.70; / 12 = $350.8916..., so $350.89.
+       $2.63 x 33.33 = $87.6579; x 52 = $4,558.2108; / 12 = $379.8509, so $379.85. */
+    const steps = (wage, hours) => w.calculationSteps(wage, hours, 15);
+    const e = w.minimumWageImpact(12.37, 33.33, 15);
+    ok("the working goes from the hourly difference to a week, a year and an average month, each from the exact weekly change, saying where it rounds (E05)",
+      JSON.stringify(steps(11.05, 20.5)) === JSON.stringify(["$15.00 − $11.05 = $3.95 more an hour.", "$3.95 × 20.5 hours = $80.975 a week, which rounds to $80.98.",
+        "$80.975 × 52 weeks = $4,210.70 a year.", "$4,210.70 ÷ 12 = $350.89 in an average month, rounded to the nearest cent."])
+      && JSON.stringify(steps(12.37, 33.33)) === JSON.stringify(["$15.00 − $12.37 = $2.63 more an hour.", "$2.63 × 33.33 hours = $87.6579 a week, which rounds to $87.66.",
+        "$87.6579 × 52 weeks = $4,558.2108 a year, which rounds to $4,558.21.", "$4,558.2108 ÷ 12 = $379.85 in an average month, rounded to the nearest cent."])
+      && JSON.stringify(steps(12.5, 30)) === JSON.stringify(["$15.00 − $12.50 = $2.50 more an hour.", "$2.50 × 30 hours = $75.00 a week.",
+        "$75.00 × 52 weeks = $3,900.00 a year.", "$3,900.00 ÷ 12 = $325.00 in an average month."]),
+      JSON.stringify([steps(11.05, 20.5), steps(12.37, 33.33)]));
+    ok("...and its figures are the calculator's own: $80.98, $4,210.70, $350.89, and $87.66, $4,558.21, $379.85 (E05)",
+      a.weekly === 80.98 && a.annual === 4210.7 && a.monthly === 350.89 && e.weekly === 87.66 && e.annual === 4558.21 && e.monthly === 379.85, JSON.stringify([a, e]));
+    ok("at or above the new minimum the working shows why the change is $0, and past 80 hours it counts 80 (E05)",
+      JSON.stringify(steps(16.5, 40)) === JSON.stringify(["$15.00 − $16.50 is below zero, so the difference counts as $0.00 an hour: a new minimum doesn't change pay already above it.",
+        "$0.00 × 40 hours = $0.00 a week, so $0.00 a month and $0.00 a year."])
+      && JSON.stringify(steps(15, 1)) === JSON.stringify(["$15.00 − $15.00 = $0.00 more an hour: pay already at the new minimum doesn't change.",
+        "$0.00 × 1 hour = $0.00 a week, so $0.00 a month and $0.00 a year."])
+      && steps(14, 100)[1] === "$1.00 × 80 hours (the most this estimate counts) = $80.00 a week.", JSON.stringify([steps(16.5, 40), steps(15, 1), steps(14, 100)]));
+    ok("the working never brings in the employer's payroll tax (E05)",
+      [[11, 40], [12.5, 30], [11.24, 31.25], [11.05, 20.5]].every(([wage, hours]) => !steps(wage, hours).join(" ").includes(w.money(w.minimumWageImpact(wage, hours, 15).employerPayrollTax))
+        && !/payroll|employer|7\.65/i.test(steps(wage, hours).join(" "))));
     const read = (text) => w.readAmount(text, "wage").hundredths;
     ok("a typed wage is rounded half up on its digits: 10.075 is $10.08 and 1.005 is $1.01 (floating point gives $10.07 and $1.00), 12.3449 is $12.34",
       read("10.075") === 1008 && read("1.005") === 101 && read("12.345") === 1235 && read("12.3449") === 1234 && read("0.005") === 1 && read("12") === 1200 && read(".5") === 50 && read("999.995") === 100000 && read("1,000") === 100000);
@@ -660,6 +683,13 @@ async function run() {
       out("annual-change") === "$3,900.00" && out("payroll-impact") === "$298.35"
       && content.querySelector("#annual-change").closest(".output-box") !== content.querySelector("#payroll-impact").closest(".output-box")
       && !/take-home|after tax/i.test(content.querySelector(".calculator").textContent), `${out("annual-change")} / ${out("payroll-impact")}`);
+    const work = content.querySelector(".calc-work");
+    ok("'How these figures are worked out' shows those steps under the three figures, and says the employer's tax is never added to the pay (E05)",
+      !work.hidden && work.querySelector("summary").textContent === "How these figures are worked out"
+      && [...work.querySelectorAll("#calc-steps li")].map((li) => li.textContent).join(" | ") === w.calculationSteps(12.5, 30, 15).join(" | ")
+      && out("weekly-change") === "$75.00" && out("monthly-change") === "$325.00" && !work.textContent.includes(out("payroll-impact"))
+      && /^They are changes in pay before taxes\. The employer's payroll tax below is a cost to the employer, so it is never added to them\.$/.test(spaces(work.querySelector("p").textContent))
+      && !!(work.compareDocumentPosition(content.querySelector("#payroll-impact")) & w.Node.DOCUMENT_POSITION_FOLLOWING), spaces(work.textContent));
     type(w, hours, "40");
   }
   type(w, wage, "12.");
@@ -667,6 +697,7 @@ async function run() {
   ok("slider follows the typed value", content.querySelector("#current-wage-range").value === "12");
   type(w, wage, "");
   ok("empty wage shows a dash, not a fake $600 raise", out("weekly-change") === "—", out("weekly-change"));
+  ok("...and no working is shown without an estimate (E05)", content.querySelector(".calc-work").hidden);
   const note = content.querySelector("#wage-note");
   const wageError = content.querySelector("#current-wage-error");
   ok("an empty wage is not marked as an error", wage.getAttribute("aria-invalid") === "false" && wageError.hidden);

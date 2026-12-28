@@ -307,7 +307,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** Document device and browser results for clearing, partial decimals, pasting currency and returning to the bill. A blank estimate and a real zero remain distinct.
   - **Needs** E03
 
-- [ ] **E05** · #66 · D2 · 3–6k · **Explain the arithmetic behind each result**
+- [x] **E05** · #66 · D2 · 3–6k · **Explain the arithmetic behind each result**
   - Add a worked breakdown from wage difference through hours and weeks to annual gross change. Show why someone above the proposed floor sees zero.
   - **Complete when** A hand-calculated example reconciles all periods and shows rounding. Employer amounts never get added to take-home pay.
   - **Needs** E01

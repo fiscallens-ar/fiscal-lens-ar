@@ -4512,7 +4512,34 @@ function minimumWageImpact(wage, hours, newMinimum) {
     monthly: dollars(yearly, 1200),
     annual: dollars(yearly, 100),
     employerPayrollTax: dollars(yearly * EMPLOYER_PAYROLL_TAX_BASIS_POINTS, 1000000),
+    exactWeekly: units, // the weekly change before rounding, in ten-thousandths of a dollar, for showing the working (E05)
   };
+}
+
+/**
+ * The working behind an estimate (roadmap E05): the hourly difference, then a week, a year and an average month, each
+ * from the exact weekly change minimumWageImpact rounds, saying where it rounds. Pay before taxes only.
+ */
+function calculationSteps(wage, hours, newMinimum) {
+  const counted = clamp(hours, 0, 80);
+  const forHours = `${counted} hour${counted === 1 ? "" : "s"}${hours > 80 ? " (the most this estimate counts)" : ""}`;
+  if (wage >= newMinimum) {
+    return [wage > newMinimum
+      ? `${money(newMinimum)} − ${money(wage)} is below zero, so the difference counts as $0.00 an hour: a new minimum doesn't change pay already above it.`
+      : `${money(newMinimum)} − ${money(wage)} = $0.00 more an hour: pay already at the new minimum doesn't change.`,
+      `$0.00 × ${forHours} = $0.00 a week, so $0.00 a month and $0.00 a year.`];
+  }
+  const { exactWeekly, weekly, annual, monthly } = minimumWageImpact(wage, hours, newMinimum);
+  const yearly = exactWeekly * WEEKS_PER_YEAR;
+  const exact = (tenThousandths) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(tenThousandths / 10000);
+  const rounding = (tenThousandths, rounded) => (tenThousandths % 100 ? `, which rounds to ${money(rounded)}` : "");
+  const difference = money((Math.round(newMinimum * 100) - Math.round(wage * 100)) / 100);
+  return [
+    `${money(newMinimum)} − ${money(wage)} = ${difference} more an hour.`,
+    `${difference} × ${forHours} = ${exact(exactWeekly)} a week${rounding(exactWeekly, weekly)}.`,
+    `${exact(exactWeekly)} × ${WEEKS_PER_YEAR} weeks = ${exact(yearly)} a year${rounding(yearly, annual)}.`,
+    `${exact(yearly)} ÷ 12 = ${money(monthly)} in an average month${yearly % 1200 ? ", rounded to the nearest cent" : ""}.`,
+  ];
 }
 
 /*
@@ -4643,6 +4670,11 @@ function renderMinWageCalculator(bill, mountElement) {
         <div class="output-box">Monthly change<strong id="monthly-change">${EMPTY_RESULT}</strong></div>
         <div class="output-box">Annual change<strong id="annual-change">${EMPTY_RESULT}</strong></div>
       </div>
+      <details class="calc-work">
+        <summary>How these figures are worked out</summary>
+        <ol id="calc-steps"></ol>
+        <p>They are changes in pay before taxes. The employer's payroll tax below is a cost to the employer, so it is never added to them.</p>
+      </details>
       <div class="output-box">Employer's payroll tax on that raise, per year (an illustration at today's federal rates)<strong id="payroll-impact">${EMPTY_RESULT}</strong></div>
       <p class="calc-note" id="payroll-note">Not part of ${billRef(bill.displayId)}: this is the employer's cost, not money the worker receives. Federal law has employers pay 6.2% Social Security tax and 1.45% Medicare tax on covered wages, 7.65% in all, according to <a href="${PAYROLL_TAX_SOURCE.url}" target="_blank" rel="noopener noreferrer">IRS Topic 751${NEW_TAB_MARK}</a> as read on ${formatDate(PAYROLL_TAX_SOURCE.read)}. Social Security tax stops at a yearly wage base, ${PAYROLL_TAX_SOURCE.wageBase}, far above a minimum-wage income. Congress can change the rates and the base before 2028, so the cost in 2028 could differ.</p>
       <p class="calc-note" id="wage-note" hidden></p>
@@ -4659,6 +4691,7 @@ function renderMinWageCalculator(bill, mountElement) {
   const hoursRange = mountElement.querySelector("#hours-worked-range");
   const note = mountElement.querySelector("#wage-note");
   const out = (id, text) => { mountElement.querySelector(`#${id}`).textContent = text; };
+  const work = mountElement.querySelector(".calc-work");
 
   /**
    * Marks a field that holds text which can't be a number, and says how to fix it.
@@ -4687,6 +4720,7 @@ function renderMinWageCalculator(bill, mountElement) {
     wageRange.setAttribute("aria-valuetext", wage === null ? "Not set" : `${money(wage)} an hour`);
     hoursRange.setAttribute("aria-valuetext", hours === null ? "Not set" : `${hours} hours a week${hours > 80 ? ", counted as 80" : ""}`);
 
+    work.hidden = wage === null || hours === null;
     if (wage === null || hours === null) {
       ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].forEach((id) => out(id, EMPTY_RESULT));
       note.hidden = false;
@@ -4701,6 +4735,7 @@ function renderMinWageCalculator(bill, mountElement) {
     out("monthly-change", money(result.monthly));
     out("annual-change", money(result.annual));
     out("payroll-impact", money(result.employerPayrollTax));
+    work.querySelector("#calc-steps").innerHTML = calculationSteps(wage, hours, FLOOR).map((step) => `<li>${escapeHtml(step)}</li>`).join("");
 
     // Explain results that could otherwise look like a broken calculator or a
     // promise the bill doesn't make.

@@ -1524,6 +1524,23 @@ main {
   line-height: 1.5;
 }
 
+.calc-work {
+  margin-top: 8px;
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.calc-work ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-work p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
 .calc-note[hidden] {
   display: none;
 }
@@ -2814,7 +2831,8 @@ svg {
   margin-top: 4px;
 }
 
-.session-dates > summary {
+.session-dates > summary,
+.calc-work > summary {
   width: fit-content;
   border-radius: var(--r-sm);
   color: var(--accent);
