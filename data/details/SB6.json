@@ -1,8 +1,8 @@
 {
-  "version": 2,
+  "version": 3,
   "bill_id": "SB6",
   "change_hash": "26f191fd613ad3a408975e53c7b7658c",
-  "fetched": "2026-12-22T00:33:39Z",
+  "fetched": "2026-12-28T06:26:48Z",
   "history": [
     {
       "date": "2026-11-17",
@@ -29,5 +29,6 @@
   },
   "amendments": [],
   "votes": [],
-  "supplements": []
+  "supplements": [],
+  "omitted": {}
 }

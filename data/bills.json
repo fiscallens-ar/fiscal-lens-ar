@@ -26,12 +26,12 @@
     "supporters_argue": "Proponents may argue that this gives community associations a fair way to recover unpaid association fees from tax-delinquent properties.",
     "critics_argue": "Opponents may argue that adding exclusive purchasing rights and mandatory fee agreements complicates the standard state land auction process for other buyers.",
     "category": "Business",
+    "summary_input_hash": "d335d2c0dc257166",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467074,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467074,
-    "summary_input_hash": "d335d2c0dc257166"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1005",
@@ -60,12 +60,12 @@
     "supporters_argue": "Proponents argue that updating the definition ensures the law clearly protects individuals who are unable to communicate consent or appreciate their conduct due to substances.",
     "critics_argue": "Opponents or cautious observers might debate the legal distinctions between voluntary and involuntary consumption when establishing accountability in sexual offenses.",
     "category": "Crime & Safety",
+    "summary_input_hash": "be6a9e5ffb2e38e6",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467108,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467108,
-    "summary_input_hash": "be6a9e5ffb2e38e6"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1006",
@@ -94,12 +94,12 @@
     "supporters_argue": "Proponents likely argue that these measures protect minors from injury by ensuring they are supervised and restricted from purchasing fireworks independently.",
     "critics_argue": "Opponents might argue that raising the age limit and requiring constant adult supervision imposes unnecessary restrictions on older teenagers and families.",
     "category": "Crime & Safety",
+    "summary_input_hash": "6c033d88b96131ff",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467116,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467116,
-    "summary_input_hash": "6c033d88b96131ff"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1007",
@@ -128,12 +128,12 @@
     "supporters_argue": "Proponents suggest that increasing age requirements and mandating adult supervision will improve safety and reduce injuries related to youth handling fireworks.",
     "critics_argue": "Opponents may argue that the restrictions add unnecessary regulations on older teenagers and families who traditionally purchase and use fireworks together.",
     "category": "Crime & Safety",
+    "summary_input_hash": "2293fcb877b75967",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467104,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467104,
-    "summary_input_hash": "2293fcb877b75967"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1008",
@@ -162,12 +162,12 @@
     "supporters_argue": "Proponents generally argue that raising the minimum wage helps workers keep up with the cost of living and improves their financial stability.",
     "critics_argue": "Opponents generally argue that a higher mandatory wage can increase operational costs for businesses and potentially lead to fewer job opportunities.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "2d8d018acb920c8b",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467139,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467139,
-    "summary_input_hash": "2d8d018acb920c8b"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1009",
@@ -196,12 +196,12 @@
     "supporters_argue": "Proponents may argue that raising the minimum wage helps workers keep up with the cost of living and improves their standard of life.",
     "critics_argue": "Opponents may argue that higher mandatory wages could increase operational costs for businesses and potentially lead to reduced hiring or higher prices.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "1c2dcbbb896919d9",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467144,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467144,
-    "summary_input_hash": "1c2dcbbb896919d9"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1010",
@@ -230,12 +230,12 @@
     "supporters_argue": "Proponents suggest that ensuring a standard minimum wage promotes fairness and provides adequate compensation for all workers.",
     "critics_argue": "Opponents may argue that removing exemptions could reduce employment opportunities for students and individuals with disabilities or place financial burdens on very small businesses.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "1a369894816c3ccc",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467142,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467142,
-    "summary_input_hash": "1a369894816c3ccc"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1011",
@@ -264,12 +264,12 @@
     "supporters_argue": "Proponents suggest the act may help address competitive equity in school athletics and activities.",
     "critics_argue": "Opponents might question the necessity or potential impacts of creating new reforms for school athletics and activities.",
     "category": "Education",
+    "summary_input_hash": "d31958f25fdbb644",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467721,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467721,
-    "summary_input_hash": "d31958f25fdbb644"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1012",
@@ -298,12 +298,12 @@
     "supporters_argue": "Proponents argue that the measure expands healthcare access for underserved residents by encouraging professionals to volunteer their services without fear of excessive liability.",
     "critics_argue": "Opponents might raise concerns that limiting civil liability for medical errors could reduce recourse for patients injured during volunteer care.",
     "category": "Healthcare",
+    "summary_input_hash": "5af0e0f5a811bcc0",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467726,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467726,
-    "summary_input_hash": "5af0e0f5a811bcc0"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1013",
@@ -332,12 +332,12 @@
     "supporters_argue": "Supporters argue that updating the state code to match current federal laws keeps tuition savings programs running smoothly and maintains tax benefits for families saving for college.",
     "critics_argue": "Critics suggest that regularly updating tax-deferred programs can introduce complexity or alter rules regarding deductions and rollovers in ways that require careful tracking for taxpayers.",
     "category": "Education",
+    "summary_input_hash": "8dfcf4a6dcbde25f",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467746,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467746,
-    "summary_input_hash": "8dfcf4a6dcbde25f"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1014",
@@ -366,12 +366,12 @@
     "supporters_argue": "Proponents argue that removing the three percent cap ensures that tax brackets and standard deductions keep pace with actual regional inflation.",
     "critics_argue": "Opponents may argue that removing the cap could reduce state revenue by allowing larger inflation adjustments during periods of high economic growth.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "1e1f8353da92e66b",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467938,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467938,
-    "summary_input_hash": "1e1f8353da92e66b"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1015",
@@ -400,12 +400,12 @@
     "supporters_argue": "Proponents argue that sharing copies of death certificates helps keep voter registration lists accurate and up to date.",
     "critics_argue": "Potential concerns may involve the administrative workload of processing and transferring these documents between different government offices.",
     "category": "Government",
+    "summary_input_hash": "a626e239f57a2112",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469032,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469032,
-    "summary_input_hash": "a626e239f57a2112"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1016",
@@ -434,12 +434,12 @@
     "supporters_argue": "Supporters may argue that the bill helps livestock and poultry producers reduce the financial burden of managing feral hogs. It could also encourage more trapping and removal of invasive animals.",
     "critics_argue": "Critics may argue that tax exemptions reduce state revenue. Others might question limiting the tax break strictly to commercial livestock and poultry producers rather than all landowners affected by feral hogs.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "cd26b73a7011fa13",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469409,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469409,
-    "summary_input_hash": "cd26b73a7011fa13"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1017",
@@ -468,12 +468,12 @@
     "supporters_argue": "Proponents may argue that these cooling devices help patients maintain their quality of life by reducing hair loss and nerve damage during chemotherapy. Supporters also note that integrating this coverage under standard plan limits makes the treatment more accessible.",
     "critics_argue": "Opponents may argue that mandating specific coverages can increase overall health insurance premiums for employers and individuals. Critics might also express concern about limiting flexibility for insurers when designing health benefit plans.",
     "category": "Healthcare",
+    "summary_input_hash": "38f4d41db5413b0e",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469399,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469399,
-    "summary_input_hash": "38f4d41db5413b0e"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1018",
@@ -502,12 +502,12 @@
     "supporters_argue": "Proponents argue that childhood obesity and wellness are matters of statewide concern and that meals offered at schools should be nutritious and made primarily of nutrient-dense products.",
     "critics_argue": "Critics and affected parties might debate the practical challenges and costs of reformulating school menus to exclude the specified ingredients while maintaining appealing food options for students.",
     "category": "Education",
+    "summary_input_hash": "1201c243340bb98f",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469386,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469386,
-    "summary_input_hash": "1201c243340bb98f"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1019",
@@ -536,12 +536,12 @@
     "supporters_argue": "Proponents suggest that providing tax exemptions for agricultural and forestry supplies helps lower operational costs for farmers and timber producers. This relief can support local industries and encourage continued investment in rural production.",
     "critics_argue": "Opponents may raise concerns that targeted tax exemptions reduce overall state tax revenues available for public services and infrastructure. They might also argue that special tax breaks favor specific industries over general taxpayers.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "9026cbe051def63a",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469509,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469509,
-    "summary_input_hash": "9026cbe051def63a"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1020",
@@ -578,12 +578,12 @@
     "supporters_argue": "Proponents argue that the bill lowers operating costs for livestock farmers by removing taxes on necessary materials. This relief helps support the agricultural sector and encourages continued farming operations.",
     "critics_argue": "Opponents may argue that exempting these materials reduces state and local tax revenue used for public services. They might also point out that targeted tax breaks can create a need to adjust revenue sources elsewhere.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "6ed92fecef58ea17",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469492,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469492,
-    "summary_input_hash": "6ed92fecef58ea17"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1021",
@@ -612,12 +612,12 @@
     "supporters_argue": "Proponents argue that recognizing military experience helps veterans transition smoothly into civilian careers by removing redundant training requirements.",
     "critics_argue": "Critics may worry that bypassing standard civilian licensing hours or exams could lead to uneven qualifications in regulated trades and professions.",
     "category": "Business",
+    "summary_input_hash": "394e650dc1c2c06f",
     "summary_basis": "bill_text",
+    "summary_text_id": 3469821,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3469821,
-    "summary_input_hash": "394e650dc1c2c06f"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1022",
@@ -646,12 +646,12 @@
     "supporters_argue": "Proponents suggest that this tax relief helps seniors on fixed incomes keep their homes by lowering their financial burdens. It provides targeted assistance to older residents who might otherwise struggle with rising property taxes.",
     "critics_argue": "Opponents may argue that exempting certain properties from taxation reduces local government revenues needed to fund public services and schools. Shifting the tax burden could also lead to higher taxes for other property owners.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "55d5c8ef9ae7febd",
     "summary_basis": "bill_text",
+    "summary_text_id": 3470265,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3470265,
-    "summary_input_hash": "55d5c8ef9ae7febd"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1023",
@@ -680,12 +680,12 @@
     "supporters_argue": "Proponents suggest this helps individuals lawfully carry firearms up to public buildings where entry is prohibited while keeping their weapons safe.",
     "critics_argue": "Opponents might raise concerns regarding government management of stored firearms or the operational costs and security logistics involved.",
     "category": "Crime & Safety",
+    "summary_input_hash": "5d53da888adaa683",
     "summary_basis": "bill_text",
+    "summary_text_id": 3470480,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3470480,
-    "summary_input_hash": "5d53da888adaa683"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1024",
@@ -714,12 +714,12 @@
     "supporters_argue": "Proponents suggest that this measure provides necessary financial relief for seniors living on fixed incomes, helping them retain their homes. They argue it protects older residents from rising property tax burdens.",
     "critics_argue": "Opponents may argue that exempting homesteads could reduce local government and school district revenues funded by property taxes. This reduction might lead to decreased public services or require shifts in tax burdens to other properties.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "edf9f55bd03a4543",
     "summary_basis": "bill_text",
+    "summary_text_id": 3471933,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3471933,
-    "summary_input_hash": "edf9f55bd03a4543"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1025",
@@ -748,12 +748,12 @@
     "supporters_argue": "Supporters argue that transferring the practice and regulation of veterinary medicine to a dedicated committee will improve oversight and ensure that vital services continue smoothly during the transition.",
     "critics_argue": "Critics may raise concerns about the administrative challenges and potential disruptions involved in shifting regulatory duties and staff between state entities.",
     "category": "Business",
+    "summary_input_hash": "8ff765092408f158",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472024,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472024,
-    "summary_input_hash": "8ff765092408f158"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1026",
@@ -782,12 +782,12 @@
     "supporters_argue": "Proponents may argue that increasing production limits allows local businesses to grow, meet higher consumer demand, and expand their operations within the state.",
     "critics_argue": "Opponents may argue that raising production caps could alter the competitive balance within the local alcoholic beverage market or affect smaller competitors.",
     "category": "Business",
+    "summary_input_hash": "5d1253186680df90",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472042,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472042,
-    "summary_input_hash": "5d1253186680df90"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1027",
@@ -816,12 +816,12 @@
     "supporters_argue": "Raising the minimum coverage limits may help ensure that accident victims receive better financial protection and compensation for medical bills and property damage.",
     "critics_argue": "Increasing required insurance limits could lead to higher monthly premium costs for drivers purchasing policies.",
     "category": "Business",
+    "summary_input_hash": "195596c566fac0f2",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472127,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472127,
-    "summary_input_hash": "195596c566fac0f2"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1028",
@@ -850,12 +850,12 @@
     "supporters_argue": "Proponents argue that public officials who commit crimes involving a breach of public trust should not receive state-funded retirement benefits.",
     "critics_argue": "Opponents may argue that stripping retirement benefits could be seen as an excessive penalty or question the fairness of retroactive application.",
     "category": "Crime & Safety",
+    "summary_input_hash": "faffbd8a691586ae",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472205,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472205,
-    "summary_input_hash": "faffbd8a691586ae"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1029",
@@ -884,12 +884,12 @@
     "supporters_argue": "Supporters argue that including genetic counseling in required insurance coverage helps patients understand their risk for inherited cancer mutations and make informed health decisions.",
     "critics_argue": "Critics may argue that mandating coverage for additional services could potentially increase insurance premiums for consumers and employers.",
     "category": "Healthcare",
+    "summary_input_hash": "444223d99b0bbfa6",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472424,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472424,
-    "summary_input_hash": "444223d99b0bbfa6"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1030",
@@ -920,10 +920,10 @@
     "category": "Healthcare",
     "summary_input_hash": "3c382c54cdb45dfe",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472861,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-26",
-    "summary_text_id": 3472861
+    "summary_generated": "2026-12-26"
   },
   {
     "bill_id": "HB1031",
@@ -952,12 +952,12 @@
     "supporters_argue": "Proponents suggest that allowing advanced practice registered nurses and physician assistants to sign these forms reduces unnecessary administrative burdens and improves efficiency for patients and providers.",
     "critics_argue": "Opponents might argue that certain medical certifications should strictly require a fully licensed physician to ensure the highest level of diagnostic oversight.",
     "category": "Healthcare",
+    "summary_input_hash": "8f5e85880cb874aa",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472945,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472945,
-    "summary_input_hash": "8f5e85880cb874aa"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1032",
@@ -986,12 +986,12 @@
     "supporters_argue": "Proponents argue that the measure protects traditional agriculture and ensures consumer safety by banning food products produced from cultured animal cells.",
     "critics_argue": "Opponents may argue that the ban limits consumer choice and hinders innovation in the alternative protein market.",
     "category": "Business",
+    "summary_input_hash": "9256b8c7e1ac23c7",
     "summary_basis": "bill_text",
+    "summary_text_id": 3473564,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3473564,
-    "summary_input_hash": "9256b8c7e1ac23c7"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1033",
@@ -1020,12 +1020,12 @@
     "supporters_argue": "Supporters argue that longer net operating loss carry-forward provisions modernize and simplify the tax code, increase state competitiveness, create jobs, and promote longevity and growth in start-up businesses and existing operations. They also note that it reduces tax burdens on businesses with cyclical income streams or exposure to economic downturns.",
     "critics_argue": "Critics may debate the fiscal impact of extending tax deductions over a longer period and whether the changes sufficiently benefit all taxpayers fairly.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "8747fa94acff5896",
     "summary_basis": "bill_text",
+    "summary_text_id": 3473544,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3473544,
-    "summary_input_hash": "8747fa94acff5896"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1034",
@@ -1054,12 +1054,12 @@
     "supporters_argue": "Proponents argue that proper changing stations improve health, safety, and accessibility for caregivers, parents, and individuals requiring dependent care.",
     "critics_argue": "Critics or affected entities might point to the potential costs and structural challenges of installing and maintaining these changing stations, particularly in existing buildings.",
     "category": "Healthcare",
+    "summary_input_hash": "77cab24cd60e7bb1",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474070,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474070,
-    "summary_input_hash": "77cab24cd60e7bb1"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1035",
@@ -1088,12 +1088,12 @@
     "supporters_argue": "Supporters argue that removing training requirements for renewals and eliminating the need to carry a physical license reduces burdens on gun owners.",
     "critics_argue": "Critics may argue that removing training requirements for renewals could impact public safety and oversight regarding concealed handguns.",
     "category": "Crime & Safety",
+    "summary_input_hash": "b613529ea324b5be",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474089,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474089,
-    "summary_input_hash": "b613529ea324b5be"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1036",
@@ -1122,12 +1122,12 @@
     "supporters_argue": "This allows car owners more control over how they handle repairs and insurance payouts for damaged vehicles.",
     "critics_argue": "Potential concerns might involve how quickly payments reach repair shops or how insurers process requests without a perfected lien.",
     "category": "Business",
+    "summary_input_hash": "1b2ef66e3637c2a5",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474085,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474085,
-    "summary_input_hash": "1b2ef66e3637c2a5"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1037",
@@ -1156,12 +1156,12 @@
     "supporters_argue": "Proponents may argue that official state recognition honors the history and presence of the Chickamauga Nation within the region.",
     "critics_argue": "Opponents or skeptics might raise questions regarding the criteria and formal process used by the state to grant tribal recognition.",
     "category": "Government",
+    "summary_input_hash": "04905e1b9f2f6375",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474278,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474278,
-    "summary_input_hash": "04905e1b9f2f6375"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1038",
@@ -1190,12 +1190,12 @@
     "supporters_argue": "Proponents argue that more frequent eligibility checks and expanded data sharing help prevent fraud and ensure benefits go only to qualified residents.",
     "critics_argue": "Critics argue that increased reporting and shorter certification periods may create barriers that cause eligible individuals to lose necessary assistance.",
     "category": "Healthcare",
+    "summary_input_hash": "676dcbe371dd6ce5",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474289,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474289,
-    "summary_input_hash": "676dcbe371dd6ce5"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1039",
@@ -1224,12 +1224,12 @@
     "supporters_argue": "Proponents argue that work requirements encourage employment, personal responsibility, and greater independence among program participants.",
     "critics_argue": "Critics argue that mandatory work requirements and strict verification rules could lead to eligible individuals losing necessary health coverage due to administrative hurdles.",
     "category": "Healthcare",
+    "summary_input_hash": "109fbc886eabd24b",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474273,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474273,
-    "summary_input_hash": "109fbc886eabd24b"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HB1040",
@@ -1258,12 +1258,12 @@
     "supporters_argue": "Proponents argue that unauthorized drone activity over military installations threatens flight safety, force protection, and operational security.",
     "critics_argue": "Critics or cautious observers might question whether the restrictions could unintentionally impact lawful commercial or private drone operators working near joint-use airports.",
     "category": "Crime & Safety",
+    "summary_input_hash": "f88d9aa80fbfcf4c",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474291,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474291,
-    "summary_input_hash": "f88d9aa80fbfcf4c"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "HJR1001",
@@ -1292,12 +1292,12 @@
     "supporters_argue": "Proponents argue that these measures protect taxpayers from excessive government spending and ensure fiscal responsibility by restricting budget growth and requiring high legislative thresholds for tax increases.",
     "critics_argue": "Critics may argue that strict spending caps and high voting thresholds could overly restrict the state's ability to fund essential public services during economic shifts or emergencies.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "82d3d34a7eae0d72",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472366,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472366,
-    "summary_input_hash": "82d3d34a7eae0d72"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB10",
@@ -1326,12 +1326,12 @@
     "supporters_argue": "Proponents may point out that selling unused property can return unneeded land to private ownership or local use.",
     "critics_argue": "Opponents might argue that selling land bought for a future facility could limit future options for state infrastructure needs.",
     "category": "Government",
+    "summary_input_hash": "abc7fd6b2a3354ea",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467887,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467887,
-    "summary_input_hash": "abc7fd6b2a3354ea"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB11",
@@ -1360,12 +1360,12 @@
     "supporters_argue": "Proponents argue that protecting regular utility customers from the high infrastructure costs of data centers ensures fair electricity pricing. They suggest that requiring computational load facilities to pay their own way prevents unfair cost shifts.",
     "critics_argue": "Opponents might argue that strict financial assurances and cost requirements could discourage data centers and technology companies from investing in the state. They may also contend that calculating precise incremental costs is complex for utilities.",
     "category": "Tech & Energy",
+    "summary_input_hash": "161ebbbf60d83595",
     "summary_basis": "bill_text",
+    "summary_text_id": 3468476,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3468476,
-    "summary_input_hash": "161ebbbf60d83595"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB12",
@@ -1394,12 +1394,12 @@
     "supporters_argue": "Proponents suggest that allowing individuals to switch Medicare supplement policies without medical underwriting or health screening provides fairer options and consumer protection.",
     "critics_argue": "Critics or cautious observers might point out potential administrative burdens for insurers or changes in risk pools that could influence broader coverage costs.",
     "category": "Healthcare",
+    "summary_input_hash": "7100cd7c95aa164a",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472103,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472103,
-    "summary_input_hash": "7100cd7c95aa164a"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB13",
@@ -1428,12 +1428,12 @@
     "supporters_argue": "Proponents might argue that the bill provides affected residents and local governments with timely notice and meaningful opportunities for public input.",
     "critics_argue": "Critics might argue that additional notification requirements could create delays or extra steps for data center projects.",
     "category": "Tech & Energy",
+    "summary_input_hash": "a3fd88f80975f2ee",
     "summary_basis": "bill_text",
+    "summary_text_id": 3472399,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3472399,
-    "summary_input_hash": "a3fd88f80975f2ee"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB14",
@@ -1464,10 +1464,10 @@
     "category": "Government",
     "summary_input_hash": "947c781e99e9e9ed",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474921,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474921
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB15",
@@ -1498,10 +1498,10 @@
     "category": "Government",
     "summary_input_hash": "ee9e69a7e0dc8d57",
     "summary_basis": "bill_text",
+    "summary_text_id": 3474900,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3474900
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB2",
@@ -1604,10 +1604,10 @@
     "category": "Tech & Energy",
     "summary_input_hash": "ca3dbf517d7aa1f3",
     "summary_basis": "bill_text",
+    "summary_text_id": 3466476,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-26",
-    "summary_text_id": 3466476
+    "summary_generated": "2026-12-26"
   },
   {
     "bill_id": "SB3",
@@ -1636,12 +1636,12 @@
     "supporters_argue": "Proponents may argue that the measure ensures the property is not used for holding people in custody as originally planned, preserving it for other purposes.",
     "critics_argue": "Opponents may argue that restricting the land use limits future options for addressing correctional and detention facility needs.",
     "category": "Crime & Safety",
+    "summary_input_hash": "907db2e7ef56774a",
     "summary_basis": "bill_text",
+    "summary_text_id": 3466496,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3466496,
-    "summary_input_hash": "907db2e7ef56774a"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB4",
@@ -1670,12 +1670,12 @@
     "supporters_argue": "Proponents generally argue that such measures increase transparency and protect educational institutions from undue foreign influence.",
     "critics_argue": "Opponents might raise concerns about potential administrative burdens or impacts on international funding and academic partnerships.",
     "category": "Education",
+    "summary_input_hash": "dab59773fcfdb1ef",
     "summary_basis": "bill_text",
+    "summary_text_id": 3466487,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3466487,
-    "summary_input_hash": "dab59773fcfdb1ef"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB5",
@@ -1704,12 +1704,12 @@
     "supporters_argue": "Supporters argue that adding specific social studies requirements improves the quality of education for students in the program.",
     "critics_argue": "Critics argue that adding mandatory curriculum requirements may limit the flexibility of participating schools.",
     "category": "Education",
+    "summary_input_hash": "78f18aa509128766",
     "summary_basis": "bill_text",
+    "summary_text_id": 3466466,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3466466,
-    "summary_input_hash": "78f18aa509128766"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB6",
@@ -1738,12 +1738,12 @@
     "supporters_argue": "Supporters argue that counties are struggling financially because of the increasingly high costs of goods and services and need additional funds to provide essential infrastructure and services.",
     "critics_argue": "No specific objections or criticisms are stated in the text.",
     "category": "Taxes & Economy",
+    "summary_input_hash": "eeb9fe9ace352bfe",
     "summary_basis": "bill_text",
+    "summary_text_id": 3466456,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3466456,
-    "summary_input_hash": "eeb9fe9ace352bfe"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB7",
@@ -1772,12 +1772,12 @@
     "supporters_argue": "Proponents may argue that this change provides the university board with more tailored oversight flexibility.",
     "critics_argue": "Opponents may argue that altering constitutional provisions for a specific board disrupts uniform standards for state institutions.",
     "category": "Education",
+    "summary_input_hash": "f292e51887a8c0da",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467019,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467019,
-    "summary_input_hash": "f292e51887a8c0da"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB8",
@@ -1806,12 +1806,12 @@
     "supporters_argue": "Proponents argue this measure provides clearer oversight and management structures for correctional institutions.",
     "critics_argue": "Opponents or critics might express concern over altering established constitutional provisions regarding the governance of state institutions.",
     "category": "Crime & Safety",
+    "summary_input_hash": "e70aacff956d7568",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467015,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467015,
-    "summary_input_hash": "e70aacff956d7568"
+    "summary_generated": "2026-12-22"
   },
   {
     "bill_id": "SB9",
@@ -1840,11 +1840,11 @@
     "supporters_argue": "Proponents suggest that streamlining programs into traditional Medicaid can simplify healthcare administration and ensure consistent coverage for low-income adults.",
     "critics_argue": "Opponents may raise concerns about ending specific initiatives tied to the terminated program, such as targeted health improvements and economic independence incentives.",
     "category": "Healthcare",
+    "summary_input_hash": "a2638187ae458a93",
     "summary_basis": "bill_text",
+    "summary_text_id": 3467101,
     "summary_model": "gemini-3.5-flash-lite",
     "summary_prompt": "62b3db20",
-    "summary_generated": "2026-12-22",
-    "summary_text_id": 3467101,
-    "summary_input_hash": "a2638187ae458a93"
+    "summary_generated": "2026-12-22"
   }
 ]

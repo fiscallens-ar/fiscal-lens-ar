@@ -1,8 +1,8 @@
 {
-  "version": 2,
+  "version": 3,
   "bill_id": "HB1023",
   "change_hash": "eb0f00bdff5d4f47cf68b98dbfdac143",
-  "fetched": "2026-12-22T00:33:39Z",
+  "fetched": "2026-12-28T06:26:48Z",
   "history": [
     {
       "date": "2026-12-10",
@@ -29,5 +29,6 @@
   },
   "amendments": [],
   "votes": [],
-  "supplements": []
+  "supplements": [],
+  "omitted": {}
 }

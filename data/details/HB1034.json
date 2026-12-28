@@ -1,8 +1,8 @@
 {
-  "version": 2,
+  "version": 3,
   "bill_id": "HB1034",
   "change_hash": "553318a1152516294dca7cd736477889",
-  "fetched": "2026-12-22T00:33:39Z",
+  "fetched": "2026-12-28T06:26:48Z",
   "history": [
     {
       "date": "2026-12-18",
@@ -29,5 +29,6 @@
   },
   "amendments": [],
   "votes": [],
-  "supplements": []
+  "supplements": [],
+  "omitted": {}
 }
