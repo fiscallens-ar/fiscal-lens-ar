@@ -223,7 +223,7 @@ The list draws 48 cards at a time, with "Show 48 more" and "Show all" below them
 | History didn't load | The reason, "Try again" and the official link |
 | History from a different update than the list | "Load the latest list" and the official link, instead of a history that might not match |
 
-Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save bill", "Print" and "Data checked … ". "Copy link" gives the bill's own page, `bills/<BILL>.html` (roadmap K13): its title and link preview name the bill, it reads without JavaScript, and its first link opens the bill here with `?bill=`. The `?bill=` address itself still opens the bill directly, and it's the link a report or a printout carries. Printing hides the page's controls and adds the official link, this page's link and the data's check time, on a white page in either theme.
+Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save bill", "Print" and "Data checked … ". Its official record ends with a citation to copy (roadmap K08): the session, the bill, the latest version with LegiScan's document number, that version's text and the official page, and the day it was consulted. It holds none of FiscalLens's own words, and copying it records no event. "Copy link" gives the bill's own page, `bills/<BILL>.html` (roadmap K13): its title and link preview name the bill, it reads without JavaScript, and its first link opens the bill here with `?bill=`. The `?bill=` address itself still opens the bill directly, and it's the link a report or a printout carries. Printing hides the page's controls and adds the official link, this page's link and the data's check time, on a white page in either theme.
 
 ## 3. Usage events (privacy-first)
 
@@ -272,7 +272,7 @@ Every bill view shows the official arkleg.state.ar.us link, "Copy link", "Save b
 | localStorage is full, blocked or cleared | No saved copy: the page works, just without the offline fallback. Saved bills last until the tab closes, and the page says so. |
 | A bill's details file is missing, broken or out of step | That bill's History section says so and links to the official history; everything else on the page works. The sync adds or refetches the file from its spare budget. |
 | An analytics script is blocked | Nothing. Events stay in memory only. |
-| Clipboard access is blocked | "Copy link" says to copy the address bar instead, and no event is recorded. |
+| Clipboard access is blocked | "Copy link" says to copy the address bar instead, and no event is recorded. The bill reference, the citation and a report say to select the text and copy it; only the report records that, as `report_copy_failed`. |
 
 ## 5. Tests
 

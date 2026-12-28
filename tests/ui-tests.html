@@ -560,6 +560,24 @@ async function run() {
     contactBox?.querySelector(".contact-text")?.textContent === contactExpected && contactCopied === contactExpected
     && /You choose who to write to and what to say, and you send it yourself\. FiscalLens sends nothing and takes no side\./.test(spaces(contactBox.textContent))
     && !contactBox.querySelector("form, input, textarea, a[href^='mailto:']"), contactCopied || contactBox?.querySelector(".contact-text")?.textContent);
+  const citationBox = content.querySelector(".record .citation");
+  const citationExpected = "HB 1014, 96th Arkansas General Assembly, 2027 Regular Session\n"
+    + (latestText ? `Version: ${latestText.type}, ${w.formatDate(latestText.date)} (LegiScan document ${latestText.doc_id})\nBill text: ${w.safeLink(latestText.url)}\n`
+      : "Version: not named, because the record doesn't say which version is the latest. Every version is on the official bill page.\n")
+    + `Official bill page: ${w.safeOfficialUrl(byId.HB1014)}\nConsulted ${new w.Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date())}`;
+  let citationCopied = "";
+  Object.defineProperty(w.navigator, "clipboard", { configurable: true, value: { writeText: (text) => { citationCopied = text; return w.Promise.resolve(); } } });
+  citationBox?.querySelector(".citation-copy")?.click();
+  await wait(20);
+  delete w.navigator.clipboard; // back to the browser's own
+  ok("citing it: the official record gives a citation to copy, with the session, the bill, its version and that version's text, the official page and the day consulted (K08)",
+    citationBox?.querySelector(".citation-text")?.textContent === citationExpected && citationCopied === citationExpected && !!latestText?.url,
+    citationCopied || citationBox?.querySelector(".citation-text")?.textContent);
+  ok("...and it carries none of FiscalLens's own words, which the note calls commentary, not the bill's (K08)",
+    ![byId.HB1014.what_it_does, w.findBill("HB1014").headline].some((words) => words && citationBox.querySelector(".citation-text").textContent.includes(words))
+    && !/fiscallens/i.test(citationBox.querySelector(".citation-text").textContent)
+    && /^This cites the bill itself\. FiscalLens's summary, notes and estimates are commentary, not the bill's words: quote the bill's official text, and if you cite one part, add its section number as the text prints it, such as SECTION 2\.$/.test(spaces(citationBox?.querySelector(".citation-note")?.textContent)),
+    spaces(citationBox?.querySelector(".citation-note")?.textContent));
   ok("URL carries ?bill=HB1014 while open", w.location.search.includes("bill=HB1014"));
 
   content.querySelector(".detail-section").dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true }));
@@ -1329,7 +1347,7 @@ async function run() {
       view.querySelector(".report-form").requestSubmit();
       const shell = view.closest(".modal-shell");
       const ends = [];
-      for (const [preview, next] of [[".contact-text", ".contact-copy"], [".report-text", ".report-post"]]) {
+      for (const [preview, next] of [[".citation-text", ".citation-copy"], [".contact-text", ".contact-copy"], [".report-text", ".report-post"]]) {
         view.querySelector(next).focus(); // where Tab goes from the control before it
         await wait(60);
         const bar = view.querySelector(".bill-nav").getBoundingClientRect();
@@ -1337,7 +1355,7 @@ async function run() {
         ends.push(box.scrollHeight <= box.clientHeight + 1 && box.getBoundingClientRect().bottom <= bar.top + 0.5
           && view.querySelector(next).getBoundingClientRect().bottom <= bar.top + 0.5);
       }
-      ok(`at 320×568 with ${text ? "200%" : "100%"} text, both previews show whole, and moving on from each keeps its last line in sight above the Previous/Next bar (J13)`,
+      ok(`at 320×568 with ${text ? "200%" : "100%"} text, the three boxes of text to copy show whole, and moving on from each keeps its last line in sight above the Previous/Next bar (J13)`,
         ends.every(Boolean) && parseFloat(w.getComputedStyle(shell).scrollPaddingBottom) >= view.querySelector(".bill-nav").offsetHeight, ends.join());
       await closeBill();
     }
@@ -3858,6 +3876,15 @@ async function run() {
       /Unlabeled version, Dec 9, 2026\.\s*Introduced, Dec 10, 2026\.\s*Amended, Dec 10, 2026\./.test(spaces(view.querySelector(".history").textContent))
       && /\nLatest text: Unlabeled version, Dec 9, 2026\n/.test(w.contactText(byId.HB1011, { latest_text: { date: "2026-12-09", doc_id: 77 } })),
       spaces(view.querySelector(".history").textContent).slice(-400));
+    const cites = (details) => w.citationText(w.findBill("HB1011"), details, new Date("2027-01-20T12:00:00Z"));
+    const hb1011Head = "HB 1011, 96th Arkansas General Assembly, 2027 Regular Session\n";
+    const hb1011Page = `\nOfficial bill page: ${w.safeOfficialUrl(byId.HB1011)}\nConsulted Jan 20, 2027`;
+    ok("a citation whose version can't be named says so and still gives the official page; so do one not shown yet and one with no type (K08)",
+      /\nVersion: not named, because the record doesn't say which version is the latest\. Every version is on the official bill page\.\nOfficial bill page: https:\/\/arkleg\./.test(view.querySelector(".citation-text")?.textContent || "")
+      && cites(undefined) === `${hb1011Head}Version: not shown here. Every version is on the official bill page.${hb1011Page}`
+      && cites({ latest_text: { date: "2026-12-09", doc_id: 77 } }) === `${hb1011Head}Version: Unlabeled version, Dec 9, 2026 (LegiScan document 77)${hb1011Page}`
+      && cites({ latest_text: { type: "Amended", url: "https://example.com/HB1011.pdf" } }) === `${hb1011Head}Version: Amended${hb1011Page}`,
+      `${view.querySelector(".citation-text")?.textContent} | ${cites(undefined)}`);
     await closeBill();
     view = await openCard("HB1014");
     await until(() => !view.querySelector(".history-body[aria-busy]"));
@@ -3932,6 +3959,7 @@ async function run() {
     // What the page says from the list alone, and what the details could leak into: the contact draft, a report, the law row (C10).
     const listLaw = () => { const row = d.createElement("template"); row.innerHTML = w.lawRow(w.findBill("HB1012")); return spaces(row.content.textContent); };
     const leaks = () => [/Latest text/.test($("#modal-content .contact-text").textContent) && "contact draft",
+      !/\nVersion: not shown here\./.test($("#modal-content .citation-text").textContent) && "citation",
       !/\nBill text version: not in FiscalLens's record yet\n/.test(w.buildReport(w.findBill("HB1012"), "record", "").body) && "report",
       spaces($("#modal-content [data-law-row]").textContent) !== listLaw() && "law row"].filter(Boolean);
     const opensBefore = eventsOf(w, "bill_opened").length;
@@ -3940,7 +3968,7 @@ async function run() {
     ok("a history from a newer update than the list isn't mixed in; it offers to load the latest list",
       /This history and the rest of the page come from different updates, so it isn't shown here\. Load the latest list/.test(spaces(view.querySelector(".history").textContent))
       && !view.querySelector(".timeline"));
-    ok("...and nothing from it reaches the page: not its version in the contact draft or a report, nor its veto date in the law row (C10)", leaks().length === 0, leaks().join(", "));
+    ok("...and nothing from it reaches the page: not its version in the contact draft, the citation or a report, nor its veto date in the law row (C10)", leaks().length === 0, leaks().join(", "));
     await closeBill();
     view = await openCard("HB1012");
     await until(() => !!view.querySelector("[data-history-refresh]"));
@@ -3960,6 +3988,7 @@ async function run() {
       view.querySelector("details.report").open && view.querySelector("input[name='report-kind']:checked")?.value === "record"
       && view.querySelector("#report-details").value === "The veto date is missing."
       && /\nLatest text: Amended, Dec 11, 2026\n/.test(view.querySelector(".contact-text").textContent)
+      && /\nVersion: Amended, Dec 11, 2026 \(LegiScan document 12\)\n/.test(view.querySelector(".citation-text").textContent)
       && /\nBill text version: Amended of 2026-12-11, LegiScan document 12\n/.test(w.buildReport(w.findBill("HB1012"), "record", "").body)
       && /No\. The governor vetoed it on Dec 12, 2026\./.test(view.querySelector("[data-law-row]").textContent),
       `${view.querySelector("#report-details").value} | ${view.querySelector(".contact-text").textContent} | ${spaces(view.querySelector("[data-law-row]").textContent)}`);

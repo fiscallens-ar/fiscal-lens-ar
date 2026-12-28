@@ -652,7 +652,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A crawler without JavaScript reads the correct title, status, date and source. Two bills have distinct previews and a legacy link still works.
   - **Needs** A08
 
-- [ ] **K08** · #76 · D2 · 3–6k · **Give readers a reusable citation**
+- [x] **K08** · #76 · D2 · 3–6k · **Give readers a reusable citation**
   - Offer a short citation with Arkansas session, bill ID, version, section, date consulted and official URL. Distinguish FiscalLens commentary from primary text.
   - **Complete when** Pasting the citation into plain text identifies the exact document. An unknown version stays labeled and the link still reaches the source.
   - **Needs** B05

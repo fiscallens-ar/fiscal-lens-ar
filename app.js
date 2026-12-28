@@ -2656,6 +2656,15 @@ function contactText(bill, details) {
   return `${bill.displayId}, 2027 regular session of the Arkansas General Assembly\nTitle: ${bill.title}\n${version}Official page: ${safeOfficialUrl(bill)}`;
 }
 
+/** A citation of the bill itself (roadmap K08): session, bill, version, its text and official page, the day consulted. FiscalLens's own words stay out. */
+function citationText(bill, details, now = new Date()) {
+  const latest = details?.latest_text;
+  const version = latest && typeof latest === "object"
+    ? `Version: ${versionLabel(latest)}${isDay(latest.date) ? `, ${formatDate(latest.date)}` : ""}${Number.isInteger(latest.doc_id) ? ` (LegiScan document ${latest.doc_id})` : ""}${safeLink(latest.url) ? `\nBill text: ${safeLink(latest.url)}` : ""}`
+    : `Version: ${latest === null ? "not named, because the record doesn't say which version is the latest" : "not shown here"}. Every version is on the official bill page.`;
+  return `${bill.displayId}, 96th Arkansas General Assembly, 2027 Regular Session\n${version}\nOfficial bill page: ${safeOfficialUrl(bill)}\nConsulted ${DAY_FORMAT.format(now)}`;
+}
+
 /** Official district finders (roadmap H01). Both take a home address; FiscalLens never sees it. */
 const HOUSE_FINDER_URL = "https://www.arkansashouse.org/learn/district-map/";
 const SENATE_FINDER_URL = "https://senate.arkansas.gov/senators/senator-search/";
@@ -2689,6 +2698,10 @@ function recordSection(bill) {
         ${lawRow(bill)}
         <div><dt>Sources</dt><dd><a href="${escapeAttribute(safeOfficialUrl(bill))}" target="_blank" rel="noopener noreferrer" data-source-kind="bill_page">Official bill page on arkleg.state.ar.us${NEW_TAB_MARK}</a>.
           Bill data from LegiScan. ${escapeHtml(billFreshnessText(bill))}.</dd></div>
+        <div class="citation"><dt>Citation</dt><dd>
+          <pre class="citation-text">${escapeHtml(citationText(bill, matchedDetails(bill)))}</pre>
+          <button type="button" class="citation-copy">Copy the citation</button>
+          <p class="citation-note">This cites the bill itself. FiscalLens's summary, notes and estimates are commentary, not the bill's words: quote the bill's official text, and if you cite one part, add its section number as the text prints it, such as SECTION 2.</p></dd></div>
       </dl>
     </section>
     ${historySection(bill)}
@@ -2939,6 +2952,8 @@ async function loadHistory(bill) {
   const details = matchedDetails(bill, result);
   const contact = modalContent.querySelector(".contact-text");
   if (contact && details) contact.textContent = contactText(bill, details);
+  const citation = modalContent.querySelector(".citation-text");
+  if (citation && details) citation.textContent = citationText(bill, details);
   // The full history can confirm an act number or a date the latest action alone doesn't give.
   const law = modalContent.querySelector("[data-law-row]");
   if (law && details) {
@@ -3427,6 +3442,13 @@ modalContent.addEventListener("click", (event) => {
   if (copyContact) {
     copyText(modalContent.querySelector(".contact-text")?.textContent || "").then((copied) => {
       flashButton(copyContact, copied ? "Bill reference copied" : "Couldn't copy: select the text and copy it");
+    });
+    return;
+  }
+  const copyCitation = event.target.closest(".citation-copy");
+  if (copyCitation) {
+    copyText(modalContent.querySelector(".citation-text")?.textContent || "").then((copied) => {
+      flashButton(copyCitation, copied ? "Citation copied" : "Couldn't copy: select the text and copy it");
     });
     return;
   }

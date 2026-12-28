@@ -2189,6 +2189,7 @@ svg {
 .report-preview-button,
 .report-copy,
 .contact-copy,
+.citation-copy,
 .calc-reset,
 .empty-action,
 .notice-action {
@@ -2214,6 +2215,7 @@ svg {
 .report-preview-button:hover,
 .report-copy:hover,
 .contact-copy:hover,
+.citation-copy:hover,
 .calc-reset:hover,
 .empty-action:hover,
 .notice-action:hover {
@@ -2298,6 +2300,17 @@ svg {
   font-size: .875rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.record-list .citation dd {
+  display: grid;
+  gap: 8px;
+}
+
+.citation-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: .8125rem;
 }
 
 .record-list .modal-legal-title {
@@ -2430,7 +2443,8 @@ svg {
 /* Shown whole, never in a box of their own that scrolls: at large text sizes such a box showed four lines at a time,
    and a keyboard can't always reach inside one (roadmap J13). */
 .report-text,
-.contact-text {
+.contact-text,
+.citation-text {
   margin: 0;
   border: 1px solid var(--line);
   border-radius: var(--r);
