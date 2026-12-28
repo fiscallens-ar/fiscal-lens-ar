@@ -1,6 +1,6 @@
 # FiscalLens AR • 2027 improvement roadmap
 
-**143 tasks across 12 categories** · Original 96 planned 16 December 2026 against checkout `6ed3025`. Expanded 21 December 2026 against `c6beb79`. Scope is the Arkansas 96th General Assembly regular session and readers who may never have followed a bill.
+**148 tasks across 12 categories** · Original 96 planned 16 December 2026 against checkout `6ed3025`. Expanded 21 December 2026 against `c6beb79` and 27 December 2026 against `45a4951`. Scope is the Arkansas 96th General Assembly regular session and readers who may never have followed a bill.
 
 [Competitor comparisons and reader feedback](FISCALLENS-RESEARCH.md) · [Tracker instructions](ROADMAP-APP.md) · [Existing audit](AUDIT-2026-12-15.md)
 
@@ -30,6 +30,18 @@
 
 **Existing work to reuse.** A03 already covers whole-document extraction. F05 and C07 consume that work. E02 already calls for version-based suspension, and E08 needs separate evidence for all three proposals. SB9’s baseline belongs to B01, annual state fiscal tables to D04 and the county transfer to D05. F06 still calls for sponsors on similar-title cards. H02, L03, L04 and L06 have partial implementations or external checks. Keep their current status until their own criteria pass. Physical phones, NVDA and VoiceOver, bilingual review and participant research stay with E04, J03, J05 and J07.
 
+## 27 December reader red-team
+
+**A resident's first visit, on a phone.** A fresh browser at 390×844 opened the list, ran everyday searches, opened HB1008 and read every page. Only problems FiscalLens can fix itself, without new data, accounts, spending or reviewers, became tasks. Ranks #144–#148 follow the second pass.
+
+| Order within this pass | Work to start | Why it matters |
+| --- | --- | --- |
+| P1 · 3 | F14 → F15, F16 | `HOA`, `guns`, `kids` and `minimum wage bill` found nothing although bills about those things exist. |
+| P2 · 1 | F17 | The first-screen calculator shortcut didn't say what it works out. |
+| P3 · 1 | I12 | A phone's home-screen bookmark showed a screenshot instead of the brand mark. |
+
+**Left out on purpose.** Search names that would take a side or change the meaning, such as `school vouchers` for Educational Freedom Accounts, `weed`, `police` and `pension`. A bill's headline that repeats a short summary, which is a layout choice for the owner. A 404 seen only on a local test server, which GitHub Pages replaces with 404.html.
+
 ## Reading the estimates
 
 - **#01–#96** is suggested delivery order across categories, considering risk of misleading readers, expressed needs, timing, dependencies and effort. #01–20 focus on trust, #21–42 on session readiness, #43–64 on following bills and #65–96 on expanded coverage. These are sequencing choices, not promised dates. Independent tasks can proceed sooner.
@@ -49,10 +61,10 @@ Each category started with eight tasks. The totals below include the audit addit
 | [C. Bill progress and amendments](#c-bill-progress-and-amendments) | Has it become law? | C04, C01 | 73–147k |
 | [D. Public money and fiscal reports](#d-public-money-and-fiscal-reports) | What would the state or my county pay? | D01, D02 | 63–126k |
 | [E. Household estimates](#e-household-estimates) | What would this mean for my paycheck? | E01, E02 | 60–120k |
-| [F. Search and comparison](#f-search-and-comparison) | Which proposal did I hear about? | F06, F01 | 71–144k |
+| [F. Search and comparison](#f-search-and-comparison) | Which proposal did I hear about? | F06, F01 | 79–162k |
 | [G. Hearings and participation](#g-hearings-and-participation) | When and where can I follow the discussion? | G07, G01 | 51–102k |
 | [H. Representatives and votes](#h-representatives-and-votes) | Who sponsored it and how did my member vote? | H01, H02 | 43–87k |
-| [I. Following and sharing](#i-following-and-sharing) | What has changed since I last checked? | I05, I01 | 61–123k |
+| [I. Following and sharing](#i-following-and-sharing) | What has changed since I last checked? | I05, I01 | 62–126k |
 | [J. Accessible reading and learning](#j-accessible-reading-and-learning) | Can I read it on my terms? | J03, J04 | 72–144k |
 | [K. Trust and accountability](#k-trust-and-accountability) | Where did this claim come from? | K01, K03 | 77–156k |
 | [L. Reliability during session](#l-reliability-during-session) | Will the site keep working during a busy week? | L01, L02 | 129–258k |
@@ -407,6 +419,26 @@ Each category started with eight tasks. The totals below include the audit addit
   - **P2 · S** · Opportunity at index.html topbar and ledger heading. At 320×640 the inactive Sunday Brief is prominent, the guide is below the list and no bill is visible initially. Put a short independent-project and AI scope line with guide, results jump and calculator discovery near search. Use existing filters, keeping stale warnings visible.
   - **Complete when** At 320px keyboard and touch users can reach the first answer directly, identify the session and open the guide. A calculator shortcut follows the available count and disappears at zero. The prelaunch notice remains reachable without suggesting signup.
 
+- [x] **F14** · #144 · D2 · 3–6k · **Find other names in either form of the word**
+  - **P1 · S** · Observed 27 December at app.js aliasVariants and the alias loop in renderBills. `HOA` finds nothing: HB1004 says "homeowners associations" and the alias is matched only as "homeowners association". A plural search such as `guns` never reaches a singular alias either. Let alias names and the words they find take the plural or singular forms other searches already take (F09).
+  - **Complete when** `HOA` and `HOAs` find HB1004 with the alias note, a plural search reaches its singular alias, and Exact words only still leaves aliases out.
+  - **Needs** F02, F09
+
+- [x] **F15** · #145 · D2 · 3–6k · **Add everyday names for exactly the same thing**
+  - **P1 · S** · Observed 27 December. `guns` and `kids` found nothing though HB1023 says "firearm" and SB5 "Children's". Add reviewed groups of exact equivalents only: gun and firearm; kids and children; kid and child; food stamps, SNAP and Supplemental Nutrition Assistance Program; drunk driving, DWI and driving while intoxicated; gas tax and motor fuel tax; car tag and license plate; groceries and food and food ingredients; sports betting and sports wagering. A narrower or wider word, such as handgun for gun, stays out.
+  - **Complete when** `guns` finds HB1023 but not the handgun bill HB1035 and `kids` finds SB5, each with the alias note, and Exact words only finds neither.
+  - **Needs** F14
+
+- [x] **F16** · #146 · D1 · 1–3k · **Don't require the word "bill" in a search**
+  - **P1 · S** · Observed 27 December. `minimum wage bill` finds nothing because HB1008–HB1010 never use the word "bill", though every result is one. Leave "bill", "bills" and "about" out of a search that has other words. Alone, they still search.
+  - **Complete when** `minimum wage bill` and `bills about "minimum wage"` find HB1008–HB1010 with exact words on or off, and `bill` alone still finds only bills with a word that starts with it.
+  - **Needs** F09
+
+- [x] **F17** · #147 · D1 · 1–3k · **Say what the first-screen calculator works out**
+  - **P2 · S** · Observed 27 December at 390px. "Show the bill with a calculator" doesn't say what it calculates, so a resident can't tell whether it concerns them. Name the kind while every available calculator is one kind.
+  - **Complete when** The shortcut reads "Show the bill with a minimum wage calculator" while HB1008's is the only one, says "a calculator" when kinds differ, and still follows the count and disappears at zero.
+  - **Needs** F13
+
 ## G. Hearings and participation
 
 - [x] **G01** · #29 · D3 · 6–12k · **Identify the committee that has the bill**
@@ -550,6 +582,10 @@ Each category started with eight tasks. The totals below include the audit addit
   - **P2 · M** · Risk at app.js:2889–2932 and about.html storage controls. Each tab rewrites its entire saved map. An older open bill can restore cleared records. Reconcile storage events and re-read before writing. Keep blocked-storage behavior local.
   - **Complete when** Use two tabs to save different bills, remove one, then clear from About. Counts and visible controls converge. A later save cannot resurrect old selections or mark a change read. Simulate denied storage and keep the tab warning.
   - **Needs** I01
+
+- [x] **I12** · #148 · D1 · 1–3k · **Give the site a home-screen icon**
+  - **P3 · S** · Observed 27 December. Pages link only favicon.svg, which iPhones don't use for a home-screen bookmark, so saving FiscalLens there shows a screenshot of the page. Add a 180×180 opaque PNG of the same flag diamond and link it from the list, guide, about and 404 pages and every generated bill page.
+  - **Complete when** Those pages link apple-touch-icon.png, the file is a 180×180 RGB PNG that shows the flag diamond, and the generated bill pages still match their generator.
 
 ## J. Accessible reading and learning
 

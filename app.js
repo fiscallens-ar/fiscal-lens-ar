@@ -1087,7 +1087,10 @@ function foldText(text) {
     .replace(/['’‘`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-/** The words (and "quoted phrases") of a search, folded like the bills' text. */
+/** Words a resident adds that no bill needs to say (F16). */
+const SEARCH_FILLER = new Set(["bill", "bills", "about"]);
+
+/** The words (and "quoted phrases") of a search, folded like the bills' text, without SEARCH_FILLER. */
 function queryTerms(raw) {
   const terms = [];
   const rest = String(raw ?? "").replace(/[“”]/g, '"').replace(/"([^"]*)"/g, (_, phrase) => {
@@ -1095,7 +1098,10 @@ function queryTerms(raw) {
     if (folded) terms.push(folded);
     return " ";
   });
-  foldText(rest).split(" ").filter(Boolean).forEach((word) => terms.push(word));
+  const words = foldText(rest).split(" ").filter(Boolean);
+  // Every result is a bill, so "minimum wage bill" mustn't need the word (F16). Alone, these words still search.
+  const kept = words.filter((word) => !SEARCH_FILLER.has(word));
+  (kept.length > 0 || terms.length > 0 ? kept : words).forEach((word) => terms.push(word));
   return terms;
 }
 
@@ -1119,7 +1125,8 @@ function wordForms(term) {
 /**
  * Reviewed search aliases (roadmap F02): names for exactly the same thing, such as
  * a program and its abbreviation, or an everyday name and the statute's words.
- * Never a topic guess: "Medicaid" isn't widened to programs the reader didn't name.
+ * Never a topic guess: "Medicaid" isn't widened to programs the reader didn't name, and a
+ * narrower word isn't another name: "handgun" stays out of "gun" (F15).
  * Searching one name also finds bills that use another; the page says so, and
  * "Exact words only" turns it off. Keep the first name the familiar one.
  */
@@ -1131,6 +1138,15 @@ const SEARCH_ALIASES = [
   ["HOA", "homeowners association"],
   ["car insurance", "auto insurance", "motor vehicle liability insurance"],
   ["voter rolls", "voter registration list"],
+  ["gun", "firearm"],
+  ["kids", "children"],
+  ["kid", "child"],
+  ["food stamps", "SNAP", "Supplemental Nutrition Assistance Program"],
+  ["drunk driving", "DWI", "driving while intoxicated"],
+  ["gas tax", "motor fuel tax"],
+  ["car tag", "license plate"],
+  ["groceries", "food and food ingredients"],
+  ["sports betting", "sports wagering"],
 ];
 
 /** Other ways to read the search, one per alias it contains: { terms, typed, other }. */
@@ -1138,10 +1154,12 @@ function aliasVariants(raw, terms) {
   const folded = ` ${foldText(raw)} `;
   const variants = [];
   SEARCH_ALIASES.forEach((group) => group.forEach((typed) => {
-    if (!folded.includes(` ${foldText(typed)} `)) return;
+    // As typed or in its other form (F14), so "guns" reaches "gun" and "HOAs" reaches "HOA".
+    const written = [foldText(typed), ...wordForms(foldText(typed))].find((name) => folded.includes(` ${name} `));
+    if (!written) return;
     group.filter((other) => other !== typed).forEach((other) => {
       const remaining = [...terms];
-      foldText(typed).split(" ").forEach((word) => {
+      written.split(" ").forEach((word) => {
         const index = remaining.indexOf(word);
         if (index !== -1) remaining.splice(index, 1);
       });
@@ -1665,6 +1683,11 @@ function hasAllTerms(bill, terms) {
   return terms.length > 0 && terms.every((term) => bill.haystack.includes(` ${term} `));
 }
 
+/** hasAllTerms, where a term may also be in its other form (F14): "homeowners association" finds "homeowners associations". */
+function hasAllTermsOrForms(bill, terms) {
+  return terms.length > 0 && terms.every((term) => [term, ...wordForms(term)].some((word) => bill.haystack.includes(` ${word} `)));
+}
+
 /**
  * The words a bill matches the search by when they aren't exactly the ones typed (F09): another form of a word, or,
  * for the last word while it may still be being typed, a longer word it starts ("minim" for "minimum"). Null unless
@@ -1825,7 +1848,7 @@ function renderBills({ handoff = false } = {}) {
   // in bill titles). Each one says which name matched, on its card and above the list.
   aliasMatches = new Map();
   search.aliases.forEach((variant) => bills.forEach((bill) => {
-    if (!literal.has(bill) && !formMatches.has(bill.bill_id) && !aliasMatches.has(bill.bill_id) && hasAllTerms(bill, variant.terms)) {
+    if (!literal.has(bill) && !formMatches.has(bill.bill_id) && !aliasMatches.has(bill.bill_id) && hasAllTermsOrForms(bill, variant.terms)) {
       aliasMatches.set(bill.bill_id, variant);
     }
   }));
@@ -1869,9 +1892,12 @@ function renderBills({ handoff = false } = {}) {
     : `${shown} ${count === 1 ? "bill" : "bills"} found`);
   // A first visit's calculator shortcut (F13) counts the bills whose calculator is available now; with none, or with
   // the filter already on, it goes.
-  const calculators = bills.filter((bill) => bill.calculator).length;
+  const withCalculator = bills.filter((bill) => bill.calculator);
+  const calculators = withCalculator.length;
   calculatorShortcut.hidden = calculators === 0 || calculatorFilter.value !== "All";
-  calculatorShortcut.textContent = calculators === 1 ? "Show the bill with a calculator" : `Show the ${calculators} bills with a calculator`;
+  // Name the kind while there is one (F17): "a calculator" alone doesn't tell a reader whether it concerns them.
+  const kind = withCalculator.every((bill) => bill.calculator.type === "min_wage") ? "a minimum wage calculator" : "a calculator";
+  calculatorShortcut.textContent = calculators === 1 ? `Show the bill with ${kind}` : `Show the ${calculators} bills with ${kind}`;
   renderSearchNote(search);
   renderEmptyState(search, queryMatches);
   renderSavedNote();

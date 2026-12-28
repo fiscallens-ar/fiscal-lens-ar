@@ -878,7 +878,12 @@ async function run() {
     const shortcut = $("#calculator-shortcut");
     const withCalculator = data.filter((bill) => w.eval(`bills.find((each) => each.bill_id === ${JSON.stringify(bill.bill_id)})?.calculator`)).map((bill) => bill.bill_id);
     ok("the calculator shortcut counts the bills with a calculator now, here one, and says what it does",
-      !shortcut.hidden && withCalculator.join() === "HB1008" && shortcut.textContent === "Show the bill with a calculator" && onFirstScreen(shortcut), `${shortcut.textContent} ${withCalculator}`);
+      !shortcut.hidden && withCalculator.join() === "HB1008" && shortcut.textContent === "Show the bill with a minimum wage calculator" && onFirstScreen(shortcut), `${shortcut.textContent} ${withCalculator}`);
+    w.eval(`bills.find((each) => each.bill_id === "HB1009").calculator = { type: "other" }; renderBills();`);
+    const mixedKinds = shortcut.textContent;
+    w.eval(`bills.find((each) => each.bill_id === "HB1009").calculator = null; renderBills();`);
+    ok("...naming the kind only while every calculator is that kind (F17)",
+      mixedKinds === "Show the 2 bills with a calculator" && shortcut.textContent === "Show the bill with a minimum wage calculator", `${mixedKinds} | ${shortcut.textContent}`);
     shortcut.click();
     await until(() => cardsShown(d).join() === "HB1008");
     ok("...and uses the list's own calculator filter, in the address too, brings that bill into sight, then steps aside while it's on",
@@ -2484,6 +2489,12 @@ async function run() {
       ["wages", wage, []],
       ["ARHOME", ["SB9"], []],
       ["homeowners' association", ["HB1004"], ["HB1004"]],
+      ["HOA", ["HB1004"], []], // the alias says "homeowners association", HB1004 "homeowners associations" (F14)
+      ["HOAs", ["HB1004"], []],
+      ["guns", ["HB1023"], []], // "firearm", never the handgun bill HB1035 (F15)
+      ["kids", ["SB5"], []], // "Children's"
+      ["minimum wage bill", wage, wage], // F16
+      ["bills about “minimum wage”", wage, wage],
       ["H.B. 1008", ["HB1008"], ["HB1008"]],
       ["“minimum wage”", wage, wage],
       ["“wage minimum”", [], []],
@@ -2499,8 +2510,18 @@ async function run() {
       return found() === JSON.stringify(exact ? exactOnly : usual) ? [] : [`${query}: ${found()}`];
     });
     let wrong = run(false);
-    ok("rent, car insurance, NOL, wages, ARHOME, punctuation, H.B. 1008 and quoted phrases find the bills with those whole words, another form of them or another name, never a word inside another word",
+    ok("rent, car insurance, NOL, wages, ARHOME, HOA in either form, guns, kids, “bill”, punctuation, H.B. 1008 and quoted phrases find the bills with those whole words, another form of them or another name, never a word inside another word",
       wrong.length === 0, wrong.join("; "));
+    type(w, searchBox, "guns");
+    ok("“guns” reaches the alias “gun” and says which name found HB1023 (F14, F15)",
+      noteText() === "Also showing 1 bill that says “firearm”, another name for “gun”. Show exact words only", noteText());
+    type(w, searchBox, "HOAs");
+    ok("“HOAs” reaches the alias “HOA”, whose “homeowners association” finds HB1004's “homeowners associations”",
+      noteText() === "Also showing 1 bill that says “homeowners association”, another name for “HOA”. Show exact words only", noteText());
+    type(w, searchBox, "bill");
+    const byBill = cardsShown(d);
+    ok("“bill” alone still searches: only bills with a word that starts with it, not every bill (F16)",
+      byBill.length > 0 && byBill.length < w.eval("bills.length") && byBill.every((id) => / bill/.test(words(id))), byBill.join(","));
     type(w, searchBox, "wages");
     ok("“wages” finds the bills that say “wage”, and says so above the list",
       noteText() === "Also showing 3 bills that say “wage”, another form of “wages”. Show exact words only", noteText());
