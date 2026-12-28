@@ -367,6 +367,20 @@ async function run() {
     ok("the working never brings in the employer's payroll tax (E05)",
       [[11, 40], [12.5, 30], [11.24, 31.25], [11.05, 20.5]].every(([wage, hours]) => !steps(wage, hours).join(" ").includes(w.money(w.minimumWageImpact(wage, hours, 15).employerPayrollTax))
         && !/payroll|employer|7\.65/i.test(steps(wage, hours).join(" "))));
+    /* E06: weeks worked. ($15 - $11) x 40 = $160 a week; x 26 = $4,160 a year, half of $8,320; / 12 = $346.67; 7.65% of $4,160 = $318.24. */
+    const year = w.minimumWageImpact(11, 40, 15), season = w.minimumWageImpact(11, 40, 15, 26);
+    ok("26 weeks worked halves the year, its average month and the employer's cost, and the weekly change stays $160 (E06)",
+      season.weekly === 160 && year.weekly === 160 && season.annual === 4160 && year.annual === 8320 && season.monthly === 346.67 && season.employerPayrollTax === 318.24
+      && JSON.stringify(w.calculationSteps(11, 40, 15, 26)) === JSON.stringify(["$15.00 − $11.00 = $4.00 more an hour.", "$4.00 × 40 hours = $160.00 a week.",
+        "$160.00 × 26 weeks = $4,160.00 a year.", "$4,160.00 ÷ 12 = $346.67 in an average month, rounded to the nearest cent."]), JSON.stringify(season));
+    const readWeeks = (text) => w.readAmount(text, "weeks");
+    ok("weeks are whole, from 1 to 52, and 52 is the default; anything else says how to fix it (E06)",
+      w.minimumWageImpact(11, 40, 15, 52).annual === 8320 && w.minimumWageImpact(11, 40, 15, 1).annual === 160
+      && w.minimumWageImpact(11, 40, 15, 60).annual === 8320 && w.minimumWageImpact(11, 40, 15, 0).annual === 160 && w.minimumWageImpact(11, 40, 15, 25.6).annual === 4160 && w.calculationSteps(11, 40, 15, 1)[2] === "$160.00 × 1 week = $160.00 a year."
+      && readWeeks("26").value === 26 && readWeeks(" 52 ").value === 52 && readWeeks("").unfinished === true
+      && readWeeks("0").error === "Enter at least 1 week." && readWeeks("53").error === "A year counts as 52 weeks here, so enter 52 or fewer."
+      && readWeeks("4.5").error === "Enter the weeks as a whole number, like 26." && readWeeks("26 weeks").error === "Enter the weeks as a whole number, like 26.",
+      JSON.stringify(["0", "53", "4.5"].map(readWeeks)));
     const read = (text) => w.readAmount(text, "wage").hundredths;
     ok("a typed wage is rounded half up on its digits: 10.075 is $10.08 and 1.005 is $1.01 (floating point gives $10.07 and $1.00), 12.3449 is $12.34",
       read("10.075") === 1008 && read("1.005") === 101 && read("12.345") === 1235 && read("12.3449") === 1234 && read("0.005") === 1 && read("12") === 1200 && read(".5") === 50 && read("999.995") === 100000 && read("1,000") === 100000);
@@ -642,7 +656,7 @@ async function run() {
     /not an official fiscal projection/.test(content.querySelector(".calculator .disclaimer")?.textContent || ""));
   const review = w.eval("VERIFIED_CALCULATORS.HB1008.review");
   ok("its review label (E01) says what a person checked, from the dated record, including the arithmetic that tests re-check",
-    spaces(content.querySelector(".calc-review")?.textContent) === "Checked on Dec 21, 2026: the person who runs FiscalLens confirmed Section 2's $15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces against the bill as filed on November 20, 2026, and checked its arithmetic. Automated tests re-check the arithmetic on every change."
+    spaces(content.querySelector(".calc-review")?.textContent) === "Checked on Dec 21, 2026: the person who runs FiscalLens confirmed Section 2's $15.00 minimum, its January 1, 2028 start and the $11.00 minimum it replaces against the bill as filed on November 20, 2026, and checked its arithmetic for a 52-week year. Fewer weeks use the same arithmetic, which automated tests re-check on every change."
     && review?.date === "2026-12-21" && review?.version === w.eval("VERIFIED_CALCULATORS.HB1008.textVersion"),
     content.querySelector(".calc-review")?.textContent);
 
@@ -717,10 +731,32 @@ async function run() {
   hoursRange.value = "20";
   hoursRange.dispatchEvent(new w.Event("input"));
   ok("moving the hours slider updates the text box", hours.value === "20");
+  const weeks = content.querySelector("#weeks-worked");
+  const weeksError = content.querySelector("#weeks-worked-error");
+  type(w, wage, "11");
+  type(w, hours, "40");
+  type(w, weeks, "26");
+  ok("a seasonal worker's 26 weeks halve the year and its average month, the week stays $160, and the working counts 26 weeks (E06)",
+    out("weekly-change") === "$160.00" && out("annual-change") === "$4,160.00" && out("monthly-change") === "$346.67"
+    && /\$160\.00 × 26 weeks = \$4,160\.00 a year\./.test(content.querySelector("#calc-steps").textContent)
+    && spaces(content.querySelector("#monthly-change").parentElement.firstChild.textContent) === "Monthly change, averaged over the year"
+    && content.querySelector("#weeks-worked-range").value === "26", `${out("weekly-change")} / ${out("annual-change")} / ${out("monthly-change")}`);
+  const weeksSays = [];
+  for (const text of ["0", "53", "4.5"]) {
+    type(w, weeks, text);
+    weeksSays.push(weeks.getAttribute("aria-invalid") === "true" && !weeksError.hidden && out("annual-change") === "—" && /Fix the marked field/.test(note.textContent)
+      ? weeksError.textContent : `not marked: ${text}`);
+  }
+  type(w, weeks, "");
+  ok("weeks of 0, 53 or 4.5 are marked with how to fix them, and blank weeks ask for a number, never a wrong figure (E06)",
+    JSON.stringify(weeksSays) === JSON.stringify(["Enter at least 1 week.", "A year counts as 52 weeks here, so enter 52 or fewer.", "Enter the weeks as a whole number, like 26."])
+    && weeks.getAttribute("aria-invalid") === "false" && out("annual-change") === "—" && /weeks worked to see an estimate/.test(note.textContent),
+    `${weeksSays.join(" | ")} / ${note.textContent}`);
   const reset = content.querySelector(".calc-reset");
   reset.click();
-  ok("'Reset to $11.00 an hour, 40 hours' puts the defaults and their result back",
-    reset.textContent === "Reset to $11.00 an hour, 40 hours" && wage.value === "11.00" && hours.value === "40"
+  ok("'Reset to $11.00 an hour, 40 hours, 52 weeks' puts the defaults and their result back",
+    reset.textContent === "Reset to $11.00 an hour, 40 hours, 52 weeks" && wage.value === "11.00" && hours.value === "40"
+    && weeks.value === "52" && content.querySelector("#weeks-worked-range").value === "52"
     && hoursRange.value === "40" && content.querySelector("#current-wage-range").value === "11"
     && out("annual-change") === "$8,320.00" && note.hidden, `${reset.textContent} / ${wage.value} / ${hours.value} / ${out("annual-change")}`);
   hoursRange.value = "20";

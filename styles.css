@@ -1564,6 +1564,13 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* A label may wrap and its neighbours not; the three figures still share a line (roadmap E06). */
+.calc-output .output-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
 .output-box strong {
   display: block;
   margin-top: 4px;

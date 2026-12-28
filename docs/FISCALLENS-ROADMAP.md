@@ -312,7 +312,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A hand-calculated example reconciles all periods and shows rounding. Employer amounts never get added to take-home pay.
   - **Needs** E01
 
-- [ ] **E06** · #68 · D2 · 3–6k · **Let seasonal workers enter weeks worked**
+- [x] **E06** · #68 · D2 · 3–6k · **Let seasonal workers enter weeks worked**
   - Replace the fixed 52-week assumption with an editable, bounded count. Label monthly amounts as annual averages and preserve the current default.
   - **Complete when** At identical wages and hours, 26 weeks halves the annual figure while weekly change stays constant. Invalid weeks show a clear prompt.
   - **Needs** E05

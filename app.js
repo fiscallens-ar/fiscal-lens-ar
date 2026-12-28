@@ -81,7 +81,7 @@ let pendingDeepLink = null;
  * Defaults are real starting values, so a calculator never opens blank or at $0.
  */
 const CALCULATOR_DEFAULTS = {
-  min_wage: { wage: "11.00", hours: "40" },
+  min_wage: { wage: "11.00", hours: "40", weeks: "52" },
 };
 const calculatorState = {
   min_wage: { ...CALCULATOR_DEFAULTS.min_wage },
@@ -4492,18 +4492,18 @@ const WEEKS_PER_YEAR = 52;
 /**
  * Change in gross pay (before taxes) if the hourly minimum rises to `newMinimum`.
  *   weekly  = max(0, newMinimum - wage) x hours    (no change if you already earn more)
- *   annual  = weekly x 52
+ *   annual  = weekly x weeks                       (52 unless fewer are entered, roadmap E06)
  *   monthly = annual / 12                          (an average month, not 4 weeks)
  *   employerPayrollTax = annual x 7.65%            (the employer's added cost on the raise)
  * Worked exactly in cents and hundredths of an hour, each period from the unrounded weekly amount, then rounded
  * once to the nearest cent, half a cent up (roadmap E10): $11.05 for 20.50 hours is $80.975, so $80.98 a week and
- * $4,210.70 a year. Inputs are clamped (wage 0-1000, hours 0-80) so a typo can't produce absurd numbers.
+ * $4,210.70 a year. Inputs are clamped (wage 0-1000, hours 0-80, weeks 1-52) so a typo can't produce absurd numbers.
  * Pure function: no DOM, so tests can call it directly.
  */
-function minimumWageImpact(wage, hours, newMinimum) {
+function minimumWageImpact(wage, hours, newMinimum, weeks = WEEKS_PER_YEAR) {
   // Cents times hundredths of an hour: a whole number, under 5e11 even times 52 x 765.
   const units = Math.max(0, Math.round(newMinimum * 100) - Math.round(clamp(wage, 0, 1000) * 100)) * Math.round(clamp(hours, 0, 80) * 100);
-  const yearly = units * WEEKS_PER_YEAR;
+  const yearly = units * clamp(Math.round(weeks), 1, WEEKS_PER_YEAR);
   // numerator / denominator cents to the nearest cent in dollars. Math.round takes halves up, and a quotient of
   // whole numbers this size lands exactly on a half or well clear of one, so floating point can't tip it.
   const dollars = (numerator, denominator) => Math.round(numerator / denominator) / 100;
@@ -4520,7 +4520,7 @@ function minimumWageImpact(wage, hours, newMinimum) {
  * The working behind an estimate (roadmap E05): the hourly difference, then a week, a year and an average month, each
  * from the exact weekly change minimumWageImpact rounds, saying where it rounds. Pay before taxes only.
  */
-function calculationSteps(wage, hours, newMinimum) {
+function calculationSteps(wage, hours, newMinimum, weeks = WEEKS_PER_YEAR) {
   const counted = clamp(hours, 0, 80);
   const forHours = `${counted} hour${counted === 1 ? "" : "s"}${hours > 80 ? " (the most this estimate counts)" : ""}`;
   if (wage >= newMinimum) {
@@ -4529,15 +4529,16 @@ function calculationSteps(wage, hours, newMinimum) {
       : `${money(newMinimum)} − ${money(wage)} = $0.00 more an hour: pay already at the new minimum doesn't change.`,
       `$0.00 × ${forHours} = $0.00 a week, so $0.00 a month and $0.00 a year.`];
   }
-  const { exactWeekly, weekly, annual, monthly } = minimumWageImpact(wage, hours, newMinimum);
-  const yearly = exactWeekly * WEEKS_PER_YEAR;
+  const weeksCounted = clamp(Math.round(weeks), 1, WEEKS_PER_YEAR);
+  const { exactWeekly, weekly, annual, monthly } = minimumWageImpact(wage, hours, newMinimum, weeksCounted);
+  const yearly = exactWeekly * weeksCounted;
   const exact = (tenThousandths) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(tenThousandths / 10000);
   const rounding = (tenThousandths, rounded) => (tenThousandths % 100 ? `, which rounds to ${money(rounded)}` : "");
   const difference = money((Math.round(newMinimum * 100) - Math.round(wage * 100)) / 100);
   return [
     `${money(newMinimum)} − ${money(wage)} = ${difference} more an hour.`,
     `${difference} × ${forHours} = ${exact(exactWeekly)} a week${rounding(exactWeekly, weekly)}.`,
-    `${exact(exactWeekly)} × ${WEEKS_PER_YEAR} weeks = ${exact(yearly)} a year${rounding(yearly, annual)}.`,
+    `${exact(exactWeekly)} × ${weeksCounted} week${weeksCounted === 1 ? "" : "s"} = ${exact(yearly)} a year${rounding(yearly, annual)}.`,
     `${exact(yearly)} ÷ 12 = ${money(monthly)} in an average month${yearly % 1200 ? ", rounded to the nearest cent" : ""}.`,
   ];
 }
@@ -4572,6 +4573,9 @@ const AMOUNT_FIELDS = {
     error: "Enter the wage as one number, like 12.50.", tooLarge: "Enter a wage of $1,000 an hour or less." },
   hours: { grammar: /^\d*(?:\.\d*)?$/, max: 168,
     error: "Enter the hours as one number, like 40.", tooLarge: "A week has 168 hours, so enter 168 or fewer." },
+  // Weeks worked in a year (roadmap E06): whole weeks, at least one, and a year counts as 52.
+  weeks: { grammar: /^\d*$/, min: 1, max: WEEKS_PER_YEAR, error: "Enter the weeks as a whole number, like 26.",
+    tooLarge: "A year counts as 52 weeks here, so enter 52 or fewer.", tooSmall: "Enter at least 1 week." },
 };
 
 /**
@@ -4587,6 +4591,7 @@ function readAmount(raw, field) {
   const plain = text.replace(/[$,]/g, "");
   const value = Number(plain);
   if (!(value <= rules.max)) return { error: rules.tooLarge };
+  if (value < (rules.min ?? 0)) return { error: rules.tooSmall };
   // In hundredths, rounded half up on the digits themselves (E10): 10.075 is 1008, where 10.075 * 100 rounds to 1007.
   const [whole, fraction = ""] = plain.split(".");
   return { value, hundredths: Number(whole || 0) * 100 + Number(fraction.slice(0, 2).padEnd(2, "0")) + (fraction[2] >= "5" ? 1 : 0) };
@@ -4631,6 +4636,7 @@ function renderMinWageCalculator(bill, mountElement) {
   // the units the estimate uses, so a typed $14.99 or 30.5 hours sits exactly where it is (E12).
   const WAGE_RANGE = { min: 0, max: 20, step: 0.25 };
   const HOURS_RANGE = { min: 0, max: 80, step: 1 };
+  const WEEKS_RANGE = { min: 1, max: WEEKS_PER_YEAR, step: 1 };
   const sliderValue = (raw, field, range) => clamp((readAmount(raw, field).hundredths ?? Number(defaults[field]) * 100) / 100, range.min, range.max);
 
   mountElement.innerHTML = `
@@ -4665,9 +4671,21 @@ function renderMinWageCalculator(bill, mountElement) {
         </div>
         <p class="calc-error" id="hours-worked-error" hidden></p>
       </div>
+      <div class="calc-field calc-field--pair">
+        <label for="weeks-worked">Weeks worked per year</label>
+        <div class="calc-control">
+          <div class="calc-affix calc-affix--plain">
+            <input id="weeks-worked" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
+              aria-describedby="weeks-worked-error" value="${escapeAttribute(state.weeks)}">
+          </div>
+          <input id="weeks-worked-range" type="range" min="${WEEKS_RANGE.min}" max="${WEEKS_RANGE.max}" step="1"
+            value="${sliderValue(state.weeks, "weeks", WEEKS_RANGE)}" aria-label="Weeks worked per year slider">
+        </div>
+        <p class="calc-error" id="weeks-worked-error" hidden></p>
+      </div>
       <div class="calc-output" aria-live="polite">
         <div class="output-box">Weekly change<strong id="weekly-change">${EMPTY_RESULT}</strong></div>
-        <div class="output-box">Monthly change<strong id="monthly-change">${EMPTY_RESULT}</strong></div>
+        <div class="output-box">Monthly change, averaged over the year<strong id="monthly-change">${EMPTY_RESULT}</strong></div>
         <div class="output-box">Annual change<strong id="annual-change">${EMPTY_RESULT}</strong></div>
       </div>
       <details class="calc-work">
@@ -4679,16 +4697,18 @@ function renderMinWageCalculator(bill, mountElement) {
       <p class="calc-note" id="payroll-note">Not part of ${billRef(bill.displayId)}: this is the employer's cost, not money the worker receives. Federal law has employers pay 6.2% Social Security tax and 1.45% Medicare tax on covered wages, 7.65% in all, according to <a href="${PAYROLL_TAX_SOURCE.url}" target="_blank" rel="noopener noreferrer">IRS Topic 751${NEW_TAB_MARK}</a> as read on ${formatDate(PAYROLL_TAX_SOURCE.read)}. Social Security tax stops at a yearly wage base, ${PAYROLL_TAX_SOURCE.wageBase}, far above a minimum-wage income. Congress can change the rates and the base before 2028, so the cost in 2028 could differ.</p>
       <p class="calc-note" id="wage-note" hidden></p>
       <div class="calc-tools">
-        <button type="button" class="calc-reset">Reset to ${money(Number(defaults.wage))} an hour, ${escapeHtml(defaults.hours)} hours</button>
+        <button type="button" class="calc-reset">Reset to ${money(Number(defaults.wage))} an hour, ${escapeHtml(defaults.hours)} hours, ${escapeHtml(defaults.weeks)} weeks</button>
       </div>
-      <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours, starting ${escapeHtml(calc.effectiveDate)}, if ${billRef(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment. Each figure is worked from the exact weekly change and rounded once, to the nearest cent, with half a cent rounded up.</p>
-      <p class="disclaimer calc-review">Checked on ${formatDate(calc.review.date)}: the person who runs FiscalLens confirmed ${escapeHtml(calc.review.section)}'s ${escapeHtml(calc.review.byPerson)} against ${escapeHtml(calc.review.version)}, and checked its arithmetic. Automated tests re-check the arithmetic on every change.</p>
+      <p class="disclaimer">Educational estimate, not an official fiscal projection. It shows the change in gross pay (before taxes) if your hourly pay rose to ${money(FLOOR)} and you kept working the same hours and weeks, starting ${escapeHtml(calc.effectiveDate)}, if ${billRef(bill.displayId)} becomes law as written in ${escapeHtml(calc.textVersion)}. It does not account for jobs that are exempt from the state minimum wage, tipped wages, overtime, or any change in hours or employment. Each figure is worked from the exact weekly change and rounded once, to the nearest cent, with half a cent rounded up.</p>
+      <p class="disclaimer calc-review">Checked on ${formatDate(calc.review.date)}: the person who runs FiscalLens confirmed ${escapeHtml(calc.review.section)}'s ${escapeHtml(calc.review.byPerson)} against ${escapeHtml(calc.review.version)}, and checked its arithmetic for a 52-week year. Fewer weeks use the same arithmetic, which automated tests re-check on every change.</p>
     </section>`;
 
   const wageText = mountElement.querySelector("#current-wage");
   const wageRange = mountElement.querySelector("#current-wage-range");
   const hoursText = mountElement.querySelector("#hours-worked");
   const hoursRange = mountElement.querySelector("#hours-worked-range");
+  const weeksText = mountElement.querySelector("#weeks-worked");
+  const weeksRange = mountElement.querySelector("#weeks-worked-range");
   const note = mountElement.querySelector("#wage-note");
   const out = (id, text) => { mountElement.querySelector(`#${id}`).textContent = text; };
   const work = mountElement.querySelector(".calc-work");
@@ -4710,32 +4730,36 @@ function renderMinWageCalculator(bill, mountElement) {
   const update = () => {
     const wageInvalid = checkField(wageText, "wage");
     const hoursInvalid = checkField(hoursText, "hours");
+    const weeksInvalid = checkField(weeksText, "weeks");
     const typedWage = readAmount(wageText.value, "wage");
     const typedHours = readAmount(hoursText.value, "hours");
+    const typedWeeks = readAmount(weeksText.value, "weeks");
     // The estimate uses cents and hundredths of an hour, the same values the fields
     // show once tidied, so what's on screen always matches what was calculated.
     const wage = typedWage.value === undefined ? null : typedWage.hundredths / 100;
     const hours = typedHours.value === undefined ? null : typedHours.hundredths / 100;
+    const weeks = typedWeeks.value === undefined ? null : typedWeeks.value;
     // A slider says what the estimate uses, not where its thumb is: past 80 hours, or above $20, the thumb waits at the end.
     wageRange.setAttribute("aria-valuetext", wage === null ? "Not set" : `${money(wage)} an hour`);
     hoursRange.setAttribute("aria-valuetext", hours === null ? "Not set" : `${hours} hours a week${hours > 80 ? ", counted as 80" : ""}`);
+    weeksRange.setAttribute("aria-valuetext", weeks === null ? "Not set" : `${weeks} week${weeks === 1 ? "" : "s"} a year`);
 
-    work.hidden = wage === null || hours === null;
-    if (wage === null || hours === null) {
+    work.hidden = wage === null || hours === null || weeks === null;
+    if (wage === null || hours === null || weeks === null) {
       ["weekly-change", "monthly-change", "annual-change", "payroll-impact"].forEach((id) => out(id, EMPTY_RESULT));
       note.hidden = false;
-      note.textContent = wageInvalid || hoursInvalid
+      note.textContent = wageInvalid || hoursInvalid || weeksInvalid
         ? "Fix the marked field to see an estimate."
-        : "Enter your hourly wage and weekly hours to see an estimate.";
+        : "Enter your hourly wage, weekly hours and weeks worked to see an estimate.";
       return;
     }
 
-    const result = minimumWageImpact(wage, hours, FLOOR);
+    const result = minimumWageImpact(wage, hours, FLOOR, weeks);
     out("weekly-change", money(result.weekly));
     out("monthly-change", money(result.monthly));
     out("annual-change", money(result.annual));
     out("payroll-impact", money(result.employerPayrollTax));
-    work.querySelector("#calc-steps").innerHTML = calculationSteps(wage, hours, FLOOR).map((step) => `<li>${escapeHtml(step)}</li>`).join("");
+    work.querySelector("#calc-steps").innerHTML = calculationSteps(wage, hours, FLOOR, weeks).map((step) => `<li>${escapeHtml(step)}</li>`).join("");
 
     // Explain results that could otherwise look like a broken calculator or a
     // promise the bill doesn't make.
@@ -4801,13 +4825,16 @@ function renderMinWageCalculator(bill, mountElement) {
 
   bindPair(wageText, wageRange, "wage", WAGE_RANGE, (value) => value.toFixed(2));
   bindPair(hoursText, hoursRange, "hours", HOURS_RANGE, (value) => String(value));
+  bindPair(weeksText, weeksRange, "weeks", WEEKS_RANGE, (value) => String(value));
 
   mountElement.querySelector(".calc-reset").addEventListener("click", () => {
     Object.assign(state, defaults);
     wageText.value = defaults.wage;
     hoursText.value = defaults.hours;
+    weeksText.value = defaults.weeks;
     wageRange.value = String(sliderValue(defaults.wage, "wage", WAGE_RANGE));
     hoursRange.value = String(sliderValue(defaults.hours, "hours", HOURS_RANGE));
+    weeksRange.value = String(sliderValue(defaults.weeks, "weeks", WEEKS_RANGE));
     update();
     noteCalculatorUse(bill, "reset");
   });
