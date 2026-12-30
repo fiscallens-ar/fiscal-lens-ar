@@ -1504,6 +1504,40 @@
     "summary_generated": "2026-12-22"
   },
   {
+    "bill_id": "SB16",
+    "title": "To Amend Law Concerning Retirement Benefits; And To Prohibit Collection Of Benefits By Members, Retirants, Or Beneficiaries Of Public Employee Retirement Systems Who Are Convicted Of Certain Offenses.",
+    "status": "Introduced",
+    "sponsors": [
+      "Mark Johnson"
+    ],
+    "last_action_date": "2026-12-29",
+    "official_url": "https://arkleg.state.ar.us/Bills/Detail?id=sb16&chamber=Senate&ddBienniumSession=2027%2F2027R",
+    "calculator_id": null,
+    "change_hash": "4514c65621614edb4c31d11702981e91",
+    "last_action": "Filed",
+    "last_action_chamber": "Senate",
+    "committee": null,
+    "sponsor_refs": [
+      {
+        "id": 20017,
+        "name": "Mark Johnson",
+        "type": "primary",
+        "party": "R",
+        "district": "SD-017"
+      }
+    ],
+    "what_it_does": "Would stop public employees from collecting retirement benefits if convicted of certain crimes. This applies to members, retirants, or beneficiaries convicted of a public trust crime or the unlawful killing of a member or retirant.",
+    "supporters_argue": "Proponents argue that public officials and employees who violate the public trust or commit serious crimes should not receive taxpayer-funded retirement benefits.",
+    "critics_argue": "Critics may raise concerns about the fairness of stripping benefits, especially when cases are pending appeal or affecting family beneficiaries.",
+    "category": "Government",
+    "summary_basis": "bill_text",
+    "summary_model": "gemini-3.5-flash-lite",
+    "summary_prompt": "62b3db20",
+    "summary_generated": "2026-12-30",
+    "summary_text_id": 3477214,
+    "summary_input_hash": "fc6a71e12b3427e2"
+  },
+  {
     "bill_id": "SB2",
     "title": "To Repeal The Generating Arkansas Jobs Act Of 2025.",
     "status": "Introduced",

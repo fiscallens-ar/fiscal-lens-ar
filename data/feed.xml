@@ -3,11 +3,19 @@
   <id>tag:fiscallens-ar.github.io,2026:bill-activity</id>
   <title>FiscalLens AR: Arkansas bill activity</title>
   <subtitle>New filings, new versions of bill text and other actions in the 2027 Arkansas General Assembly, from LegiScan's copy of the official record.</subtitle>
-  <updated>2026-12-21T12:00:00Z</updated>
+  <updated>2026-12-29T12:00:00Z</updated>
   <link rel="self" type="application/atom+xml" href="https://fiscallens-ar.github.io/fiscal-lens-ar/data/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/"/>
   <author><name>FiscalLens AR</name></author>
   <rights>Legislative data from LegiScan, under CC BY 4.0.</rights>
+  <entry>
+    <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB16/action/445f6b9f412625f5</id>
+    <title>SB 16 filed</title>
+    <updated>2026-12-29T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://fiscallens-ar.github.io/fiscal-lens-ar/?bill=SB16"/>
+    <category term="filed"/>
+    <summary>To Amend Law Concerning Retirement Benefits; And To Prohibit Collection Of Benefits By Members, Retirants, Or Beneficiaries Of Public Employee Retirement Systems Who Are Convicted Of Certain Offenses. Filed Dec 29, 2026, Senate. From LegiScan's copy of the official record.</summary>
+  </entry>
   <entry>
     <id>tag:fiscallens-ar.github.io,2026:bill-activity/SB15/action/fc5d09bc35d12e00</id>
     <title>SB 15 filed</title>
