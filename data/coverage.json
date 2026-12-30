@@ -1,7 +1,7 @@
 {
   "version": 1,
   "session": "2027R",
-  "checked": "2026-12-28T22:26:28Z",
+  "checked": "2026-12-30T19:29:47Z",
   "kinds": [
     "HB",
     "SB",
@@ -14,8 +14,8 @@
     "HMR",
     "SMR"
   ],
-  "status": "unavailable",
-  "attempted": "2026-12-30T06:21:19Z",
+  "status": "ok",
+  "attempted": "2026-12-30T19:29:47Z",
   "lag_hours": 48,
   "counts": {
     "HB": {
@@ -23,8 +23,8 @@
       "here": 37
     },
     "SB": {
-      "state": 14,
-      "here": 14
+      "state": 15,
+      "here": 15
     },
     "HJR": {
       "state": 1,
