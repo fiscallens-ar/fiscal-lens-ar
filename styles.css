@@ -724,6 +724,12 @@ body[data-theme="dark"] .theme-toggle .icon-moon {
     appearance: auto; /* the system's own arrow, in its own colours */
     background-image: none;
   }
+
+  /* Forced colours drop the search field's shadow ring and the field has no outline of its own (J16). */
+  .search-wrap:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 .select-cluster select option {

@@ -1,6 +1,6 @@
 # FiscalLens AR • 2027 improvement roadmap
 
-**148 tasks across 12 categories** · Original 96 planned 16 December 2026 against checkout `6ed3025`. Expanded 21 December 2026 against `c6beb79` and 27 December 2026 against `45a4951`. Scope is the Arkansas 96th General Assembly regular session and readers who may never have followed a bill.
+**150 tasks across 12 categories** · Original 96 planned 16 December 2026 against checkout `6ed3025`. Expanded 21 December 2026 against `c6beb79` and 27 December 2026 against `45a4951`. Scope is the Arkansas 96th General Assembly regular session and readers who may never have followed a bill.
 
 [Competitor comparisons and reader feedback](FISCALLENS-RESEARCH.md) · [Tracker instructions](ROADMAP-APP.md) · [Existing audit](AUDIT-2026-12-15.md)
 
@@ -39,6 +39,9 @@
 | P1 · 3 | F14 → F15, F16 | `HOA`, `guns`, `kids` and `minimum wage bill` found nothing although bills about those things exist. |
 | P2 · 1 | F17 | The first-screen calculator shortcut didn't say what it works out. |
 | P3 · 1 | I12 | A phone's home-screen bookmark showed a screenshot instead of the brand mark. |
+| P2 · 2 | J15, J16 | A voice-control user couldn't say the logo link's name, and in forced colours the search box showed no focus. |
+
+**Second pass, 29 December.** Screen-reader names (axe 4.14 on the list and a bill in both themes, the guide, the classroom exercise and About), keyboard focus, 200% text at 390px, forced colours and a slow connection. Text at 200%, the keyboard path, dark mode and the loading state held up. Two small fixes became J15 and J16, ranks #149–#150.
 
 **Left out on purpose.** Search names that would take a side or change the meaning, such as `school vouchers` for Educational Freedom Accounts, `weed`, `police` and `pension`. A bill's headline that repeats a short summary, which is a layout choice for the owner. A 404 seen only on a local test server, which GitHub Pages replaces with 404.html.
 
@@ -65,7 +68,7 @@ Each category started with eight tasks. The totals below include the audit addit
 | [G. Hearings and participation](#g-hearings-and-participation) | When and where can I follow the discussion? | G07, G01 | 51–102k |
 | [H. Representatives and votes](#h-representatives-and-votes) | Who sponsored it and how did my member vote? | H01, H02 | 43–87k |
 | [I. Following and sharing](#i-following-and-sharing) | What has changed since I last checked? | I05, I01 | 62–126k |
-| [J. Accessible reading and learning](#j-accessible-reading-and-learning) | Can I read it on my terms? | J03, J04 | 72–144k |
+| [J. Accessible reading and learning](#j-accessible-reading-and-learning) | Can I read it on my terms? | J03, J04 | 74–150k |
 | [K. Trust and accountability](#k-trust-and-accountability) | Where did this claim come from? | K01, K03 | 77–156k |
 | [L. Reliability during session](#l-reliability-during-session) | Will the site keep working during a busy week? | L01, L02 | 129–258k |
 
@@ -654,6 +657,14 @@ Each category started with eight tasks. The totals below include the audit addit
   - **P2 · S** · Observed under print media in styles.css:3862–3954. List print retains Saved and Details controls. A changed brief includes Mark as seen. Suppress device-specific badges, unread markers and controls in paper output while retaining official record warnings.
   - **Complete when** Inspect list and detail PDFs for a saved, changed and stale bill. Private state, controls, wage and drafts are absent. Public source, status, check date and stale warning survive. Check a two-page brief for clipping.
   - **Needs** J01, I01
+
+- [x] **J15** · #149 · D1 · 1–3k · **Name the logo link by the words it shows**
+  - **P2 · S** · Observed 29 December with axe 4.14 on every page. The logo link shows "AR FiscalLens" but is named "FiscalLens AR home", so a voice-control user who says what they see can't reach it (WCAG 2.5.3, label in name). Start each name with the visible words, on the hand-written pages and in both page generators.
+  - **Complete when** Every page's logo link is named "AR FiscalLens home" or "AR FiscalLens, back to the bill list", axe finds no label-content-name-mismatch on the list, a bill, the guide, the exercise and About, and the generated pages still match their generators.
+
+- [x] **J16** · #150 · D1 · 1–3k · **Keep the search box's focus ring in forced colours**
+  - **P2 · S** · Observed 29 December with forced colours emulated, as in Windows contrast themes. The search field shows focus only by a box-shadow and a border colour, which forced colours remove, and the field's own outline is off, so a keyboard user can't see they're in it. Every other stop on the list and in a bill keeps an outline. Draw a system-coloured outline around the field in forced colours.
+  - **Complete when** With forced colours on, every Tab stop on the list and in an open bill has an outline on itself or a near ancestor, the search box included, and nothing changes without forced colours.
 
 ## K. Trust and accountability
 

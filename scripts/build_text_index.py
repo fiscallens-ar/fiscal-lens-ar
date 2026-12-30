@@ -107,7 +107,7 @@ def build(bills, meta):
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="../" aria-label="FiscalLens AR home">
+      <a class="brand" href="../" aria-label="AR FiscalLens home">
         <span class="brand-mark">AR</span>
         <span>FiscalLens</span>
       </a>
