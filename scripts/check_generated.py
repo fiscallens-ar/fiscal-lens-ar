@@ -27,7 +27,7 @@ ROOT = Path(".")
 INPUTS = ("data/bills.json", "data/meta.json", "data/reviews.json", "data/details")
 GENERATOR = {"data/bills.html": "build_text_index.py", "data/feed.xml": "build_feed.py", "sitemap.xml": "build_bill_pages.py"}
 # Pages whose links to a part of a page are checked, with bills/*.html. app.js's links resolve from index.html.
-LINKING = ("index.html", "about.html", "guide.html", "404.html", "data/bills.html", "app.js")
+LINKING = ("index.html", "about.html", "guide.html", "classroom.html", "404.html", "data/bills.html", "app.js")
 HREF = re.compile(r"""href=["']([^"'#]*)#([\w-]+)["']""")
 SCRIPT_LINK = re.compile(r"""["']((?:\.{1,2}/)?[\w/-]+\.html)#([\w-]+)["']""")
 ID = re.compile(r"""\sid=["']([^"']+)["']""")

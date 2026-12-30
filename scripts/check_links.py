@@ -38,7 +38,7 @@ ANY_SESSION_HEADER = re.compile(r"\d+(?:st|nd|rd|th) General Assembly - [A-Za-z 
 ARKLEG_HOSTS = {"arkleg.state.ar.us", "www.arkleg.state.ar.us"}
 AGENCY_HOSTS = ARKLEG_HOSTS | {"arkansashouse.org", "www.arkansashouse.org", "senate.arkansas.gov"}
 AGENCY_URL = re.compile(r"https://(?:www\.)?(?:arkleg\.state\.ar\.us|arkansashouse\.org|senate\.arkansas\.gov)[^\s\"'<>`)]*")
-SITE_FILES = ("index.html", "about.html", "guide.html", "404.html", "app.js")
+SITE_FILES = ("index.html", "about.html", "guide.html", "classroom.html", "404.html", "app.js")
 RETRY_STATUS = {429, 500, 502, 503, 504}
 USER_AGENT = "FiscalLens link check (+https://github.com/fiscallens-ar/fiscal-lens-ar)"
 

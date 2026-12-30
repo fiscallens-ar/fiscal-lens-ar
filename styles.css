@@ -2738,6 +2738,49 @@ svg {
   padding: 4px 0;
 }
 
+/* The classroom exercise (J06): a table to fill in, lines to write on, and an answer key that opens on request. */
+.exercise-table {
+  width: 100%;
+  margin: 8px 0 16px;
+  border-collapse: collapse;
+}
+
+.exercise-table th,
+.exercise-table td {
+  border: 1px solid var(--line-strong);
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.5;
+}
+
+.exercise-table th {
+  font-weight: 500;
+}
+
+.exercise-table th[scope="row"] {
+  width: 40%;
+}
+
+.exercise-table td:empty {
+  height: 56px;
+}
+
+.answer-space {
+  height: 32px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.answer-space:last-of-type {
+  margin-bottom: 16px;
+}
+
+.answer-key summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 500;
+}
+
 .about-page ol {
   margin: 0 0 12px;
   padding-left: 1.4rem;
@@ -4185,6 +4228,19 @@ svg {
   .search-note,
   .site-footer {
     display: none !important;
+  }
+
+  /* The answer key prints only if the teacher opened it, and then on its own sheet (J06). */
+  .answer-key-section:has(.answer-key:not([open])) {
+    display: none;
+  }
+
+  .answer-key-section {
+    break-before: page;
+  }
+
+  .answer-key summary {
+    display: none;
   }
 
   /* A sponsor's list stays labelled on paper; a partial list says so ("Showing 48 of 2,000"). */

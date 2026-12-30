@@ -15,7 +15,7 @@ class TouchIconTest(unittest.TestCase):
         self.assertEqual(struct.unpack(">IIBB", data[16:26]), (180, 180, 8, 2))
 
     def test_every_reader_page_links_it(self):
-        pages = [ROOT / name for name in ("index.html", "about.html", "guide.html", "404.html")]
+        pages = [ROOT / name for name in ("index.html", "about.html", "guide.html", "classroom.html", "404.html")]
         pages += sorted((ROOT / "bills").glob("*.html"))
         self.assertGreater(len(pages), 4)
         for page in pages:

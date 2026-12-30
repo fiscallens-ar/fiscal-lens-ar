@@ -611,7 +611,7 @@ Each category started with eight tasks. The totals below include the audit addit
   - **Complete when** A reader can switch languages without losing the bill. Each translation has a version, language tag and review date and is flagged when the source changes.
   - **Needs** A05
 
-- [ ] **J06** · #90 · D2 · 3–6k · **Create a classroom source-check exercise**
+- [x] **J06** · #90 · D2 · 3–6k · **Create a classroom source-check exercise**
   - Build a printable activity around two similarly named bills. Ask learners to check one claim, identify the next decision maker and cite a provision.
   - **Complete when** A teacher gets a dated answer key and two official links. A student completes the activity without an account or revealing a political position.
   - **Needs** B05, G02

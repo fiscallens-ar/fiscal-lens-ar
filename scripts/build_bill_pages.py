@@ -174,7 +174,7 @@ def page(bill, review=None, kind=None):
 
 
 def sitemap(bills):
-    rows = [f"  <url><loc>{SITE}{path}</loc></url>" for path in ("", "guide.html", "about.html", "data/bills.html")]
+    rows = [f"  <url><loc>{SITE}{path}</loc></url>" for path in ("", "guide.html", "classroom.html", "about.html", "data/bills.html")]
     for bill in bills:
         lastmod = f"<lastmod>{bill['last_action_date']}</lastmod>" if is_day(bill.get("last_action_date")) else ""
         rows.append(f"  <url><loc>{SITE}bills/{bill['bill_id']}.html</loc>{lastmod}</url>")
